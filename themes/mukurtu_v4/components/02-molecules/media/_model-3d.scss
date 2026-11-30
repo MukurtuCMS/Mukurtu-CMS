@@ -113,9 +113,19 @@
     }
   }
 
-  // The dark backdrop, not the page, is behind these rings here. The
-  // buttons' brand-colored ring is about 2.5:1 against it (WCAG 1.4.11).
-  .media-3d-model__viewer--focus-visible,
+  // The viewer is see-through, so on the dark backdrop a dark model was
+  // hard to see. It keeps the white it has on the page.
+  .media-3d-model__viewer {
+    background-color: #fff;
+  }
+
+  // The viewer's ring is inset, so it's on that white.
+  .media-3d-model__viewer--focus-visible {
+    outline-color: var(--brand-text-color);
+  }
+
+  // The dark backdrop, not the page, is behind the buttons' rings here.
+  // Their brand-colored ring is about 2.5:1 against it (WCAG 1.4.11).
   .media-3d-model__controls .button:focus-visible {
     outline-color: #fff;
   }

@@ -4503,7 +4503,12 @@ img[class$=-placeholder] {
     inline-size: min(92vw, 92vh - 2rem - 40px - 12rem);
   }
 }
-.glightbox-clean .gslide-inline .media-3d-model__viewer--focus-visible,
+.glightbox-clean .gslide-inline .media-3d-model__viewer {
+  background-color: #fff;
+}
+.glightbox-clean .gslide-inline .media-3d-model__viewer--focus-visible {
+  outline-color: var(--brand-text-color);
+}
 .glightbox-clean .gslide-inline .media-3d-model__controls .button:focus-visible {
   outline-color: #fff;
 }
