@@ -80,6 +80,17 @@
   }
 }
 
+// After an embed is accepted from the keyboard in Klaro's notice,
+// mukurtu_core's klaro-keyboard.js moves focus to it and marks it with this
+// attribute until focus leaves it. Browsers don't treat focus moved from
+// script as keyboard focus here, so :focus-visible never matches, and a
+// focused iframe doesn't match :focus either, so the embed would have no
+// focus outline (WCAG 2.4.7). This gives it the site's usual one.
+[data-mukurtu-consent-focus] {
+  outline: var(--focus-color) solid 2px;
+  outline-offset: 2px;
+}
+
 // The notice's width:100% above is relative to its immediate parent. The
 // External Embed field, in the media_assets view mode actually used on a
 // digital heritage node's full page (media--external-embed--media-

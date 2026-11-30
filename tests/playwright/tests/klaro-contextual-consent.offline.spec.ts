@@ -16,6 +16,7 @@ import path = require('path');
 
 const REPO = path.join(__dirname, '../../..');
 const BEHAVIOR = fs.readFileSync(path.join(REPO, 'modules/mukurtu_core/js/klaro-keyboard.js'), 'utf8');
+const THEME_CSS = fs.readFileSync(path.join(REPO, 'themes/mukurtu_v4/css/style.css'), 'utf8');
 
 const notice = (name: string) => `
   <div data-type="placeholder" data-name="${name}">
@@ -109,9 +110,27 @@ test('focus moves to an embed with nothing focusable in it', async ({ page }) =>
   expect(await focused(page)).toBe('after');
 });
 
-test('a mouse click moves focus too', async ({ page }) => {
+test('the embed shows a focus outline until focus leaves it (WCAG 2.4.7)', async ({ page }) => {
+  await page.addStyleTag({ content: THEME_CSS });
+  await page.locator('[data-name="sketchfab"] .cm-buttons button').first().focus();
+  await page.keyboard.press('Enter');
+
+  const iframe = page.locator('iframe[data-name="sketchfab"]');
+  await expect(iframe).toBeFocused();
+  await expect(iframe).toHaveCSS('outline-style', 'solid');
+
+  await page.locator('#after').focus();
+  await expect(iframe).not.toHaveAttribute('data-mukurtu-consent-focus');
+  await expect(iframe).toHaveCSS('outline-style', 'none');
+});
+
+test('a mouse click moves focus too, without the keyboard focus outline', async ({ page }) => {
+  await page.addStyleTag({ content: THEME_CSS });
   await page.locator('[data-name="sketchfab"] .cm-buttons button').first().click();
-  await expect(page.locator('iframe[data-name="sketchfab"]')).toBeFocused();
+  const iframe = page.locator('iframe[data-name="sketchfab"]');
+  await expect(iframe).toBeFocused();
+  await expect(iframe).not.toHaveAttribute('data-mukurtu-consent-focus');
+  await expect(iframe).toHaveCSS('outline-style', 'none');
 });
 
 test('focus that went somewhere else stays there', async ({ page }) => {

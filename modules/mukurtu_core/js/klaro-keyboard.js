@@ -155,6 +155,8 @@
       if (!notice) {
         return;
       }
+      // A click from Enter or Space has no click count.
+      const byKeyboard = event.detail === 0;
       // Klaro swaps in the embed during the click.
       setTimeout(() => {
         // Only when focus was lost with the notice, so this never takes it
@@ -163,7 +165,18 @@
         if (active && active !== document.body && !notice.contains(active)) {
           return;
         }
-        embedAfter(notice)?.focus();
+        const embed = embedAfter(notice);
+        if (!embed) {
+          return;
+        }
+        // Browsers don't show a focus outline for focus moved this way, so
+        // mukurtu_v4 draws one on this attribute until focus leaves. Not
+        // after a mouse click, the same as :focus-visible.
+        if (byKeyboard) {
+          embed.setAttribute('data-mukurtu-consent-focus', '');
+          embed.addEventListener('blur', () => embed.removeAttribute('data-mukurtu-consent-focus'), { once: true });
+        }
+        embed.focus();
       }, 0);
     }, true);
   }
