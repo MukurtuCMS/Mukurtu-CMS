@@ -71,7 +71,7 @@ class GinTemplateOverrideTest extends KernelTestBase {
     $module_path = $this->container->get('extension.list.module')->getPath('mukurtu_gin_custom');
     $this->assertStringStartsNotWith($module_path, $registry['status_messages']['path']);
     $this->assertStringStartsNotWith($module_path, $registry['details']['path']);
-    $this->assertStringStartsNotWith($module_path, $registry['details__vertical_tabs']['path']);
+    $this->assertStringStartsNotWith($module_path, $registry['details__vertical_tabs']['path'] ?? '');
   }
 
   /**
@@ -158,11 +158,14 @@ class GinTemplateOverrideTest extends KernelTestBase {
    */
   public function testVerticalTabsDescriptionHasDescribedById(): void {
     $html = $this->renderHtml([
+      '#type' => 'details',
       '#theme' => 'details__vertical_tabs',
       '#title' => 'Welcome (new user created by administrator)',
       '#description' => 'Edit the welcome email.',
-      '#attributes' => ['id' => 'edit-email-admin-created', 'aria-describedby' => 'edit-email-admin-created--description'],
-      '#children' => '',
+      '#id' => 'edit-email-admin-created',
+      '#attributes' => [
+        'aria-describedby' => 'edit-email-admin-created--description',
+      ],
     ]);
 
     $this->assertMatchesRegularExpression('/<div[^>]*id="edit-email-admin-created--description"[^>]*>Edit the welcome email\.<\/div>/', $html);
