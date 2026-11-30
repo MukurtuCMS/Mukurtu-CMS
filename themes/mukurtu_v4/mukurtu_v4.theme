@@ -50,6 +50,12 @@ function mukurtu_v4_preprocess_node(&$variables) {
     $variables['collection_count'] = $node->getCount();
   }
 
+  // Load the fallback image from this theme's folder, not the active theme's,
+  // so sub-themes don't need their own copy (#2718).
+  if (($variables['view_mode'] ?? '') === 'multipage_browse') {
+    $variables['no_thumbnail_src'] = base_path() . \Drupal::service('extension.list.theme')->getPath('mukurtu_v4') . '/images/no-thumbnail.png';
+  }
+
   // Expose whether a dictionary word has real (non-empty) additional word
   // entries. Drupal auto-creates an empty paragraph on first save, so we
   // check each referenced paragraph for any meaningful field content.
@@ -551,12 +557,47 @@ function mukurtu_v4_theme_suggestions_input_alter(&$suggestions, array $variable
 }
 
 /**
+ * Implements hook_theme_suggestions_block_alter().
+ *
+ * Some block templates are named after the IDs of the blocks this theme
+ * ships, such as block--mukurtu-v4-main-menu.html.twig. When a sub-theme is
+ * installed, Drupal copies those blocks under the sub-theme's name
+ * (my_theme_main_menu), so the templates no longer match. This adds the
+ * mukurtu_v4 suggestion for the copies, ahead of the sub-theme's own
+ * suggestion so a sub-theme can still override it (#2718).
+ */
+function mukurtu_v4_theme_suggestions_block_alter(array &$suggestions, array $variables): void {
+  $id = $variables['elements']['#id'] ?? NULL;
+  $theme = \Drupal::theme()->getActiveTheme()->getName();
+  if (!$id || $theme === 'mukurtu_v4' || !str_starts_with($id, $theme . '_')) {
+    return;
+  }
+  $name = substr($id, strlen($theme) + 1);
+  $shipped = ['main_menu', 'local_tasks', 'local_actions', 'page_title', 'messages'];
+  if (!in_array($name, $shipped, TRUE)) {
+    return;
+  }
+  $position = array_search('block__' . $id, $suggestions, TRUE);
+  if ($position === FALSE) {
+    $suggestions[] = 'block__mukurtu_v4_' . $name;
+    return;
+  }
+  array_splice($suggestions, $position, 0, ['block__mukurtu_v4_' . $name]);
+}
+
+/**
  * Implements template_preprocess_block().
  */
 function mukurtu_v4_preprocess_block(&$variables) {
   // Pass block title to consent popup content template.
   if (isset($variables['plugin_id']) && $variables['plugin_id'] === 'consent_popup') {
     $variables['content']['#items']['title'] = $variables['label'];
+  }
+
+  // Lets styles target the main content block without relying on its ID,
+  // which differs in sub-themes (#2718).
+  if (($variables['base_plugin_id'] ?? NULL) === 'system_main_block') {
+    $variables['attributes']['class'][] = 'block-system-main-block';
   }
 
   // Inject header search config into the main menu block template.
