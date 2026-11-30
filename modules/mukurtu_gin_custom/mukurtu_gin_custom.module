@@ -66,19 +66,21 @@ function mukurtu_gin_custom_theme(array $existing, string $type, string $theme, 
 /**
  * Implements hook_theme_registry_alter().
  *
- * Swaps two of Gin's templates for copies in templates/gin that fix an
- * accessibility problem in each. See the comment at the top of each copy.
- * Only Gin's own entries are replaced, so other themes keep their templates.
+ * Swaps three templates that Gin pages use for copies in templates/gin that
+ * fix an accessibility problem in each. See the comment at the top of each
+ * copy. An entry is replaced only while it still uses the template from the
+ * theme it was copied from, so other themes keep their own templates.
  */
 function mukurtu_gin_custom_theme_registry_alter(array &$theme_registry): void {
+  $copied_from = [
+    'status_messages' => 'gin',
+    'details' => 'gin',
+    'details__vertical_tabs' => 'claro',
+  ];
   $theme_list = \Drupal::service('extension.list.theme');
-  if (!$theme_list->exists('gin')) {
-    return;
-  }
-  $gin_path = $theme_list->getPath('gin');
   $path = \Drupal::service('extension.list.module')->getPath('mukurtu_gin_custom') . '/templates/gin';
-  foreach (['status_messages', 'details'] as $hook) {
-    if (str_starts_with($theme_registry[$hook]['path'] ?? '', $gin_path . '/')) {
+  foreach ($copied_from as $hook => $theme) {
+    if ($theme_list->exists($theme) && str_starts_with($theme_registry[$hook]['path'] ?? '', $theme_list->getPath($theme) . '/')) {
       $theme_registry[$hook]['path'] = $path;
     }
   }

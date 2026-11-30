@@ -12,9 +12,10 @@ use PHPUnit\Framework\Attributes\Group;
  * Tests the Gin templates that mukurtu_gin_custom replaces (#2805, #2806).
  *
  * The copies in templates/gin each fix one accessibility problem in Gin's
- * template. These tests check that Gin uses the copies, that the fixes
- * render, and that each copy still matches Gin's current template apart from
- * the fix, so a Gin update can't leave an outdated copy in place.
+ * template, or in the Claro template Gin uses. These tests check that Gin
+ * uses the copies, that the fixes render, and that each copy still matches its
+ * source template apart from the fix, so a Gin or core update can't leave an
+ * outdated copy in place.
  */
 #[Group('mukurtu_gin_custom')]
 class GinTemplateOverrideTest extends KernelTestBase {
@@ -54,7 +55,7 @@ class GinTemplateOverrideTest extends KernelTestBase {
    * Gin uses the copies in templates/gin.
    */
   #[DataProvider('templates')]
-  public function testGinUsesCopy(string $hook, string $gin_file, string $original, string $replacement): void {
+  public function testGinUsesCopy(string $hook, string $theme, string $file, string $original, string $replacement): void {
     $registry = $this->container->get('theme.registry')->get();
     $path = $this->container->get('extension.list.module')->getPath('mukurtu_gin_custom') . '/templates/gin';
     $this->assertSame($path, $registry[$hook]['path']);
@@ -70,22 +71,23 @@ class GinTemplateOverrideTest extends KernelTestBase {
     $module_path = $this->container->get('extension.list.module')->getPath('mukurtu_gin_custom');
     $this->assertStringStartsNotWith($module_path, $registry['status_messages']['path']);
     $this->assertStringStartsNotWith($module_path, $registry['details']['path']);
+    $this->assertStringStartsNotWith($module_path, $registry['details__vertical_tabs']['path']);
   }
 
   /**
-   * Each copy matches Gin's template except for its docblock and its fix.
+   * Each copy matches its source template except for its docblock and fix.
    */
   #[DataProvider('templates')]
-  public function testCopyMatchesGin(string $hook, string $gin_file, string $original, string $replacement): void {
-    $gin = file_get_contents($this->root . '/' . $this->container->get('extension.list.theme')->getPath('gin') . '/templates/' . $gin_file);
-    $copy = file_get_contents($this->root . '/' . $this->container->get('extension.list.module')->getPath('mukurtu_gin_custom') . '/templates/gin/' . basename($gin_file));
+  public function testCopyMatchesSource(string $hook, string $theme, string $file, string $original, string $replacement): void {
+    $source = file_get_contents($this->root . '/' . $this->container->get('extension.list.theme')->getPath($theme) . '/templates/' . $file);
+    $copy = file_get_contents($this->root . '/' . $this->container->get('extension.list.module')->getPath('mukurtu_gin_custom') . '/templates/gin/' . basename($file));
 
-    $this->assertSame(1, substr_count($gin, $original), "Gin's $gin_file no longer contains the line this copy fixes. Copy Gin's new template and make the same change.");
+    $this->assertSame(1, substr_count($source, $original), "$theme's $file no longer contains the line this copy fixes. Copy $theme's new template and make the same change.");
     $strip_docblock = fn(string $template): string => preg_replace('/^\{#.*?#\}\n/s', '', $template, 1);
     $this->assertSame(
-      $strip_docblock(str_replace($original, $replacement, $gin)),
+      $strip_docblock(str_replace($original, $replacement, $source)),
       $strip_docblock($copy),
-      "templates/gin/" . basename($gin_file) . " differs from Gin's $gin_file. Copy Gin's new template and make the same change.",
+      "templates/gin/" . basename($file) . " differs from $theme's $file. Copy $theme's new template and make the same change.",
     );
   }
 
@@ -96,15 +98,24 @@ class GinTemplateOverrideTest extends KernelTestBase {
     return [
       'status messages (#2805)' => [
         'status_messages',
+        'gin',
         'misc/status-messages.html.twig',
         '<div role="contentinfo" aria-labelledby="{{ title_ids[type] }}"{{ attributes.addClass(classes)|without(\'role\', \'aria-label\') }}>',
         '<div{{ attributes.addClass(classes)|without(\'role\', \'aria-label\') }}>',
       ],
       'details (#2806)' => [
         'details',
+        'gin',
         'form/details.html.twig',
         '<div{{ create_attribute().addClass(description_classes) }}>{{ description }}</div>',
         '<div{{ create_attribute({id: attributes[\'aria-describedby\']}).addClass(description_classes) }}>{{ description }}</div>',
+      ],
+      'vertical tabs details (#2806)' => [
+        'details__vertical_tabs',
+        'claro',
+        'navigation/details--vertical-tabs.html.twig',
+        '<div class="claro-details__description">{{ description }}</div>',
+        '<div{{ create_attribute({id: attributes[\'aria-describedby\']}).addClass(\'claro-details__description\') }}>{{ description }}</div>',
       ],
     ];
   }
@@ -140,6 +151,21 @@ class GinTemplateOverrideTest extends KernelTestBase {
 
     $this->assertMatchesRegularExpression('/<details[^>]*aria-describedby="edit-colors--description"/', $html);
     $this->assertMatchesRegularExpression('/<div[^>]*id="edit-colors--description"[^>]*>Used with the Custom palette\.<\/div>/', $html);
+  }
+
+  /**
+   * The same holds for a details element in vertical tabs.
+   */
+  public function testVerticalTabsDescriptionHasDescribedById(): void {
+    $html = $this->renderHtml([
+      '#theme' => 'details__vertical_tabs',
+      '#title' => 'Welcome (new user created by administrator)',
+      '#description' => 'Edit the welcome email.',
+      '#attributes' => ['id' => 'edit-email-admin-created', 'aria-describedby' => 'edit-email-admin-created--description'],
+      '#children' => '',
+    ]);
+
+    $this->assertMatchesRegularExpression('/<div[^>]*id="edit-email-admin-created--description"[^>]*>Edit the welcome email\.<\/div>/', $html);
   }
 
 }
