@@ -26,7 +26,7 @@ You can run the migration from the command line instead of the migration pages. 
 
    - `--public-files`: the folder that contains the Mukurtu 3 public files folder. Usually the Mukurtu 3 Drupal root.
    - `--private-files`: the Mukurtu 3 private files folder.
-   - `--landing-page`: create a default landing page when the migration succeeds.
+   - `--no-landing-page`: don't create a landing page. By default, the migration creates a default landing page and sets it as the homepage when it succeeds, as the migration wizard does.
    - `-y`: skip the confirmation when the site already has content.
 
 A large migration can run for hours, so run it inside `tmux` or `screen`. Then a dropped SSH connection doesn't stop it or leave it running out of sight.
