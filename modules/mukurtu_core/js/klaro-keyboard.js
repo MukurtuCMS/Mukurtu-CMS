@@ -10,6 +10,10 @@
  *   left it while it stayed open, it opened with focus partway down its
  *   list, and Escape didn't close it. Keep Tab inside it, start on its first
  *   control, close it on Escape, and return focus to whatever opened it.
+ * - Accepting an embed in Klaro's notice on the embed itself hides the
+ *   notice, with the button that had focus, so focus went back to the top
+ *   of the page. Move it to the embed that loaded in the notice's place
+ *   (#2803).
  *
  * Appended to klaro/klaro by mukurtu_core_library_info_alter(), after
  * klaro.drupal.js, so this runs after Klaro has added the button.
@@ -113,6 +117,57 @@
     new MutationObserver(check).observe(document.body, { childList: true, subtree: true });
   }
 
+  /**
+   * The element that replaced an accepted notice, ready to take focus.
+   *
+   * Klaro puts the notice just before the embed it blocks, with the same
+   * data-name, and swaps in a new element for an iframe. Anything else that
+   * isn't focusable, such as a wrapper div, gets tabindex="-1".
+   */
+  function embedAfter(notice) {
+    let element = notice.nextElementSibling;
+    while (element && element.dataset.name === notice.dataset.name) {
+      if (element.dataset.type !== 'placeholder' && element.getClientRects().length > 0) {
+        if (element.matches(FOCUSABLE) || element.tagName === 'IFRAME') {
+          return element;
+        }
+        const inside = element.querySelector(`iframe, ${FOCUSABLE}`);
+        if (inside) {
+          return inside;
+        }
+        element.setAttribute('tabindex', '-1');
+        return element;
+      }
+      element = element.nextElementSibling;
+    }
+    return null;
+  }
+
+  /**
+   * Moves focus to an embed when its notice's accept button is used.
+   */
+  function focusAcceptedEmbeds() {
+    // Capture phase, so this runs before Klaro's own click handler, which
+    // hides the notice.
+    document.addEventListener('click', (event) => {
+      const button = event.target.closest('.cm-as-context-notice .cm-buttons button');
+      const notice = button?.closest('[data-type="placeholder"][data-name]');
+      if (!notice) {
+        return;
+      }
+      // Klaro swaps in the embed during the click.
+      setTimeout(() => {
+        // Only when focus was lost with the notice, so this never takes it
+        // from somewhere else.
+        const active = document.activeElement;
+        if (active && active !== document.body && !notice.contains(active)) {
+          return;
+        }
+        embedAfter(notice)?.focus();
+      }, 0);
+    }, true);
+  }
+
   Drupal.behaviors.mukurtuKlaroKeyboard = {
     attach(context) {
       if (context !== document) {
@@ -122,6 +177,7 @@
       if (!document.body.dataset.mukurtuKlaroKeyboard) {
         document.body.dataset.mukurtuKlaroKeyboard = 'true';
         manageWindow();
+        focusAcceptedEmbeds();
       }
     },
   };
