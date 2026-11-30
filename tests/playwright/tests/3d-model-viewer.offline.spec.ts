@@ -295,6 +295,12 @@ test('In the lightbox, Tab goes from the viewer through the controls to Close (W
   await page.locator('.gclose').focus();
   await page.keyboard.press('Tab');
   await expect(page.locator('.glightbox-container model-viewer')).toHaveClass(/media-3d-model__viewer--focus-visible/);
+
+  // The viewer keeps the page's white on the dark backdrop, so a dark
+  // model stays visible, and its inset ring is dark on that white.
+  await expect(page.locator('.glightbox-container model-viewer')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(page.locator('.glightbox-container model-viewer')).not.toHaveCSS('outline-color', 'rgb(255, 255, 255)');
+
   const selector = '.glightbox-container model-viewer';
   const before = (await orbit(page, selector)).theta;
   await page.keyboard.press('ArrowLeft');
