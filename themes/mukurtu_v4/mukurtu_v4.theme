@@ -761,6 +761,21 @@ function mukurtu_v4_preprocess_media(array &$variables) {
       }
     }
   }
+
+  // Klaro fades its consent notice over a preview of the embed, but only for
+  // oEmbed fields such as YouTube, so pasted embed code such as Sketchfab's
+  // got a plain grey notice. An external embed always has an uploaded
+  // thumbnail, and external-embed-consent-preview.js shows it behind the
+  // notice the same way. It's our own file, so showing it before consent
+  // contacts no one.
+  if ($media->bundle() === 'external_embed' && !$media->get('thumbnail')->isEmpty()) {
+    $preview = MukurtuV4FileUrl::fromFile($media->get('thumbnail')->entity);
+    if ($preview !== NULL) {
+      $variables['consent_preview_url'] = $preview;
+      $variables['attributes']['data-consent-preview'] = $preview;
+      $variables['#attached']['library'][] = 'mukurtu_v4/external-embed-consent-preview';
+    }
+  }
 }
 
 /**
