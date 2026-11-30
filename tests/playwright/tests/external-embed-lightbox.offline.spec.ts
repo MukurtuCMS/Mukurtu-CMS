@@ -248,6 +248,26 @@ test('Before consent, Tab reaches the consent notice and Close (WCAG 2.1.1)', as
   ]);
 });
 
+test('The consent notice shows the embed\'s thumbnail behind it, on the page and in the lightbox', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await load(page, BLOCKED + CREDIT);
+  // What mukurtu_v4_preprocess_media() adds for an external embed with a
+  // thumbnail. A data URL, so the test needs no network.
+  const thumbnail = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR42mP8z8DwnwEIGAEAD/4C/vZkG/MAAAAASUVORK5CYII=';
+  await page.evaluate((url) => {
+    document.querySelectorAll('.media--external_embed, .media--external-embed').forEach((el) => el.setAttribute('data-consent-preview', url));
+  }, thumbnail);
+  await page.addScriptTag({ path: path.join(THEME_DIR, 'js/external-embed-consent-preview.js') });
+  await page.evaluate(() => (window as any).Drupal.behaviors.mukurtuExternalEmbedConsentPreview.attach(document));
+  await open(page);
+
+  for (const root of ['.media-asset--content', '.glightbox-container']) {
+    const placeholder = page.locator(`${root} [data-type="placeholder"]`);
+    await expect(placeholder).toHaveCSS('background-image', /data:image\/png/);
+    await expect(placeholder.locator('.context-notice')).toHaveCSS('background-color', 'rgba(250, 250, 250, 0.75)');
+  }
+});
+
 test('The credit line is white in the lightbox, and Klaro keeps its own colors (WCAG 1.4.3)', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await load(page, BLOCKED + CREDIT);
