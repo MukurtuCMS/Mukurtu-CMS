@@ -36,7 +36,7 @@ const ICONS: Record<string, string> = {
 // Mirrors templates/misc/status-messages.html.twig.
 function messageHtml(type: string, text: string): string {
   return `
-    <div class="messages-list__item messages messages--${type}" data-drupal-selector="messages" role="contentinfo" aria-label="${LABELS[type]}">
+    <div class="messages-list__item messages messages--${type}" data-drupal-selector="messages">
       <div class="messages__container" data-drupal-selector="messages-container"${type === 'error' ? ' role="alert"' : ''}>
         <div class="messages__header">
           <div class="messages__icon">${ICONS[type]}</div>

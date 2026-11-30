@@ -64,6 +64,27 @@ function mukurtu_gin_custom_theme(array $existing, string $type, string $theme, 
 }
 
 /**
+ * Implements hook_theme_registry_alter().
+ *
+ * Swaps two of Gin's templates for copies in templates/gin that fix an
+ * accessibility problem in each. See the comment at the top of each copy.
+ * Only Gin's own entries are replaced, so other themes keep their templates.
+ */
+function mukurtu_gin_custom_theme_registry_alter(array &$theme_registry): void {
+  $theme_list = \Drupal::service('extension.list.theme');
+  if (!$theme_list->exists('gin')) {
+    return;
+  }
+  $gin_path = $theme_list->getPath('gin');
+  $path = \Drupal::service('extension.list.module')->getPath('mukurtu_gin_custom') . '/templates/gin';
+  foreach (['status_messages', 'details'] as $hook) {
+    if (str_starts_with($theme_registry[$hook]['path'] ?? '', $gin_path . '/')) {
+      $theme_registry[$hook]['path'] = $path;
+    }
+  }
+}
+
+/**
  * Implements hook_page_attachments()
  */
 function mukurtu_gin_custom_page_attachments(array &$attachments) {
