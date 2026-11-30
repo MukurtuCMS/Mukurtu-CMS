@@ -32,7 +32,7 @@
     </div>
 
     <div id="external-embed-{{ media.id }}" class="media-asset--glightbox-inline">
-      <div class="media media--external-embed">
+      <div class="media media--external-embed"{% if consent_preview_url %} data-consent-preview="{{ consent_preview_url }}"{% endif %}>
         {{ content.media_content_warnings }}
         {{ content.field_media_external_embed }}
       </div>
