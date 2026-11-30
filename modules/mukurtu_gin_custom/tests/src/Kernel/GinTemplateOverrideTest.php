@@ -127,11 +127,15 @@ class GinTemplateOverrideTest extends KernelTestBase {
    * A details element's description has the ID its aria-describedby names.
    */
   public function testDetailsDescriptionHasDescribedById(): void {
+    // In a form, FormBuilder::doBuildForm() adds aria-describedby to any
+    // element with a description. This element is rendered on its own, so the
+    // test adds it the same way.
     $html = $this->renderHtml([
       '#type' => 'details',
       '#title' => 'Custom palette colors',
       '#description' => 'Used with the Custom palette.',
       '#id' => 'edit-colors',
+      '#attributes' => ['aria-describedby' => 'edit-colors--description'],
     ]);
 
     $this->assertMatchesRegularExpression('/<details[^>]*aria-describedby="edit-colors--description"/', $html);
