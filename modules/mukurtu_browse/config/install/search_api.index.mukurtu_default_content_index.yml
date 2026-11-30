@@ -586,7 +586,7 @@ processor_settings:
       - title
       - word_type
     spaces: ''
-    ignored: ._-
+    ignored: .-
     overlap_cjk: 1
     minimum_word_size: '3'
   transliteration:
