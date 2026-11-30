@@ -294,6 +294,9 @@ final class SpikeController implements ContainerInjectionInterface {
           'uid' => (int) $this->currentUser->id(),
           'bytes' => $photo && $photo->isValid() ? (int) $photo->getSize() : NULL,
           'sentBytes' => (int) $request->request->get('size'),
+          // What arrived, in case the fields above are empty (#400).
+          'contentLength' => (int) $request->headers->get('Content-Length'),
+          'contentType' => mb_substr((string) $request->headers->get('Content-Type'), 0, 80),
           'userAgent' => mb_substr((string) $request->headers->get('User-Agent'), 0, 255),
           'received' => $this->time->getRequestTime(),
         ];

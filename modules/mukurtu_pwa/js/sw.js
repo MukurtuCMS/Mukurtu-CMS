@@ -217,6 +217,7 @@ async function listItems() {
 }
 
 // A different person signed in: drop the previous person's restricted items.
+// Returns whether the person changed.
 async function setSession(uid) {
   const previous = await getMeta('uid');
   if (previous !== null && previous !== uid) {
@@ -228,6 +229,7 @@ async function setSession(uid) {
     );
   }
   await setMeta('uid', uid);
+  return previous !== uid;
 }
 
 // A random version 4 UUID. crypto.randomUUID() needs Safari 15.4, and older
@@ -307,13 +309,47 @@ function isDue(entry) {
   return ['waiting', 'failed'].includes(entry.status);
 }
 
-// The photo as a Blob. Drafts store its bytes, because Safari can lose the
+// The photo's bytes. Drafts store them, because Safari can lose the
 // contents of a File kept in IndexedDB. Drafts saved before that change
 // still hold the File.
-function photoOf(entry) {
-  return entry.data
-    ? new Blob([entry.data], { type: entry.type || 'image/jpeg' })
-    : entry.file;
+async function photoBytes(entry) {
+  if (entry.data) {
+    return new Uint8Array(entry.data);
+  }
+  return new Uint8Array(await new Response(entry.file).arrayBuffer());
+}
+
+// The upload as one multipart/form-data body in plain bytes. On iOS a
+// FormData with a Blob, sent from the service worker, reached the server
+// empty (#400), so the body is built here instead.
+async function multipartBody(fields, photo) {
+  const encoder = new TextEncoder();
+  const boundary = `----mukurtu${uuid().replace(/-/g, '')}`;
+  const safe = (value) => String(value).replace(/["\r\n]/g, '_');
+  const parts = [];
+  Object.keys(fields).forEach((name) => {
+    parts.push(
+      encoder.encode(
+        `--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${fields[name]}\r\n`,
+      ),
+    );
+  });
+  parts.push(
+    encoder.encode(
+      `--${boundary}\r\nContent-Disposition: form-data; name="photo"; filename="${safe(photo.name)}"\r\nContent-Type: ${safe(photo.type)}\r\n\r\n`,
+    ),
+    photo.bytes,
+    encoder.encode(`\r\n--${boundary}--\r\n`),
+  );
+  const body = new Uint8Array(
+    parts.reduce((total, part) => total + part.byteLength, 0),
+  );
+  let offset = 0;
+  parts.forEach((part) => {
+    body.set(part, offset);
+    offset += part.byteLength;
+  });
+  return { body, type: `multipart/form-data; boundary=${boundary}` };
 }
 
 async function uploadError(response) {
@@ -350,18 +386,39 @@ async function runFlush() {
     entry.attemptAt = Date.now();
     await dbPut('outbox', entry);
     await broadcast({ type: 'outboxChanged' });
-    const body = new FormData();
-    body.append('client_id', entry.id);
-    body.append('title', entry.title);
-    body.append('created', String(Math.floor(entry.createdAt / 1000)));
-    body.append('size', String(entry.size));
-    body.append('photo', photoOf(entry), entry.fileName);
+    let bytes;
     try {
+      bytes = await photoBytes(entry);
+    } catch {
+      bytes = new Uint8Array(0);
+    }
+    if (!bytes.byteLength) {
+      // iOS lost the stored photo. Retrying can't bring it back.
+      entry.status = 'failed';
+      entry.error = 'photo_unreadable';
+      await dbPut('outbox', entry);
+      await broadcast({ type: 'outboxChanged' });
+      continue;
+    }
+    try {
+      const { body, type } = await multipartBody(
+        {
+          client_id: entry.id,
+          title: entry.title,
+          created: String(Math.floor(entry.createdAt / 1000)),
+          size: String(entry.size),
+        },
+        {
+          name: entry.fileName,
+          type: entry.type || 'image/jpeg',
+          bytes,
+        },
+      );
       const response = await fetch(CONFIG.uploadUrl, {
         method: 'POST',
         body,
         credentials: 'same-origin',
-        headers: { 'X-CSRF-Token': token },
+        headers: { 'X-CSRF-Token': token, 'Content-Type': type },
       });
       if (response.ok && isDrupal(response)) {
         entry.status = 'uploaded';
@@ -449,41 +506,47 @@ async function fillTestData(megabytes) {
   }
 }
 
+// The page shown offline, and the files it needs. It shows whoever was
+// signed in when it was stored, so it's stored again when that changes.
+async function cacheOfflinePage() {
+  const cache = await caches.open(SHELL_CACHE);
+  try {
+    const response = await fetch(CONFIG.offlineUrl, {
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
+    if (response.ok && isDrupal(response)) {
+      await cache.put(CONFIG.offlineUrl, response.clone());
+      const html = await response.text();
+      // A plain exec() loop: matchAll() needs Safari 13.
+      const pattern = /(?:href|src)="([^"]+\.(?:css|js)(?:\?[^"]*)?)"/g;
+      const assets = [];
+      let match = pattern.exec(html);
+      while (match) {
+        const asset = match[1].replace(/&amp;/g, '&');
+        if (asset.startsWith('/') && !asset.startsWith('//')) {
+          assets.push(asset);
+        }
+        match = pattern.exec(html);
+      }
+      await Promise.all(
+        assets.map((asset) =>
+          fetch(asset)
+            .then((r) => (r.ok && !isHtml(r) ? cache.put(asset, r) : null))
+            .catch(() => null),
+        ),
+      );
+    }
+  } catch {
+    // Keeps any earlier copy; navigations still work online.
+  }
+}
+
 // Lifecycle.
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
-      const cache = await caches.open(SHELL_CACHE);
-      try {
-        const response = await fetch(CONFIG.offlineUrl, {
-          credentials: 'same-origin',
-          cache: 'no-store',
-        });
-        if (response.ok && isDrupal(response)) {
-          await cache.put(CONFIG.offlineUrl, response.clone());
-          const html = await response.text();
-          // A plain exec() loop: matchAll() needs Safari 13.
-          const pattern = /(?:href|src)="([^"]+\.(?:css|js)(?:\?[^"]*)?)"/g;
-          const assets = [];
-          let match = pattern.exec(html);
-          while (match) {
-            const asset = match[1].replace(/&amp;/g, '&');
-            if (asset.startsWith('/') && !asset.startsWith('//')) {
-              assets.push(asset);
-            }
-            match = pattern.exec(html);
-          }
-          await Promise.all(
-            assets.map((asset) =>
-              fetch(asset)
-                .then((r) => (r.ok && !isHtml(r) ? cache.put(asset, r) : null))
-                .catch(() => null),
-            ),
-          );
-        }
-      } catch {
-        // Installed without an offline page; navigations still work online.
-      }
+      await cacheOfflinePage();
       await self.skipWaiting();
     })(),
   );
@@ -615,7 +678,13 @@ self.addEventListener('sync', (event) => {
 });
 
 const handlers = {
-  session: (data) => setSession(String(data.uid)),
+  session: async (data, event) => {
+    if (await setSession(String(data.uid))) {
+      // The offline page shows who is signed in. Stored again without making
+      // the page wait, while waitUntil keeps the worker alive for it.
+      event.waitUntil(cacheOfflinePage());
+    }
+  },
   save: (data) => saveItem(data),
   remove: (data) => removeItem(data.url),
   isSaved: async (data) => Boolean(await dbGet('items', data.url)),
@@ -639,7 +708,7 @@ self.addEventListener('message', (event) => {
   }
   event.waitUntil(
     Promise.resolve()
-      .then(() => handler(event.data))
+      .then(() => handler(event.data, event))
       .then(
         (result) => port.postMessage({ result }),
         (error) => port.postMessage({ error: String(error && error.message) }),

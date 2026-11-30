@@ -202,24 +202,34 @@ class PwaEndpointsTest extends KernelTestBase {
   public function testRejectedUploads(): void {
     $id = '9d9fcea7-f2a1-4698-bb7c-0ab6061f3d47';
     $tester = $this->tester();
+    // What arrived from iPhones on 30 November: no fields at all.
+    $empty = Request::create('/pwa-spike/outbox/upload', 'POST', [], [], [], [
+      'HTTP_USER_AGENT' => 'Test phone',
+      'CONTENT_TYPE' => 'multipart/form-data; boundary=x',
+      'CONTENT_LENGTH' => '1234',
+    ]);
     $cases = [
-      'client_id' => $this->uploadRequest('not-a-uuid'),
-      'title' => $this->uploadRequest($id, ''),
+      ['client_id', $this->uploadRequest('not-a-uuid')],
+      ['title', $this->uploadRequest($id, '')],
       // What Safari sends when it loses a stored photo's contents.
-      'photo_empty' => $this->uploadRequest($id, 'Draft', ''),
+      ['photo_empty', $this->uploadRequest($id, 'Draft', '')],
+      ['client_id', $empty],
     ];
-    foreach ($cases as $reason => $request) {
+    foreach ($cases as [$reason, $request]) {
       $response = $this->send($request, $tester);
       $this->assertSame(400, $response->getStatusCode());
       $this->assertSame(['error' => $reason], json_decode((string) $response->getContent(), TRUE));
     }
 
     $rejected = $this->results()['rejected'];
-    $this->assertSame(array_keys($cases), array_column($rejected, 'reason'));
+    $this->assertSame(array_column($cases, 0), array_column($rejected, 'reason'));
     $this->assertSame('Test phone', $rejected[2]['userAgent']);
     $this->assertSame(0, $rejected[2]['bytes']);
     $this->assertSame(18, $rejected[2]['sentBytes']);
     $this->assertSame((int) $tester->id(), $rejected[2]['uid']);
+    $this->assertSame(0, $rejected[3]['sentBytes']);
+    $this->assertSame(1234, $rejected[3]['contentLength']);
+    $this->assertSame('multipart/form-data; boundary=x', $rejected[3]['contentType']);
     $this->assertArrayNotHasKey($id, $this->results()['received']);
   }
 
