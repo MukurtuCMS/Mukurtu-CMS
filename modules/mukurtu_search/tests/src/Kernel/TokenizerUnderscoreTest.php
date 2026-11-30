@@ -10,6 +10,7 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\search_api\Entity\Index;
 use Drupal\search_api\Entity\Server;
 use PHPUnit\Framework\Attributes\Group;
+use Psr\Log\AbstractLogger;
 
 /**
  * Tests that underscores split words in search (#2813).
@@ -17,7 +18,8 @@ use PHPUnit\Framework\Attributes\Group;
  * The tokenizer deleted underscores, so a file name such as
  * "1502032_box26_field_notes2_dance_songs_transcript_part1.pdf" became one
  * word, longer than the database backend's 50-character limit. Indexing
- * logged a warning, and none of the words in it could be found.
+ * logged a warning and cut the word at 50 characters. With partial matching,
+ * words inside the cut could still be found, but words past it couldn't.
  *
  * mukurtu_search itself is not enabled here, since its dependency chain is
  * not needed. The install file is required directly.
@@ -39,9 +41,19 @@ class TokenizerUnderscoreTest extends KernelTestBase {
   ];
 
   /**
-   * The file name from the issue.
+   * A file name like the ones in the issue.
+   *
+   * Without underscores and the period it's 56 characters, so the 50-character
+   * cut falls inside "recording". It fits the test entity's 64-character name.
    */
-  protected const FILE_NAME = '1502032_box26_field_notes2_dance_songs_transcript_part1.pdf';
+  protected const FILE_NAME = 'box26_fieldnotes_dancesongs_transcript_part1_tape_recording.pdf';
+
+  /**
+   * Messages logged while indexing.
+   *
+   * @var string[]
+   */
+  protected array $logged = [];
 
   /**
    * The indexes the update hook changes.
@@ -77,6 +89,17 @@ class TokenizerUnderscoreTest extends KernelTestBase {
       ],
       'status' => TRUE,
     ])->save();
+
+    $logged = &$this->logged;
+    $this->container->get('logger.factory')->addLogger(new class($logged) extends AbstractLogger {
+
+      public function __construct(protected array &$logged) {}
+
+      public function log($level, \Stringable|string $message, array $context = []): void {
+        $this->logged[] = strtr((string) $message, array_map('strval', array_filter($context, 'is_scalar')));
+      }
+
+    });
   }
 
   /**
@@ -154,21 +177,33 @@ class TokenizerUnderscoreTest extends KernelTestBase {
   }
 
   /**
-   * Words in a file name with underscores can be found.
+   * Before the fix: a warning, and words past the cut are lost.
    */
-  public function testWordsInFileNameAreFound(): void {
+  public function testOldSettingCutsFileName(): void {
     $this->createIndex('old_index', '._-');
-    $this->createIndex('new_index', '.-');
     $id = $this->createFileNameEntity();
     Index::load('old_index')->indexItems();
+
+    $this->assertNotEmpty(array_filter($this->logged, fn($message) => str_contains($message, 'overlong word')));
+    // Partial matching still finds a word inside the cut.
+    $this->assertSame([$id], $this->search('old_index', 'transcript'));
+    $this->assertSame([], $this->search('old_index', 'recording'));
+  }
+
+  /**
+   * After the fix: every word is found, with no warning.
+   */
+  public function testWordsInFileNameAreFound(): void {
+    $this->createIndex('new_index', '.-');
+    $id = $this->createFileNameEntity();
     Index::load('new_index')->indexItems();
 
-    foreach (['transcript', 'dance', 'field', 'box26'] as $word) {
-      $this->assertSame([], $this->search('old_index', $word), "Before the fix, \"$word\" isn't found.");
+    $this->assertSame([], array_filter($this->logged, fn($message) => str_contains($message, 'overlong word')));
+    foreach (['transcript', 'dancesongs', 'tape', 'recording'] as $word) {
       $this->assertSame([$id], $this->search('new_index', $word), "\"$word\" is found.");
     }
     // A search with underscores is split the same way.
-    $this->assertSame([$id], $this->search('new_index', 'dance_songs'));
+    $this->assertSame([$id], $this->search('new_index', 'tape_recording'));
   }
 
   /**
@@ -178,6 +213,7 @@ class TokenizerUnderscoreTest extends KernelTestBase {
     $index = $this->createIndex('new_index', '.-');
     $tokens = [];
     $processor = $index->getProcessor('tokenizer');
+    (new \ReflectionMethod($processor, 'prepare'))->invoke($processor);
     $method = new \ReflectionMethod($processor, 'simplifyText');
     foreach (['well-known', 'e.g.', 'field_notes'] as $text) {
       $tokens[$text] = $method->invoke($processor, $text);
@@ -197,7 +233,7 @@ class TokenizerUnderscoreTest extends KernelTestBase {
     // A site that set its own value keeps it.
     $collection = Index::load('mukurtu_collection_index');
     $tokenizer = $collection->getProcessor('tokenizer');
-    $tokenizer->setConfiguration(['ignored' => '._-#'] + $tokenizer->getConfiguration());
+    $tokenizer->setConfiguration(['ignored' => '._'] + $tokenizer->getConfiguration());
     $collection->save();
 
     $this->createFileNameEntity();
@@ -216,7 +252,7 @@ class TokenizerUnderscoreTest extends KernelTestBase {
       $this->assertSame(1, $index->getTrackerInstance()->getRemainingItemsCount(), "$index_id is queued for reindexing.");
     }
     $collection = Index::load('mukurtu_collection_index');
-    $this->assertSame('._-#', $collection->getProcessor('tokenizer')->getConfiguration()['ignored']);
+    $this->assertSame('._', $collection->getProcessor('tokenizer')->getConfiguration()['ignored']);
     $this->assertSame(0, $collection->getTrackerInstance()->getRemainingItemsCount());
   }
 
