@@ -156,6 +156,7 @@ documentation on how to use @include media(). */
   --image-description-horizontal-text: var(--brand-primary-dark);
   --collection-title-link-text: var(--brand-primary);
   --horizontal-tab-link-text: var(--brand-primary-dark);
+  --mukurtu-nav-dropdown-accent: var(--brand-secondary-dark);
   --brand-text-color: #464646;
   --brand-light: #e5e9e9;
   --brand-light-accent: #f8f7f7;
@@ -4865,7 +4866,7 @@ html:not(.js) .primary-nav__menu--level-2 {
     border: 0;
     outline: 0;
   }
-  body:not(.is-always-mobile-nav) .primary-nav__button-toggle:focus .icon--menu-toggle, body:not(.is-always-mobile-nav) .primary-nav__button-toggle:hover .icon--menu-toggle {
+  body:not(.is-always-mobile-nav) .primary-nav__button-toggle:focus-visible .icon--menu-toggle {
     outline: auto 2px var(--brand-primary);
     outline-offset: 2px;
   }
@@ -7110,6 +7111,36 @@ body.is-always-mobile-nav .header:not(:has(.header__logo-text)) {
   body:not(.is-always-mobile-nav) .site-header--has-background.site-header--text-dark .header-nav {
     --brand-secondary-dark: var(--color-black);
     --main-nav-divider: rgb(0 0 0 / 35%);
+  }
+}
+
+/* The parts of the desktop nav that sit on the image, or hang off it.
+ *
+ * Covers both ways the header sits on an image (see the comment above
+ * .mobile-nav-button): its own header background on interior pages, and the
+ * page background on the front page.
+ */
+@media (min-width: 60rem) {
+  body:not(.is-always-mobile-nav) .site-header--has-background .header-nav .primary-nav__menu--level-2,
+  body:not(.is-always-mobile-nav) .page--has-background .header-nav .primary-nav__menu--level-2 {
+    --brand-secondary-dark: var(--mukurtu-nav-dropdown-accent);
+    color: var(--brand-text-color);
+  }
+  body:not(.is-always-mobile-nav) .site-header--has-background .header-nav .primary-nav__button-toggle,
+  body:not(.is-always-mobile-nav) .page--has-background .header-nav .primary-nav__button-toggle {
+    color: inherit;
+  }
+  body:not(.is-always-mobile-nav) .site-header--has-background .header-nav .primary-nav__button-toggle:focus-visible .icon--menu-toggle,
+  body:not(.is-always-mobile-nav) .page--has-background .header-nav .primary-nav__button-toggle:focus-visible .icon--menu-toggle {
+    outline-color: currentcolor;
+  }
+  body:not(.is-always-mobile-nav) .site-header--has-background .header-nav .primary-nav__button-toggle .icon--menu-toggle::after,
+  body:not(.is-always-mobile-nav) .page--has-background .header-nav .primary-nav__button-toggle .icon--menu-toggle::after {
+    border-color: currentcolor;
+  }
+  body:not(.is-always-mobile-nav) .site-header--has-background .header-nav .primary-nav__menu-link--button.primary-nav__menu-link--has-children::after,
+  body:not(.is-always-mobile-nav) .page--has-background .header-nav .primary-nav__menu-link--button.primary-nav__menu-link--has-children::after {
+    border-color: currentcolor;
   }
 }
 

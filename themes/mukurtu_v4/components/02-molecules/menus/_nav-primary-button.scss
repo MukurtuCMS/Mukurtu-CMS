@@ -85,11 +85,13 @@ body:not(.is-always-mobile-nav) {
       &:focus, &:hover {
         border: 0;
         outline: 0;
+      }
 
-        & .icon--menu-toggle {
-          outline: auto 2px var(--brand-primary);
-          outline-offset: 2px;
-        }
+      // Keyboard focus only. On :hover this ring drew an empty box beside the
+      // menu link whenever the pointer passed over the chevron.
+      &:focus-visible .icon--menu-toggle {
+        outline: auto 2px var(--brand-primary);
+        outline-offset: 2px;
       }
 
       &:active {
