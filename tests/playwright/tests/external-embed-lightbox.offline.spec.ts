@@ -21,16 +21,41 @@ const IFRAME = '<iframe title="Bowl" frameborder="0" allowfullscreen allow="auto
 const CREDIT = '<p><a href="https://example.com/model" class="ext">Bowl</a> by <a href="https://example.com/author" class="ext">Author</a> on <a href="https://example.com/" class="ext">Sketchfab</a></p>';
 
 // What Klaro leaves before consent: the iframe hidden in place, and a notice
-// with a button and a link.
+// with a button and a link, in a placeholder named for the service.
 const BLOCKED = `
   <div>
-    <div class="klaro cm-as-context-notice"><div class="context-notice">
-      <p>Load external content supplied by Sketchfab?</p>
-      <p class="cm-buttons"><button class="cm-btn cm-btn-success">Yes (this time)</button></p>
-      <p class="ps"><a href="#" class="cm-link">Manage privacy settings</a></p>
-    </div></div>
+    <div data-type="placeholder" data-name="sketchfab">
+      <div class="klaro cm-as-context-notice"><div class="context-notice">
+        <p>Load external content supplied by Sketchfab?</p>
+        <p class="cm-buttons"><button type="button" class="cm-btn cm-btn-success">Yes (this time)</button></p>
+        <p class="cm-dialog-link"><a href="#" rel="open-consent-manager">Manage privacy settings</a></p>
+      </div></div>
+    </div>
     <iframe title="Bowl" frameborder="0" allowfullscreen allow="autoplay; fullscreen" data-src="about:blank" data-name="sketchfab" style="display: none"></iframe>
   </div>`;
+
+// Stands in for Klaro on the page's own notice, which has Klaro's handlers:
+// its button loads every copy of the embed and hides every copy of the
+// notice, and its link opens Klaro's dialog. The lightbox's copy has none.
+async function stubKlaro(page: Page) {
+  await page.evaluate(() => {
+    const original = document.querySelector('.media-asset--content [data-type="placeholder"]')!;
+    original.querySelector('button')!.addEventListener('click', () => {
+      (window as any).consented = true;
+      document.querySelectorAll<HTMLIFrameElement>('iframe[data-name="sketchfab"]').forEach((iframe) => {
+        iframe.src = iframe.dataset.src!;
+        iframe.style.display = '';
+      });
+      document.querySelectorAll<HTMLElement>('[data-type="placeholder"][data-name="sketchfab"]').forEach((el) => {
+        el.style.display = 'none';
+      });
+    });
+    original.querySelector('a')!.addEventListener('click', (e) => {
+      e.preventDefault();
+      (window as any).dialogOpened = true;
+    });
+  });
+}
 
 function fixture(embed: string): string {
   const field = `<div class="field field--name-field-media-external-embed field__item"><div class="sketchfab-embed-wrapper">${embed}</div></div>`;
@@ -125,20 +150,81 @@ test('Tab moves from the viewer through the credit links to Close', async ({ pag
   await page.keyboard.press('Tab');
   expect(await active(page)).toBe('IFRAME');
 
-  // Leaving a cross-origin iframe, the browser itself moves focus to the
-  // next element in the page, the first credit link. From there, Tab used to
-  // jump back to the iframe, so Close was never reached.
-  await page.locator('.glightbox-container .ginlined-content a').first().focus();
-  const order: string[] = [];
+  // Tab inside a cross-origin iframe is the embed's own, and when it leaves
+  // the iframe the browser moves focus by its own rules: Chrome to the next
+  // link, while Firefox on macOS skips links and buttons and left the
+  // lightbox, after which Tab went back to the iframe. Every browser stops
+  // on the guard after the iframe, which is what this does.
+  await page.locator('.glightbox-container .media-asset--focus-guard[data-side="after"]').focus();
+  const order: string[] = [await active(page)];
   for (let i = 0; i < 4; i++) {
     await page.keyboard.press('Tab');
     order.push(await active(page));
   }
-  expect(order).toEqual(['A Author', 'A Sketchfab', 'Close', 'IFRAME']);
+  expect(order).toEqual(['A Bowl', 'A Author', 'A Sketchfab', 'Close', 'IFRAME']);
 
   await page.locator('.gclose').focus();
   await page.keyboard.press('Shift+Tab');
   expect(await active(page)).toBe('A Sketchfab');
+});
+
+test('Shift+Tab out of the viewer goes to Close, by the guard before it', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await load(page, IFRAME + CREDIT);
+  await open(page);
+
+  await page.locator('.gclose').focus();
+  await page.keyboard.press('Tab');
+  await page.locator('.glightbox-container .media-asset--focus-guard[data-side="before"]').focus();
+  expect(await active(page)).toBe('Close');
+});
+
+test('Tab from something that is not a stop goes on from there, not back to the start', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await load(page, IFRAME + CREDIT);
+  await open(page);
+
+  // Something focusable between the viewer and the credit links.
+  await page.evaluate(() => {
+    const span = document.createElement('span');
+    span.id = 'between';
+    span.tabIndex = -1;
+    span.textContent = 'between';
+    document.querySelector('.glightbox-container iframe')!.after(span);
+  });
+  await page.locator('#between').focus();
+  await page.keyboard.press('Tab');
+  expect(await active(page)).toBe('A Bowl');
+
+  await page.locator('#between').focus();
+  await page.keyboard.press('Shift+Tab');
+  expect(await active(page)).toBe('IFRAME');
+});
+
+test('In the lightbox, the consent button loads the embed and focus moves to it (WCAG 2.1.1, 2.4.3)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await load(page, BLOCKED + CREDIT);
+  await stubKlaro(page);
+  await open(page);
+
+  const lightbox = page.locator('.glightbox-container');
+  await lightbox.getByRole('button', { name: 'Yes (this time)' }).focus();
+  await page.keyboard.press('Enter');
+
+  expect(await page.evaluate(() => (window as any).consented)).toBe(true);
+  await expect(lightbox.locator('iframe')).toBeVisible();
+  await expect(lightbox.locator('.cm-as-context-notice')).toBeHidden();
+  await expect.poll(() => active(page)).toBe('IFRAME');
+});
+
+test('In the lightbox, Manage privacy settings opens Klaro\'s dialog', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await load(page, BLOCKED + CREDIT);
+  await stubKlaro(page);
+  await open(page);
+
+  await page.locator('.glightbox-container').getByRole('link', { name: 'Manage privacy settings' }).click();
+  expect(await page.evaluate(() => (window as any).dialogOpened)).toBe(true);
 });
 
 test('Before consent, Tab reaches the consent notice and Close (WCAG 2.1.1)', async ({ page }) => {
