@@ -9,9 +9,9 @@ use Drupal\media\Entity\MediaType;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
- * Tests mukurtu_import_update_40407(), 3D models in import and export (#2810).
+ * Tests mukurtu_import_update_40408(), 3D models in import and export (#2810).
  *
- * @see mukurtu_import_update_40407()
+ * @see mukurtu_import_update_40408()
  */
 #[Group('mukurtu_import')]
 class ThreeDModelImportExportUpdateTest extends MukurtuImportTestBase {
@@ -74,7 +74,7 @@ class ThreeDModelImportExportUpdateTest extends MukurtuImportTestBase {
    * The hook adds the template and every preset's map, once.
    */
   public function testAdds(): void {
-    $this->assertSame('Added 3D models to bulk import and export.', mukurtu_import_update_40407());
+    $this->assertSame('Added 3D models to bulk import and export.', mukurtu_import_update_40408());
 
     $strategy = \Drupal::entityTypeManager()->getStorage('mukurtu_import_strategy')->loadUnchanged('3d_model_all_fields');
     $this->assertNotNull($strategy);
@@ -89,7 +89,7 @@ class ThreeDModelImportExportUpdateTest extends MukurtuImportTestBase {
       $this->assertSame('3D Model for Apple devices', $map['media__3d_model']['field_media_3d_model_usdz'] ?? NULL, $id);
     }
 
-    $this->assertNull(mukurtu_import_update_40407(), 'A second run changed something.');
+    $this->assertNull(mukurtu_import_update_40408(), 'A second run changed something.');
   }
 
   /**
@@ -107,7 +107,7 @@ class ThreeDModelImportExportUpdateTest extends MukurtuImportTestBase {
     $values['label'] = 'Our 3D models';
     \Drupal::entityTypeManager()->getStorage('mukurtu_import_strategy')->create($values)->save();
 
-    mukurtu_import_update_40407();
+    mukurtu_import_update_40408();
 
     $this->assertArrayNotHasKey('media__3d_model', $this->map('default_local_with_media'));
     $this->assertArrayHasKey('media__3d_model', $this->map('default_local_metadata_only'));
@@ -120,7 +120,7 @@ class ThreeDModelImportExportUpdateTest extends MukurtuImportTestBase {
   public function testNoMediaType(): void {
     MediaType::load('3d_model')->delete();
 
-    $this->assertNull(mukurtu_import_update_40407());
+    $this->assertNull(mukurtu_import_update_40408());
     $this->assertNull(\Drupal::entityTypeManager()->getStorage('mukurtu_import_strategy')->loadUnchanged('3d_model_all_fields'));
   }
 
@@ -142,9 +142,9 @@ class ThreeDModelImportExportUpdateTest extends MukurtuImportTestBase {
 
     $graph = update_build_dependency_graph(update_get_update_function_list([
       'mukurtu_core' => 40233,
-      'mukurtu_import' => 40407,
+      'mukurtu_import' => 40408,
     ]));
-    $this->assertArrayHasKey('mukurtu_import_update_40407', $graph['mukurtu_core_update_40233']['edges'] ?? []);
+    $this->assertArrayHasKey('mukurtu_import_update_40408', $graph['mukurtu_core_update_40233']['edges'] ?? []);
   }
 
 }
