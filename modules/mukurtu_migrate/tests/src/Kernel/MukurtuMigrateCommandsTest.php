@@ -13,11 +13,13 @@ use Drupal\mukurtu_migrate\Batch\MukurtuMigrateImportBatch;
 use Drupal\mukurtu_migrate\Commands\MukurtuMigrateCommands;
 use Drupal\user\Entity\User;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the mukurtu:migrate Drush command.
  */
 #[Group('mukurtu_migrate')]
+#[RunTestsInSeparateProcesses]
 class MukurtuMigrateCommandsTest extends KernelTestBase {
 
   /**
