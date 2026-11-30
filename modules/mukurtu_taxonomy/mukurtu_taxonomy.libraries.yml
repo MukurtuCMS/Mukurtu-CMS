@@ -1,3 +1,9 @@
+nested-term-options:
+  version: VERSION
+  css:
+    component:
+      css/nested-term-options.css: {}
+
 term-panel:
   js:
     js/term-panel.js: {}
