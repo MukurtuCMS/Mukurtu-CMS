@@ -1581,6 +1581,10 @@ a:not(.primary-nav__menu-link) svg.tel path {
   block-size: 100dvh;
 }
 
+body.glightbox-open .klaro .cookie-modal {
+  z-index: 1000000;
+}
+
 body.consent-popup-opened .klaro,
 body.consent-popup-opened .klaro_toggle_dialog {
   display: none;
