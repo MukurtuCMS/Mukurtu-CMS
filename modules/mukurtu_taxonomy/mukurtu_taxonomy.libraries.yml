@@ -4,6 +4,13 @@ nested-term-options:
     component:
       css/nested-term-options.css: {}
 
+term-panel:
+  js:
+    js/term-panel.js: {}
+  dependencies:
+    - core/drupal
+    - core/once
+
 vocabulary-page:
   css:
     component:
