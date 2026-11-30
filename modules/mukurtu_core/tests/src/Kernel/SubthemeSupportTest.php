@@ -32,6 +32,9 @@ class SubthemeSupportTest extends KernelTestBase {
    */
   protected function setUp(): void {
     parent::setUp();
+    // mukurtu_v4 lives inside the profile, and the config install scan only
+    // looks in the active profile's directories.
+    $this->setInstallProfile('mukurtu');
     $this->container->get('theme_installer')->install(['mukurtu_v4', self::SUBTHEME]);
     $this->config('system.theme')->set('default', self::SUBTHEME)->save();
     $this->container->get('theme.manager')->setActiveTheme(
