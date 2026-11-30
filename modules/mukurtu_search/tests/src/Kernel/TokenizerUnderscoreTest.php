@@ -93,8 +93,14 @@ class TokenizerUnderscoreTest extends KernelTestBase {
     $logged = &$this->logged;
     $this->container->get('logger.factory')->addLogger(new class($logged) extends AbstractLogger {
 
+      /**
+       * Collects messages into the test's list.
+       */
       public function __construct(protected array &$logged) {}
 
+      /**
+       * {@inheritdoc}
+       */
       public function log($level, \Stringable|string $message, array $context = []): void {
         $this->logged[] = strtr((string) $message, array_map('strval', array_filter($context, 'is_scalar')));
       }
