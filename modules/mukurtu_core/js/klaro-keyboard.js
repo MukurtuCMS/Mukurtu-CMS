@@ -12,8 +12,8 @@
  *   control, close it on Escape, and return focus to whatever opened it.
  * - Accepting an embed in Klaro's notice on the embed itself hides the
  *   notice, with the button that had focus, so focus went back to the top
- *   of the page. Move it to the embed that loaded in the notice's place
- *   (#2803).
+ *   of the page. Move it to the embed that loaded in the notice's place,
+ *   with a visible outline after a keyboard accept (#2803).
  *
  * Appended to klaro/klaro by mukurtu_core_library_info_alter(), after
  * klaro.drupal.js, so this runs after Klaro has added the button.
@@ -150,6 +150,12 @@
     // Capture phase, so this runs before Klaro's own click handler, which
     // hides the notice.
     document.addEventListener('click', (event) => {
+      // Only a visitor's own click or key press. A click made from script,
+      // such as the media lightbox passing its copy of a notice's click to
+      // the notice on the page, leaves focus to the script that made it.
+      if (!event.isTrusted) {
+        return;
+      }
       const button = event.target.closest('.cm-as-context-notice .cm-buttons button');
       const notice = button?.closest('[data-type="placeholder"][data-name]');
       if (!notice) {

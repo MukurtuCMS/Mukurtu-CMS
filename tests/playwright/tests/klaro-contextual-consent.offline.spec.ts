@@ -143,6 +143,14 @@ test('focus that went somewhere else stays there', async ({ page }) => {
   expect(await focused(page)).toBe('after');
 });
 
+test('a click made from script is left to that script', async ({ page }) => {
+  // As the media lightbox does to pass its copy of a notice's click on.
+  await page.evaluate(() => (document.querySelector('[data-name="sketchfab"] .cm-buttons button') as HTMLElement).click());
+  await expect(page.locator('iframe[data-name="sketchfab"]')).toBeVisible();
+  await page.waitForTimeout(50);
+  expect(await focused(page)).toBe('BODY');
+});
+
 test('the "Manage privacy settings" link is left alone', async ({ page }) => {
   await page.locator('[data-name="sketchfab"] .cm-dialog-link a').click();
   await page.waitForTimeout(50);
