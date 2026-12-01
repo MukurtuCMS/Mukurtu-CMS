@@ -10,7 +10,9 @@ use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\State\StateInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
+use Drupal\layout_builder\Entity\LayoutEntityDisplayInterface;
 use Drupal\layout_builder\InlineBlockUsageInterface;
+use Drupal\layout_builder\SectionComponent;
 use Drupal\node\NodeInterface;
 
 /**
@@ -151,19 +153,7 @@ class DefaultLandingPage {
     $hero_block_uuid = $hero_block_content->uuid();
 
     // Featured Content block content.
-    $featured_block_content = $this->getOrCreateBlock('featured', 'featured_content', [
-      'type' => 'featured_content',
-      'info' => $this->t('Featured Content'),
-      'body' => [
-        'value' => '',
-        'format' => 'basic_html',
-      ],
-      'region' => 'content',
-      'weight' => 3,
-      'theme' => 'mukurtu_v4',
-      // Initialize the featured content field to avoid issues.
-      'field_featured_content' => [],
-    ], reusable: FALSE);
+    $featured_block_content = $this->getOrCreateFeaturedBlock();
 
     // Language switcher block is now managed by config/install/block.block.mukurtu_v4_languageswitcher_1.yml
 
@@ -190,11 +180,6 @@ class DefaultLandingPage {
     // are dynamic (created above); patch them onto the already-installed
     // display config.
     $this->updateDisplayDefaultBlockReferences($hero_block_uuid, $featured_block_content);
-
-    // Record the inline block's usage against the homepage node. The layout
-    // config already carries a block_revision_id, so Layout Builder's own
-    // pre-save handler will not add this for us.
-    $this->inlineBlockUsage->addUsage((int) $featured_block_content->id(), $homepage_node);
 
     // Set the homepage to the new landing page node (system.site.yml is not owned by Mukurtu).
     $this->configFactory
@@ -235,12 +220,90 @@ class DefaultLandingPage {
     $hero_config['id'] = 'block_content:' . $hero_block_uuid;
     $hero_component->setConfiguration($hero_config);
 
-    $featured_config = $featured_component->get('configuration');
-    $featured_config['block_id'] = (int) $featured_block_content->id();
-    $featured_config['block_revision_id'] = (int) $featured_block_content->getRevisionId();
-    $featured_component->setConfiguration($featured_config);
+    $this->setFeaturedBlock($display, $featured_component, $featured_block_content);
+  }
 
+  /**
+   * Loads the tracked Featured Content block, or creates one.
+   *
+   * @return \Drupal\block_content\Entity\BlockContent
+   *   The non-reusable featured_content block.
+   */
+  protected function getOrCreateFeaturedBlock(): BlockContent {
+    return $this->getOrCreateBlock('featured', 'featured_content', [
+      'type' => 'featured_content',
+      'info' => $this->t('Featured Content'),
+      'body' => [
+        'value' => '',
+        'format' => 'basic_html',
+      ],
+      'region' => 'content',
+      'weight' => 3,
+      'theme' => 'mukurtu_v4',
+      // Initialize the featured content field to avoid issues.
+      'field_featured_content' => [],
+    ], reusable: FALSE);
+  }
+
+  /**
+   * Points the display's Featured Content component at a block.
+   *
+   * Records the display, not a landing page node, as the block's owner.
+   * Every landing page without its own layout shows this block, so it must
+   * outlive any one of them. Layout Builder deletes an inline block on cron
+   * once its owner is deleted.
+   *
+   * @param \Drupal\layout_builder\Entity\LayoutEntityDisplayInterface $display
+   *   The landing page display.
+   * @param \Drupal\layout_builder\SectionComponent $component
+   *   The display's Featured Content component.
+   * @param \Drupal\block_content\Entity\BlockContent $block
+   *   The featured_content block.
+   */
+  protected function setFeaturedBlock(LayoutEntityDisplayInterface $display, SectionComponent $component, BlockContent $block): void {
+    $configuration = $component->get('configuration');
+    $configuration['block_id'] = (int) $block->id();
+    $configuration['block_revision_id'] = (int) $block->getRevisionId();
+    $component->setConfiguration($configuration);
     $display->save();
+
+    // The configuration already carries a block_revision_id, so Layout
+    // Builder's own pre-save handler doesn't record the usage.
+    $this->inlineBlockUsage->addUsage((int) $block->id(), $display);
+  }
+
+  /**
+   * Repairs the display's Featured Content block.
+   *
+   * Sites created before the display owned the block recorded a landing page
+   * node as its owner. If that node was deleted, cron deleted the block and
+   * Layout Builder fails on every landing page. This restores a missing
+   * block and makes the display its owner.
+   *
+   * @return bool|null
+   *   TRUE if the block was missing and a new one was created, FALSE if the
+   *   block existed, or NULL if the display has no Featured Content component.
+   */
+  public function repairFeaturedBlock(): ?bool {
+    /** @var \Drupal\layout_builder\Entity\LayoutEntityDisplayInterface|null $display */
+    $display = $this->entityTypeManager->getStorage('entity_view_display')->load(self::DISPLAY_ID);
+    if (!$display || !$display->getSections()) {
+      return NULL;
+    }
+    $component = $display->getSection(0)->getComponents()[self::FEATURED_COMPONENT_UUID] ?? NULL;
+    if (!$component) {
+      return NULL;
+    }
+
+    $revision_id = $component->get('configuration')['block_revision_id'] ?? NULL;
+    $block = $revision_id ? $this->entityTypeManager->getStorage('block_content')->loadRevision($revision_id) : NULL;
+    if ($block instanceof BlockContent) {
+      $this->inlineBlockUsage->addUsage((int) $block->id(), $display);
+      return FALSE;
+    }
+
+    $this->setFeaturedBlock($display, $component, $this->getOrCreateFeaturedBlock());
+    return TRUE;
   }
 
 }
