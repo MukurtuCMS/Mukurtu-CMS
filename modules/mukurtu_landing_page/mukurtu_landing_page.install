@@ -291,3 +291,45 @@ function mukurtu_landing_page_update_40206(): string {
 
   return (string) t('Landing pages now offer the Latest Articles block.');
 }
+
+/**
+ * Keeps the landing page Featured Content block when a landing page is deleted, and restores the block if it was already deleted.
+ */
+function mukurtu_landing_page_update_40207(): string {
+  $repaired = \Drupal::service('mukurtu_landing_page.default_landing_page')->repairFeaturedBlock();
+  if ($repaired === NULL) {
+    return (string) t('The landing page layout has no Featured Content block. Nothing to change.');
+  }
+  if (!$repaired) {
+    return (string) t('The landing page Featured Content block is now kept when a landing page is deleted.');
+  }
+
+  $message = (string) t('Restored the landing page Featured Content block, which had been deleted. Choose its featured items again in Layout Builder.');
+
+  // Opening Layout Builder while the block was missing saved the broken
+  // layout as unsaved changes, which keep failing after the repair. Discard
+  // only the unsaved layouts that reference a missing inline block.
+  $block_storage = \Drupal::entityTypeManager()->getStorage('block_content');
+  $tempstore = \Drupal::service('keyvalue.expirable')->get('tempstore.shared.layout_builder.section_storage.overrides');
+  $discarded = 0;
+  foreach ($tempstore->getAll() as $key => $item) {
+    $section_storage = $item->data['section_storage'] ?? NULL;
+    if (!$section_storage) {
+      continue;
+    }
+    foreach ($section_storage->getSections() as $section) {
+      foreach ($section->getComponents() as $component) {
+        $revision_id = $component->get('configuration')['block_revision_id'] ?? NULL;
+        if ($revision_id && !$block_storage->loadRevision($revision_id)) {
+          $tempstore->delete($key);
+          $discarded++;
+          continue 3;
+        }
+      }
+    }
+  }
+  if ($discarded) {
+    $message .= ' ' . \Drupal::translation()->formatPlural($discarded, 'Discarded unsaved Layout Builder changes on 1 page that referenced the deleted block.', 'Discarded unsaved Layout Builder changes on @count pages that referenced the deleted block.');
+  }
+  return $message;
+}
