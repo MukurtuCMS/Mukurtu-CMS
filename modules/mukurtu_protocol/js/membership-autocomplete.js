@@ -37,7 +37,14 @@
               );
             },
             minLength: 0,
+            // jQuery UI lines the list up with the field and sizes it to the
+            // longest name, so on a phone it ran past the window's right
+            // edge and the page scrolled sideways (WCAG 1.4.10, #2843).
+            // "fit" moves it back inside the window, and
+            // membership-table.css caps its width.
+            position: { my: 'left top', at: 'left bottom', collision: 'fit' },
           });
+          $input.autocomplete('widget').addClass('membership-autocomplete-menu');
         }
 
         // Apply immediately if jQuery UI autocomplete is already initialised,
