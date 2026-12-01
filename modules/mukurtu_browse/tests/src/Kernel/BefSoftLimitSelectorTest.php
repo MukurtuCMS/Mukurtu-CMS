@@ -31,7 +31,7 @@ class BefSoftLimitSelectorTest extends KernelTestBase {
   ];
 
   /**
-   * Builds and renders a form with a BEF filter and a plain checkboxes field.
+   * Builds and renders a form with BEF filters and a plain checkboxes field.
    */
   private function renderTestForm(): \DOMXPath {
     $form_object = new class extends FormBase {
@@ -55,6 +55,11 @@ class BefSoftLimitSelectorTest extends KernelTestBase {
         ];
         $form['plain'] = [
           '#type' => 'checkboxes',
+          '#options' => $options,
+        ];
+        $form['lc_project'] = [
+          '#type' => 'radios',
+          '#theme' => 'bef_radios',
           '#options' => $options,
         ];
         return $form;
@@ -86,6 +91,18 @@ class BefSoftLimitSelectorTest extends KernelTestBase {
     // [data-drupal-selector="edit-keywords"] .bef-checkboxes.
     $lists = $xpath->query('//*[@data-drupal-selector="edit-keywords"]//*[contains(concat(" ", normalize-space(@class), " "), " bef-checkboxes ")]');
     $this->assertSame(1, $lists->length, 'The soft limit selector matches the BEF checkbox list.');
+  }
+
+  /**
+   * The BEF radios filter's wrapper carries the selector too.
+   */
+  public function testBefRadiosWrapperKeepsSelector(): void {
+    $xpath = $this->renderTestForm();
+
+    // Mirrors bef_soft_limit.js for radios:
+    // [data-drupal-selector="edit-lc-project"] .form-radios.
+    $lists = $xpath->query('//*[@data-drupal-selector="edit-lc-project"]//*[contains(concat(" ", normalize-space(@class), " "), " form-radios ")]');
+    $this->assertSame(1, $lists->length, 'The soft limit selector matches the BEF radio list.');
   }
 
   /**
