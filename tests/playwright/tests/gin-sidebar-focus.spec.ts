@@ -118,4 +118,70 @@ test.describe('Gin sidebar panel focus', () => {
     await page.keyboard.press('Escape');
     await expect(trigger(page)).toHaveAttribute('aria-expanded', 'true');
   });
+
+  /**
+   * Which parts of the page are inert (#2849).
+   */
+  const inertness = (page: Page) => page.evaluate(() => {
+    const inert = (selector: string) => !!document.querySelector(selector)?.closest('[inert]');
+    return {
+      title: inert('#edit-title-0-value'),
+      header: inert('.region-sticky'),
+      panel: inert('#gin_sidebar'),
+      overlay: inert('.meta-sidebar__overlay'),
+      toolbar: inert('#toolbar-administration') || inert('#admin-toolbar'),
+      count: document.querySelectorAll('[inert]').length,
+    };
+  });
+
+  test('While the panel covers the page, it is a modal dialog and the page behind it is inert', async ({ page }) => {
+    await openForm(page, 375, 667);
+    await openPanel(page);
+    await expect(close(page)).toBeFocused();
+
+    await expect(page.getByRole('dialog', { name: 'Sidebar panel' })).toHaveAttribute('id', 'gin_sidebar');
+    await expect(panel(page)).toHaveAttribute('aria-modal', 'true');
+    expect(await inertness(page)).toMatchObject({
+      title: true,
+      header: true,
+      panel: false,
+      overlay: false,
+      toolbar: false,
+    });
+  });
+
+  test('Closing the panel removes the dialog role and makes the page usable again', async ({ page }) => {
+    await openForm(page, 375, 667);
+    await openPanel(page);
+    await expect(close(page)).toBeFocused();
+    // A tap on the overlay still closes the panel.
+    await page.locator('.meta-sidebar__overlay').click({ position: { x: 10, y: 300 } });
+
+    await expect(trigger(page)).toHaveAttribute('aria-expanded', 'false');
+    await expect(trigger(page)).toBeFocused();
+    await expect(panel(page)).not.toHaveAttribute('role');
+    await expect(panel(page)).not.toHaveAttribute('aria-modal');
+    expect((await inertness(page)).count).toBe(0);
+  });
+
+  test('Widening the window with the panel open makes the page usable again', async ({ page }) => {
+    await openForm(page, 375, 667);
+    await openPanel(page);
+    await expect(close(page)).toBeFocused();
+    // Gin reopens the panel beside the form if it was open there before, so
+    // the panel stays open and only the window's width changes.
+    await page.evaluate(() => localStorage.setItem('Drupal.gin.sidebarExpanded.desktop', 'true'));
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    await expect(trigger(page)).toHaveAttribute('aria-expanded', 'true');
+    await expect(panel(page)).not.toHaveAttribute('role');
+    await expect.poll(async () => (await inertness(page)).count).toBe(0);
+  });
+
+  test('On a wide screen, the open panel is not a dialog', async ({ page }) => {
+    await openForm(page, 1280, 800);
+    await openPanel(page);
+    await expect(panel(page)).not.toHaveAttribute('role');
+    expect((await inertness(page)).count).toBe(0);
+  });
 });

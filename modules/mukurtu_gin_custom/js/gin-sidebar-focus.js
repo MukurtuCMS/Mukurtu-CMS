@@ -13,6 +13,11 @@
  * the button that opened it when it closes. On wider windows the panel sits
  * beside the form, and none of this applies.
  *
+ * It also tells screen readers the panel is a modal dialog, and makes the
+ * page content behind it inert, so their reading keys can't reach what the
+ * overlay hides (#2849). The admin toolbar stays above the overlay and can
+ * still be used with a pointer, so it isn't made inert.
+ *
  * Gin marks the panel's state on <body data-meta-sidebar>, so this watches
  * that instead of hooking into Gin's script.
  */
@@ -27,6 +32,32 @@
     return document.body.dataset.metaSidebar === 'open'
       && !!document.querySelector('.meta-sidebar__overlay')?.checkVisibility()
       && panel.checkVisibility();
+  }
+
+  /**
+   * The page content around the panel and its overlay.
+   *
+   * Walks down from the page wrapper, keeping the panel, the overlay (a tap
+   * on it closes the panel) and the elements that contain them.
+   */
+  function surroundings(panel) {
+    const kept = [panel, document.querySelector('.meta-sidebar__overlay')].filter(Boolean);
+    const around = [];
+    const visit = (element) => {
+      Array.from(element.children).forEach((child) => {
+        if (kept.includes(child) || child.tagName === 'SCRIPT') {
+          return;
+        }
+        if (kept.some((element) => child.contains(element))) {
+          visit(child);
+        }
+        else {
+          around.push(child);
+        }
+      });
+    };
+    visit(panel.closest('.dialog-off-canvas-main-canvas') || document.body);
+    return around;
   }
 
   /**
@@ -81,6 +112,39 @@
 
         const trigger = () => document.querySelector('.meta-sidebar__trigger');
 
+        // The elements made inert while the panel is a modal dialog.
+        let inerted = null;
+
+        /**
+         * Makes the panel a modal dialog while it covers the page, and undoes
+         * that when it doesn't.
+         */
+        const setModal = () => {
+          const modal = covering(panel);
+          if (modal && !inerted) {
+            inerted = surroundings(panel).filter((element) => !element.inert);
+            inerted.forEach((element) => {
+              element.inert = true;
+            });
+            panel.setAttribute('role', 'dialog');
+            panel.setAttribute('aria-modal', 'true');
+            panel.setAttribute('aria-label', Drupal.t('Sidebar panel'));
+          }
+          else if (!modal && inerted) {
+            inerted.forEach((element) => {
+              element.inert = false;
+            });
+            inerted = null;
+            panel.removeAttribute('role');
+            panel.removeAttribute('aria-modal');
+            panel.removeAttribute('aria-label');
+          }
+        };
+
+        // Above 1024px Gin can leave the panel open beside the form.
+        window.addEventListener('resize', setModal);
+        setModal();
+
         new MutationObserver(() => {
           const open = document.body.dataset.metaSidebar === 'open';
           if (open === wasOpen) {
@@ -92,6 +156,7 @@
             opener = active && active !== document.body && !panel.contains(active) ? active : trigger();
             // After Gin's own click handler.
             requestAnimationFrame(() => {
+              setModal();
               const target = panel.querySelector('.meta-sidebar__close') || panel.querySelector(FOCUSABLE);
               if (target && covering(panel)) {
                 focusWhenShown(panel, target);
@@ -99,6 +164,8 @@
             });
             return;
           }
+          // Before focus goes back, since an inert element can't take it.
+          setModal();
           // Only when focus was in the panel, or lost when it closed.
           const active = document.activeElement;
           if (!active || active === document.body || panel.contains(active)) {
