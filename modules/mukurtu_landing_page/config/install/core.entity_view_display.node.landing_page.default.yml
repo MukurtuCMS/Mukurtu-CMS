@@ -37,10 +37,13 @@ third_party_settings:
             uuid: bccc8859-099e-4a39-9abc-59fceae3a7d0
             region: content
             configuration:
-              # The 'block_content:' UUID suffix is patched to the real hero
+              # Patched to 'block_content:<uuid>' of the real hero
               # block_content entity at install time, same as the featured
-              # component's block_id/block_revision_id below.
-              id: 'block_content:00000000-0000-0000-0000-000000000000'
+              # component's block_id/block_revision_id below. Until then it
+              # uses core's 'broken' plugin, which always exists, so saving
+              # the display at import doesn't log a "block plugin was not
+              # found" warning the way a placeholder UUID would.
+              id: broken
               label: 'Welcome to Your Mukurtu CMS Site'
               label_display: '1'
               provider: block_content
