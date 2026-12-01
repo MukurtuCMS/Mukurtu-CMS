@@ -1804,6 +1804,12 @@ table.gin--sticky-table-header:has(+ .gin-table-scroll-wrapper thead :focus-visi
   }
 }
 
+/* Design settings: show custom CSS in a code font, so braces, colons and
+   indentation are easy to line up. */
+.mukurtu-design-custom-css textarea {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
 /* The "Add to Default shortcuts" tooltip beside the page title pushes every
 admin page into horizontal scrolling at a 320px viewport (WCAG 1.4.10 Reflow,
 issue #2336). Gin positions it with
@@ -2121,4 +2127,25 @@ browser scroll focused elements above it, as the public theme does in
 _consent-popup.scss. */
 html:has(> body[data-gin-layout-density] > .klaro_toggle_dialog) {
   scroll-padding-block-end: 4.5rem;
+}
+
+/* Gin's sticky header region holds the page title and the Save bar. In a
+short window it stuck over most of the page, and focused fields scrolled
+behind it (WCAG 2.4.11, #2759): at 320 by 256 pixels, which is a 1280 by 1024
+window at 400% zoom, it was 245px tall and hid every field on a node form.
+The Save bar wraps onto several lines at that width, which is what makes it
+so tall.
+
+In a window 30em (480px) tall or less, the region scrolls with the page
+instead. Its controls stay where they are, at the top of the form, and in
+the same tab order. Above that height it stays sticky, and on
+/node/add/person at 800 by 600 and 1280 by 512 it hid no field.
+
+Gin sets position: sticky with a selector as specific as an id on admin pages
+(:is(#extra-specificity-hack, [data-drupal-admin-styles])), and this
+stylesheet loads first, so !important is needed. */
+@media (max-height: 30em) {
+  .region-sticky {
+    position: static !important;
+  }
 }
