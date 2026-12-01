@@ -156,6 +156,7 @@ documentation on how to use @include media(). */
   --image-description-horizontal-text: var(--brand-primary-dark);
   --collection-title-link-text: var(--brand-primary);
   --horizontal-tab-link-text: var(--brand-primary-dark);
+  --mukurtu-nav-dropdown-accent: var(--brand-secondary-dark);
   --brand-text-color: #464646;
   --brand-light: #e5e9e9;
   --brand-light-accent: #f8f7f7;
@@ -4995,7 +4996,7 @@ html:not(.js) .primary-nav__menu--level-2 {
     border: 0;
     outline: 0;
   }
-  body:not(.is-always-mobile-nav) .primary-nav__button-toggle:focus .icon--menu-toggle, body:not(.is-always-mobile-nav) .primary-nav__button-toggle:hover .icon--menu-toggle {
+  body:not(.is-always-mobile-nav) .primary-nav__button-toggle:focus-visible .icon--menu-toggle {
     outline: auto 2px var(--brand-primary);
     outline-offset: 2px;
   }
@@ -5004,7 +5005,7 @@ html:not(.js) .primary-nav__menu--level-2 {
     color: currentcolor;
   }
   body:not(.is-always-mobile-nav) .primary-nav__button-toggle[aria-expanded=true] .icon--menu-toggle::after {
-    opacity: 0.8;
+    opacity: 1;
   }
   body:not(.is-always-mobile-nav) .primary-nav__button-toggle {
     /* stylelint-disable-next-line no-descending-specificity */
@@ -5037,7 +5038,7 @@ html:not(.js) .primary-nav__menu--level-2 {
     content: "";
     -webkit-transform: translateY(-50%) rotate(45deg);
             transform: translateY(-50%) rotate(45deg);
-    opacity: 0.8;
+    opacity: 1;
     /* stylelint-disable-next-line liberty/use-logical-spec */
     inset-block-start: auto;
     /* stylelint-disable-next-line liberty/use-logical-spec */
@@ -5222,6 +5223,9 @@ html:not(.js) .primary-nav__menu--level-2 {
     display: block;
     padding-block: var(--v-space-6xs);
     padding-inline: var(--v-space-5xs);
+  }
+  body:not(.is-always-mobile-nav) .primary-nav__menu-link--level-2:hover, body:not(.is-always-mobile-nav) .primary-nav__menu-link--level-2:focus, body:not(.is-always-mobile-nav) .primary-nav__menu-link--level-2:active {
+    color: var(--brand-text-color);
   }
   body:not(.is-always-mobile-nav) .primary-nav__menu-link--level-2:focus::before {
     inset-block-start: 0;
@@ -7243,6 +7247,40 @@ body.is-always-mobile-nav .header:not(:has(.header__logo-text)) {
   }
 }
 
+/* The parts of the desktop nav that sit on the image, or hang off it.
+ *
+ * Covers both ways the header sits on an image (see the comment above
+ * .mobile-nav-button): its own header background on interior pages, and the
+ * page background on the front page.
+ */
+@media (min-width: 60rem) {
+  body:not(.is-always-mobile-nav) .site-header--has-background .header-nav .primary-nav__menu--level-2,
+  body:not(.is-always-mobile-nav) .page--has-background .header-nav .primary-nav__menu--level-2 {
+    --brand-secondary-dark: var(--mukurtu-nav-dropdown-accent);
+    color: var(--brand-text-color);
+  }
+  body:not(.is-always-mobile-nav) .site-header--has-background .header-nav .primary-nav__button-toggle,
+  body:not(.is-always-mobile-nav) .page--has-background .header-nav .primary-nav__button-toggle {
+    color: inherit;
+  }
+  body:not(.is-always-mobile-nav) .site-header--has-background .header-nav .primary-nav__button-toggle:focus-visible .icon--menu-toggle,
+  body:not(.is-always-mobile-nav) .page--has-background .header-nav .primary-nav__button-toggle:focus-visible .icon--menu-toggle {
+    outline-color: currentcolor;
+  }
+  body:not(.is-always-mobile-nav) .site-header--has-background .header-nav .primary-nav__button-toggle .icon--menu-toggle::after,
+  body:not(.is-always-mobile-nav) .page--has-background .header-nav .primary-nav__button-toggle .icon--menu-toggle::after {
+    border-color: currentcolor;
+  }
+  body:not(.is-always-mobile-nav) .site-header--has-background .header-nav .primary-nav__menu-link--button.primary-nav__menu-link--has-children::after,
+  body:not(.is-always-mobile-nav) .page--has-background .header-nav .primary-nav__menu-link--button.primary-nav__menu-link--has-children::after {
+    border-color: currentcolor;
+  }
+  body:not(.is-always-mobile-nav) .site-header--has-background .header-nav .primary-nav__menu-link--level-1:focus::before,
+  body:not(.is-always-mobile-nav) .page--has-background .header-nav .primary-nav__menu-link--level-1:focus::before {
+    border-color: currentcolor;
+  }
+}
+
 .grid:has(.views-row) {
   -webkit-column-count: 1;
      -moz-column-count: 1;
@@ -8119,17 +8157,35 @@ body.is-always-mobile-nav .header:not(:has(.header__logo-text)) {
   -webkit-padding-after: var(--v-space-4xxs);
           padding-block-end: var(--v-space-4xxs);
 }
-.browse__main-content .browse-container .browse-facets .facets-soft-limit-link {
+.browse__main-content .browse-container .browse-facets .bef-checkboxes > ul:has(+ .bef-soft-limit-link) {
+  -webkit-margin-after: 0;
+          margin-block-end: 0;
+}
+.browse__main-content .browse-container .browse-facets .facets-soft-limit-link,
+.browse__main-content .browse-container .browse-facets .bef-soft-limit-link {
   display: block;
   padding-inline: var(--v-space-4xxs);
   padding-block: var(--v-space-5xs);
+  border: 0;
+  background: transparent;
+  font: inherit;
   font-size: var(--font-size-s);
-  color: var(--brand-primary);
+  line-height: 1.5;
+  text-align: start;
+  color: var(--brand-text-color);
   text-decoration: underline;
   cursor: pointer;
   min-block-size: 24px;
 }
-.browse__main-content .browse-container .browse-facets .facets-soft-limit-link:focus-visible {
+.browse__main-content .browse-container .browse-facets .facets-soft-limit-link:hover, .browse__main-content .browse-container .browse-facets .facets-soft-limit-link:focus, .browse__main-content .browse-container .browse-facets .facets-soft-limit-link:active,
+.browse__main-content .browse-container .browse-facets .bef-soft-limit-link:hover,
+.browse__main-content .browse-container .browse-facets .bef-soft-limit-link:focus,
+.browse__main-content .browse-container .browse-facets .bef-soft-limit-link:active {
+  color: var(--brand-text-color);
+  text-decoration-thickness: 2px;
+}
+.browse__main-content .browse-container .browse-facets .facets-soft-limit-link:focus-visible,
+.browse__main-content .browse-container .browse-facets .bef-soft-limit-link:focus-visible {
   outline: 3px solid var(--brand-primary-dark);
   outline-offset: 2px;
 }
