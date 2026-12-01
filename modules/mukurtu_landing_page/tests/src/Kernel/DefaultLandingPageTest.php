@@ -566,7 +566,11 @@ class DefaultLandingPageTest extends KernelTestBase {
     $this->importConfigEntity($landing_page_storage, 'core.entity_view_display.node.landing_page.default', 'entity_view_display');
     \Drupal::service('mukurtu_landing_page.default_landing_page')->createDefaultLandingPage();
 
-    $missing = array_filter($logger->messages, static fn (string $message): bool => str_contains($message, 'block plugin was not found'));
+    // Only the hero's block_content plugin is checked: this test doesn't
+    // enable mukurtu_protocol or import the views, so their blocks are
+    // genuinely missing here. ShippedDisplayConfigTest covers those.
+    $missing = array_filter($logger->messages, static fn (string $message): bool => str_contains($message, 'block plugin was not found')
+      && (str_contains($message, '"block_content:') || str_contains($message, '"broken"')));
     $this->assertSame([], array_values($missing));
 
     // The placeholder is still replaced with the real hero block.
