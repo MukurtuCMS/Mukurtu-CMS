@@ -81,4 +81,43 @@ test.describe('Focus not obscured (admin)', () => {
       await expect(page.locator('.region-sticky')).toHaveCSS('position', 'sticky');
     });
   }
+
+  // Klaro's consent button floats over the bottom right corner. While the
+  // sticky header stuck at 320 by 256 pixels, the button covered part of the
+  // Save bar's controls (#2844). With the header scrolling with the page
+  // (#2759), it covers none of them. A large focusable wrapper can still
+  // touch it at its edge, so a sliver is allowed.
+  test('Focus not obscured: Klaro\'s consent button covers no focused control at 400% zoom', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 256 });
+    await page.goto('/node/add/digital_heritage');
+    expect(page.url(), 'still on the form, not redirected to login').not.toContain('/user/login');
+    await expect(page.locator('#klaro_toggle_dialog')).toBeVisible();
+
+    const covered: string[] = [];
+    for (let i = 0; i < 60; i++) {
+      await page.keyboard.press('Tab');
+      const result = await page.evaluate(() => {
+        const active = document.activeElement as HTMLElement;
+        const toggle = document.querySelector('#klaro_toggle_dialog') as HTMLElement;
+        if (active === document.body || active === toggle) {
+          return null;
+        }
+        const a = active.getBoundingClientRect();
+        const t = toggle.getBoundingClientRect();
+        const width = Math.max(0, Math.min(a.right, t.right) - Math.max(a.left, t.left));
+        const height = Math.max(0, Math.min(a.bottom, t.bottom) - Math.max(a.top, t.top));
+        if (!width || !height || !a.width || !a.height) {
+          return null;
+        }
+        return {
+          name: active.id || active.textContent?.trim().slice(0, 30) || active.tagName,
+          share: (width * height) / (a.width * a.height),
+        };
+      });
+      if (result && result.share > 0.1) {
+        covered.push(`${result.name} (${Math.round(result.share * 100)}%)`);
+      }
+    }
+    expect(covered, 'focused controls covered by the consent button').toEqual([]);
+  });
 });
