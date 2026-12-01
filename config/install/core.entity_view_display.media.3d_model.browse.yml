@@ -32,7 +32,6 @@ content:
 hidden:
   created: true
   field_media_3d_model: true
-  field_media_3d_model_usdz: true
   field_communities: true
   field_cultural_protocols: true
   field_identifier: true
