@@ -141,6 +141,7 @@ test.describe('Gin sidebar panel focus', () => {
     return {
       title: inert('#edit-title-0-value'),
       header: inert('.region-sticky'),
+      skipLink: inert('body > .skip-link'),
       panel: inert('#gin_sidebar'),
       overlay: inert('.meta-sidebar__overlay'),
       toolbar: inert('#toolbar-administration') || inert('#admin-toolbar'),
@@ -158,6 +159,7 @@ test.describe('Gin sidebar panel focus', () => {
     expect(await inertness(page)).toMatchObject({
       title: true,
       header: true,
+      skipLink: true,
       panel: false,
       overlay: false,
       toolbar: false,
@@ -175,6 +177,20 @@ test.describe('Gin sidebar panel focus', () => {
     await expect(trigger(page)).toBeFocused();
     await expect(panel(page)).not.toHaveAttribute('role');
     await expect(panel(page)).not.toHaveAttribute('aria-modal');
+    expect((await inertness(page)).count).toBe(0);
+  });
+
+  test('Using the admin toolbar closes the panel, so its menus never open over it', async ({ page }) => {
+    await openForm(page, 375, 667);
+    await openPanel(page);
+    await expect(close(page)).toBeFocused();
+    const url = page.url();
+    // "Manage" opens the administration menu.
+    await page.locator('#toolbar-administration .toolbar-icon-menu').click();
+    expect(page.url(), 'still on the form').toBe(url);
+
+    await expect(trigger(page)).toHaveAttribute('aria-expanded', 'false');
+    await expect(panel(page)).not.toHaveAttribute('role');
     expect((await inertness(page)).count).toBe(0);
   });
 

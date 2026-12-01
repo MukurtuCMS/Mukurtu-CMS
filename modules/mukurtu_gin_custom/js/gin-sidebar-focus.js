@@ -16,7 +16,8 @@
  * It also tells screen readers the panel is a modal dialog, and makes the
  * page content behind it inert, so their reading keys can't reach what the
  * overlay hides (#2849). The admin toolbar stays above the overlay and can
- * still be used with a pointer, so it isn't made inert.
+ * still be used with a pointer, so it isn't made inert; using it closes the
+ * panel instead.
  *
  * Gin marks the panel's state on <body data-meta-sidebar>, so this watches
  * that instead of hooking into Gin's script.
@@ -38,7 +39,9 @@
    * The page content around the panel and its overlay.
    *
    * Walks down from the page wrapper, keeping the panel, the overlay (a tap
-   * on it closes the panel) and the elements that contain them.
+   * on it closes the panel) and the elements that contain them. Also takes
+   * the skip link, whose target is now inert, and Klaro's "Manage consents"
+   * button, which the panel covers.
    */
   function surroundings(panel) {
     const kept = [panel, document.querySelector('.meta-sidebar__overlay')].filter(Boolean);
@@ -57,6 +60,7 @@
       });
     };
     visit(panel.closest('.dialog-off-canvas-main-canvas') || document.body);
+    around.push(...document.querySelectorAll('body > .skip-link, #klaro_toggle_dialog'));
     return around;
   }
 
@@ -144,6 +148,17 @@
         // Above 1024px Gin can leave the panel open beside the form.
         window.addEventListener('resize', setModal);
         setModal();
+
+        // The admin toolbar stays above the overlay. Using it closes the
+        // panel, as a tap on the overlay does, so its menus don't open over
+        // a panel that's still modal.
+        const closeFromToolbar = (event) => {
+          if (covering(panel) && event.target.closest?.('#toolbar-administration, .admin-toolbar')) {
+            Drupal.ginSidebar?.collapseSidebar();
+          }
+        };
+        document.addEventListener('pointerdown', closeFromToolbar, true);
+        document.addEventListener('focusin', closeFromToolbar, true);
 
         new MutationObserver(() => {
           const open = document.body.dataset.metaSidebar === 'open';
