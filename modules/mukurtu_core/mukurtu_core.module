@@ -1220,19 +1220,19 @@ function mukurtu_core_invalidate_entity_reference_field_references(EntityInterfa
 /**
  * Implements hook_menu_links_discovered_alter().
  *
- * Add the Landing Page link in the dashboard. Cannot be defined in a
- * *.links.menu.yml file because the user can set the landing page to any node,
- * so the link to its layout page must be assembled dynamically.
+ * Add the Landing Page link in the dashboard. It points at a redirect route
+ * that resolves system.site:page.front when clicked, so it follows the current
+ * front page without a menu rebuild.
+ *
+ * @see \Drupal\mukurtu_core\Controller\FrontPageLayoutController
  */
 function mukurtu_core_menu_links_discovered_alter(&$links) {
   // Remove the core "My account" link (/user) from the account menu.
   unset($links['user.page']);
 
-  $config = \Drupal::config('system.site');
-  $homepagePath = $config->get('page.front');
   $links['mukurtu_core.landing_page_dashboard'] = [
     'title' => t('Landing Page'),
-    'url' => 'internal:' . $homepagePath . '/layout',
+    'route_name' => 'mukurtu_core.front_page_layout',
     'menu_name' => 'dashboard-look-feel',
     'parent' => 'mukurtu_dashboard',
     'weight' => 7,

@@ -37,6 +37,11 @@
   // 4.31:1 here - see issue #2253.
   --horizontal-tab-link-text: var(--brand-primary-dark);
 
+  // The palette's --brand-secondary-dark, captured on :root. Header image
+  // treatments retune --brand-secondary-dark on the nav bar, and the
+  // dropdown panel uses this to get the palette value back.
+  --mukurtu-nav-dropdown-accent: var(--brand-secondary-dark);
+
   // Persistent Across Palettes Below.
   --brand-text-color: #464646;
   --brand-light: #e5e9e9;
