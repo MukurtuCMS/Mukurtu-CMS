@@ -353,6 +353,14 @@ class PublicSubmissionForm extends FormBase {
           // An empty list means the widget's default, not none.
           $current_bundles = array_filter($component['settings']['allowed_bundles'] ?? [])
             ?: SubmissionSettings::withoutOptInMediaTypes(array_keys(MediaTypeExtensions::SUPPORTED_TYPES));
+          // The saved widget leaves out the types a site has to allow, such
+          // as 3D models (see applySimpleMediaUploadWidget()), so they're
+          // added back here for a field that takes them. $allowed then
+          // keeps them only where the settings allow them.
+          $definition = $this->entityFieldManager->getFieldDefinitions($entity_type_id, $bundle)[$field_name] ?? NULL;
+          $targets = array_keys(array_filter($definition?->getSetting('handler_settings')['target_bundles'] ?? []));
+          $opt_in = array_intersect(SubmissionSettings::OPT_IN_MEDIA_TYPES, array_keys(MediaTypeExtensions::SUPPORTED_TYPES));
+          $current_bundles = array_unique(array_merge($current_bundles, $targets ? array_intersect($opt_in, $targets) : $opt_in));
           $component['settings']['allowed_bundles'] = array_values(array_intersect($current_bundles, $allowed));
           $display->setComponent($field_name, $component);
           break;

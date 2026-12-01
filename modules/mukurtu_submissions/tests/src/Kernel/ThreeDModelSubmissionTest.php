@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mukurtu_submissions\Kernel;
 
+use Drupal\Core\Entity\Display\EntityFormDisplayInterface;
 use Drupal\Core\Entity\Entity\EntityFormDisplay;
 use Drupal\Core\Field\BaseFieldDefinition;
+use Drupal\field\Entity\FieldConfig;
+use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\media\Entity\MediaType;
 use Drupal\mukurtu_submissions\Entity\SubmissionSettings;
 use Drupal\mukurtu_submissions\Form\PublicSubmissionForm;
@@ -104,6 +107,40 @@ class ThreeDModelSubmissionTest extends MukurtuSubmissionsKernelTestBase {
    *   library widget is checked to match.
    */
   private function restrict(array $settings_types, array $widget_types): array {
+    $display = $this->runRestriction($settings_types, [
+      'field_library' => [
+        'type' => 'media_library_widget',
+        'settings' => ['media_types' => $widget_types],
+      ],
+      'field_upload' => [
+        'type' => 'mukurtu_simple_media_upload',
+        'settings' => ['allowed_bundles' => $widget_types],
+      ],
+    ]);
+
+    $upload = $display->getComponent('field_upload')['settings']['allowed_bundles'];
+    $library = $display->getComponent('field_library')['settings']['media_types'];
+    if ($widget_types) {
+      $this->assertSame($upload, $library, 'Both widgets were restricted the same way.');
+    }
+    else {
+      $this->assertNotContains('3d_model', $library);
+    }
+    return $upload;
+  }
+
+  /**
+   * Runs the form's media type restriction on a submission display.
+   *
+   * @param string[] $settings_types
+   *   The submission settings' allowed media types; empty means none chosen.
+   * @param array $components
+   *   The display's components, keyed by field name.
+   *
+   * @return \Drupal\Core\Entity\Display\EntityFormDisplayInterface
+   *   The display, after the restriction.
+   */
+  private function runRestriction(array $settings_types, array $components): EntityFormDisplayInterface {
     $form = \Drupal::classResolver(PublicSubmissionForm::class);
     $display = EntityFormDisplay::create([
       'targetEntityType' => 'node',
@@ -111,14 +148,9 @@ class ThreeDModelSubmissionTest extends MukurtuSubmissionsKernelTestBase {
       'mode' => 'submission',
       'status' => TRUE,
     ]);
-    $display->setComponent('field_library', [
-      'type' => 'media_library_widget',
-      'settings' => ['media_types' => $widget_types],
-    ]);
-    $display->setComponent('field_upload', [
-      'type' => 'mukurtu_simple_media_upload',
-      'settings' => ['allowed_bundles' => $widget_types],
-    ]);
+    foreach ($components as $field_name => $component) {
+      $display->setComponent($field_name, $component);
+    }
     $settings = SubmissionSettings::create([
       'id' => 'test',
       'label' => 'Test',
@@ -131,16 +163,42 @@ class ThreeDModelSubmissionTest extends MukurtuSubmissionsKernelTestBase {
       $reflection->setValue($form, $value);
     }
     (new \ReflectionMethod($form, 'restrictMediaTypes'))->invoke($form);
+    return $display;
+  }
 
-    $upload = $display->getComponent('field_upload')['settings']['allowed_bundles'];
-    $library = $display->getComponent('field_library')['settings']['media_types'];
-    if ($widget_types) {
-      $this->assertSame($upload, $library, 'Both widgets were restricted the same way.');
-    }
-    else {
-      $this->assertNotContains('3d_model', $library);
-    }
-    return $upload;
+  /**
+   * A submission display's upload widget takes 3D models once allowed.
+   *
+   * That widget is saved without 3D models, so the restriction has to add
+   * them back. Before it did, ticking 3D Model in the settings changed
+   * nothing, and the file picker still left out GLB files.
+   */
+  public function testProvisionedUploadWidget(): void {
+    FieldStorageConfig::create([
+      'field_name' => 'field_submitted_media',
+      'entity_type' => 'node',
+      'type' => 'entity_reference',
+      'settings' => ['target_type' => 'media'],
+    ])->save();
+    FieldConfig::create([
+      'field_name' => 'field_submitted_media',
+      'entity_type' => 'node',
+      'bundle' => static::TEST_BUNDLE,
+      'settings' => [
+        'handler' => 'default:media',
+        'handler_settings' => ['target_bundles' => ['document' => 'document', '3d_model' => '3d_model']],
+      ],
+    ])->save();
+    $component = \Drupal::service('mukurtu_submissions.form_display_manager')
+      ->applySimpleMediaUploadWidget('field_submitted_media', ['type' => 'entity_reference_autocomplete'], 'node', static::TEST_BUNDLE);
+    $this->assertSame(['document'], $component['settings']['allowed_bundles']);
+
+    $upload = fn (array $settings_types): array => $this->runRestriction($settings_types, ['field_submitted_media' => $component])
+      ->getComponent('field_submitted_media')['settings']['allowed_bundles'];
+    $this->assertSame(['document', '3d_model'], $upload(['document', '3d_model']));
+    $this->assertSame(['3d_model'], $upload(['3d_model']));
+    $this->assertSame(['document'], $upload(['image', 'document']));
+    $this->assertSame(['document'], $upload([]));
   }
 
   /**
