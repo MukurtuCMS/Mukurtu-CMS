@@ -662,8 +662,11 @@ function mukurtu_v4_preprocess_media(array &$variables) {
 
   // A 3D model shows its interactive viewer in the media assets field and
   // where body text embeds it, and its thumbnail on cards and elsewhere.
+  // The text editor's embed preview renders in this theme too, but the
+  // editor doesn't run the viewer's JavaScript, so it gets the thumbnail.
   if ($media->bundle() === '3d_model') {
-    $variables['model_viewer'] = in_array($variables['elements']['#view_mode'] ?? '', MUKURTU_V4_MODEL_3D_VIEWER_MODES, TRUE);
+    $variables['model_preview'] = \Drupal::routeMatch()->getRouteName() === 'media.filter.preview';
+    $variables['model_viewer'] = !$variables['model_preview'] && in_array($variables['elements']['#view_mode'] ?? '', MUKURTU_V4_MODEL_3D_VIEWER_MODES, TRUE);
     if ($variables['model_viewer']) {
       mukurtu_v4_model_3d_viewer_variables($variables);
     }
