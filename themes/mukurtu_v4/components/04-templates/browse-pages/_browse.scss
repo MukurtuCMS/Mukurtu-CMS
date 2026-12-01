@@ -443,15 +443,39 @@
           padding-block-end: var(--v-space-4xxs);
         }
 
-        .facets-soft-limit-link {
+        // Keep the toggle next to the list it expands.
+        .bef-checkboxes > ul:has(+ .bef-soft-limit-link) {
+          margin-block-end: 0;
+        }
+
+        // .bef-soft-limit-link is a <button> (see js/bef-soft-limit.js), so it
+        // also needs the button chrome reset.
+        .facets-soft-limit-link,
+        .bef-soft-limit-link {
           display: block;
           padding-inline: var(--v-space-4xxs);
           padding-block: var(--v-space-5xs);
+          border: 0;
+          background: transparent;
+          font: inherit;
           font-size: var(--font-size-s);
-          color: var(--brand-primary);
+          line-height: 1.5;
+          text-align: start;
+
+          // Brand colours fall under 4.5:1 on the panel for some palettes
+          // (blue-gold --brand-primary is 3.40:1), so use the text colour. The
+          // underline marks it as actionable, and thickens on hover.
+          color: var(--brand-text-color);
           text-decoration: underline;
           cursor: pointer;
           min-block-size: 24px;
+
+          &:hover,
+          &:focus,
+          &:active {
+            color: var(--brand-text-color);
+            text-decoration-thickness: 2px;
+          }
 
           // --brand-primary-dark achieves ≥ 3:1 contrast against page background (WCAG 1.4.11).
           &:focus-visible {
