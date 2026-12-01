@@ -1,0 +1,84 @@
+import { test, expect, Page } from '@playwright/test';
+import { ADMIN_STATE } from '~helpers/auth-state';
+
+/**
+ * WCAG 2.4.11 Focus Not Obscured on admin forms (issue #2759).
+ *
+ * Gin's sticky header region holds the page title and the Save bar. At 320
+ * by 256 pixels (a 1280 by 1024 window at 400% zoom) the Save bar wraps onto
+ * several lines, the region is about 245px tall, and every field on a node
+ * form scrolled behind it when focused. modules/mukurtu_gin_custom makes the
+ * region scroll with the page in a window 30em tall or less.
+ */
+test.describe('Focus not obscured (admin)', () => {
+  test.use({ storageState: ADMIN_STATE, reducedMotion: 'reduce' });
+
+  /**
+   * The share of the focused element that is on screen and not behind the
+   * sticky region, or null when focus is in the region itself.
+   */
+  const visibleShare = (page: Page) => page.evaluate(() => {
+    const active = document.activeElement as HTMLElement | null;
+    if (!active || active === document.body || active.closest('.region-sticky')) {
+      return null;
+    }
+    const box = active.getBoundingClientRect();
+    if (!box.height) {
+      return null;
+    }
+    const region = document.querySelector('.region-sticky');
+    const covered = region && getComputedStyle(region).position === 'sticky'
+      ? Math.max(0, region.getBoundingClientRect().bottom)
+      : 0;
+    const top = Math.max(box.top, covered);
+    const bottom = Math.min(box.bottom, window.innerHeight);
+    return {
+      share: Math.max(0, bottom - top) / box.height,
+      name: active.id || active.getAttribute('name') || active.tagName,
+    };
+  });
+
+  for (const path of ['/node/add/digital_heritage', '/node/add/collection', '/node/add/dictionary_word']) {
+    test(`Focus not obscured: no field is hidden by the sticky header at 400% zoom on ${path}`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 256 });
+      await page.goto(path);
+      expect(page.url(), 'still on the form, not redirected to login').not.toContain('/user/login');
+
+      const title = page.locator('#edit-title-0-value');
+      await expect(title).toBeAttached();
+      await title.focus();
+
+      const hidden: string[] = [];
+      let checked = 0;
+      for (let i = 0; i < 25; i++) {
+        await page.keyboard.press('Tab');
+        const result = await visibleShare(page);
+        if (!result) {
+          continue;
+        }
+        checked++;
+        if (result.share === 0) {
+          hidden.push(result.name);
+        }
+      }
+      expect(checked, 'Tab reached fields outside the sticky header').toBeGreaterThan(5);
+      expect(hidden, 'focused fields entirely hidden').toEqual([]);
+    });
+  }
+
+  test('Focus not obscured: the header scrolls with the page in a short window', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 256 });
+    await page.goto('/node/add/digital_heritage');
+    await expect(page.locator('.region-sticky')).toHaveCSS('position', 'static');
+  });
+
+  // The fix must not reach ordinary windows, where the sticky Save bar is
+  // small and useful.
+  for (const [width, height] of [[1280, 720], [800, 600], [1280, 512]]) {
+    test(`Focus not obscured: the header stays sticky at ${width} by ${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto('/node/add/digital_heritage');
+      await expect(page.locator('.region-sticky')).toHaveCSS('position', 'sticky');
+    });
+  }
+});
