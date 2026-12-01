@@ -33,7 +33,22 @@
    * The panel's controls that can take focus, in order.
    */
   function controlsOf(panel) {
-    return Array.from(panel.querySelectorAll(FOCUSABLE)).filter((element) => element.checkVisibility());
+    return Array.from(panel.querySelectorAll(FOCUSABLE))
+      .filter((element) => element.checkVisibility({ visibilityProperty: true }));
+  }
+
+  /**
+   * Focuses an element in the panel once it can take focus.
+   *
+   * Gin fades the panel in with a transition that includes visibility, and
+   * it stays hidden for the first frame or so, when focus() does nothing.
+   * Try each frame until focus takes, for up to a second.
+   */
+  function focusWhenShown(panel, element, started = performance.now()) {
+    element.focus();
+    if (document.activeElement !== element && covering(panel) && performance.now() - started < 1000) {
+      requestAnimationFrame(() => focusWhenShown(panel, element, started));
+    }
   }
 
   Drupal.behaviors.mukurtuGinSidebarFocus = {
@@ -54,10 +69,11 @@
           if (open) {
             const active = document.activeElement;
             opener = active && active !== document.body && !panel.contains(active) ? active : trigger();
-            // After Gin's own click handler and the panel's first paint.
+            // After Gin's own click handler.
             requestAnimationFrame(() => {
-              if (covering(panel)) {
-                (panel.querySelector('.meta-sidebar__close') || controlsOf(panel)[0])?.focus();
+              const target = panel.querySelector('.meta-sidebar__close') || panel.querySelector(FOCUSABLE);
+              if (target && covering(panel)) {
+                focusWhenShown(panel, target);
               }
             });
             return;
