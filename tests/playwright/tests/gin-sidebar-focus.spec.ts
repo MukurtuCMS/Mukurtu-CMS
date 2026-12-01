@@ -64,6 +64,20 @@ test.describe('Gin sidebar panel focus', () => {
     }
   });
 
+  test('Tab right after opening, while the panel fades in, stays out of the page behind it', async ({ page }) => {
+    await openForm(page, 375, 667);
+    await trigger(page).focus();
+    // Open the panel and press Tab in the same task, before a frame is drawn.
+    const stopped = await page.evaluate(() => {
+      (document.querySelector('.meta-sidebar__trigger') as HTMLElement).click();
+      const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+      document.activeElement?.dispatchEvent(tab);
+      return tab.defaultPrevented;
+    });
+    expect(stopped, 'Tab is stopped').toBe(true);
+    await expect(close(page)).toBeFocused();
+  });
+
   test('Escape closes the panel and returns focus to the button', async ({ page }) => {
     await openForm(page, 375, 667);
     await openPanel(page);
