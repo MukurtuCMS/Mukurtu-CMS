@@ -1517,8 +1517,8 @@ function mukurtu_core_update_40233(): ?string {
   // Keep the docblock above to one line; see mukurtu_core_update_40201() for
   // why.
   //
-  // #336: a media type for uploaded 3D models (GLB, plus an optional USDZ for
-  // AR on Apple devices), shown with model-viewer. New sites get all of this
+  // #336: a media type for uploaded 3D models (GLB), shown with
+  // model-viewer. New sites get all of this
   // from config. Each step skips what a site already has, and a site that
   // removed a media field, form display component or role keeps it removed.
   $module_handler = \Drupal::moduleHandler();
@@ -1529,15 +1529,13 @@ function mukurtu_core_update_40233(): ?string {
   $changed = FALSE;
 
   // The bundle's own fields are code-defined (ThreeDModel), sharing storage
-  // with the other media bundles' fields of the same name, so only the two
-  // new ones need storage.
+  // with the other media bundles' fields of the same name, so only the new
+  // one needs storage.
   $update_manager = \Drupal::entityDefinitionUpdateManager();
   $definitions = ThreeDModel::bundleFieldDefinitions($update_manager->getEntityType('media'), '3d_model', []);
-  foreach (['field_media_3d_model', 'field_media_3d_model_usdz'] as $field_name) {
-    if (!$update_manager->getFieldStorageDefinition($field_name, 'media')) {
-      $update_manager->installFieldStorageDefinition($field_name, 'media', 'mukurtu_media', $definitions[$field_name]);
-      $changed = TRUE;
-    }
+  if (!$update_manager->getFieldStorageDefinition('field_media_3d_model', 'media')) {
+    $update_manager->installFieldStorageDefinition('field_media_3d_model', 'media', 'mukurtu_media', $definitions['field_media_3d_model']);
+    $changed = TRUE;
   }
 
   // The media type, then its displays. Read from each module's shipped

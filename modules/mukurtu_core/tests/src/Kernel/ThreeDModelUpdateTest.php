@@ -70,12 +70,10 @@ class ThreeDModelUpdateTest extends ProtocolAwareEntityTestBase {
     $this->installSchema('file', ['file_usage']);
     $this->installSchema('layout_builder', ['inline_block_usage']);
 
-    // Roll the site back to before the update: the type's two new field
-    // storages aren't installed yet, and there is no 3D Model type.
+    // Roll the site back to before the update: the type's new field storage
+    // isn't installed yet, and there is no 3D Model type.
     $manager = \Drupal::entityDefinitionUpdateManager();
-    foreach (['field_media_3d_model', 'field_media_3d_model_usdz'] as $field_name) {
-      $manager->uninstallFieldStorageDefinition($manager->getFieldStorageDefinition($field_name, 'media'));
-    }
+    $manager->uninstallFieldStorageDefinition($manager->getFieldStorageDefinition('field_media_3d_model', 'media'));
 
     // The media types the update looks for in existing fields and widgets.
     foreach (['audio', 'document'] as $type) {
@@ -147,7 +145,7 @@ class ThreeDModelUpdateTest extends ProtocolAwareEntityTestBase {
 
     $manager = \Drupal::entityDefinitionUpdateManager();
     $this->assertNotNull($manager->getFieldStorageDefinition('field_media_3d_model', 'media'));
-    $this->assertNotNull($manager->getFieldStorageDefinition('field_media_3d_model_usdz', 'media'));
+    $this->assertNull($manager->getFieldStorageDefinition('field_media_3d_model_usdz', 'media'));
     // Other entity types show up in a kernel test only because it never
     // installs them; media is the one this update touches.
     $this->assertArrayNotHasKey('media', $manager->getChangeList(), 'No media schema changes are left over.');

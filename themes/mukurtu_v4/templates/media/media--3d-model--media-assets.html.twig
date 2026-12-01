@@ -13,7 +13,6 @@
  * - media_url: URL to the GLB file. Empty when the file's stream wrapper is
  *   unavailable, in which case no viewer or link can be offered.
  * - media_download_enabled: Whether the site offers media downloads.
- * - model_usdz_url: URL to the optional USDZ file, for AR on Apple devices.
  * - model_poster_url: URL to the thumbnail, shown until the model loads.
  * - model_a11y: JSON of translated screen reader announcements.
  *
@@ -35,14 +34,14 @@
 <div class="media-3d-model">
   {#
     ar-modes leaves out scene-viewer: it hands the file's URL to a Google app,
-    which can't open a file behind cultural protocols. interaction-prompt is
+    which can't open a file behind cultural protocols. For quick-look, on
+    iPhone and iPad, model-viewer makes a USDZ from the GLB. interaction-prompt is
     off because its animated hand keeps moving until someone interacts.
     nodrag stops GLightbox taking a drag that turns the model for a swipe to
     the next slide.
   #}
   <model-viewer class="media-3d-model__viewer nodrag"
     src="{{ media_url }}"
-    {% if model_usdz_url %}ios-src="{{ model_usdz_url }}"{% endif %}
     {% if model_poster_url %}poster="{{ model_poster_url }}"{% endif %}
     alt="{{ name }}"
     a11y="{{ model_a11y }}"

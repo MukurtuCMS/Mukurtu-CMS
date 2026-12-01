@@ -11,8 +11,7 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
  * Adds MIME types for 3D model files, which core doesn't know.
  *
  * Without them, uploaded models are stored and served as
- * application/octet-stream. Apple's AR Quick Look refuses a USDZ file served
- * that way.
+ * application/octet-stream.
  */
 final class ThreeDModelMimeTypeSubscriber implements EventSubscriberInterface {
 
@@ -21,7 +20,6 @@ final class ThreeDModelMimeTypeSubscriber implements EventSubscriberInterface {
    */
   public const MIME_TYPES = [
     'glb' => 'model/gltf-binary',
-    'usdz' => 'model/vnd.usdz+zip',
   ];
 
   /**

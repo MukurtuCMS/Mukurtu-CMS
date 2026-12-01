@@ -61,7 +61,6 @@ content:
 hidden:
   field_cultural_protocols: true
   field_media_3d_model: true
-  field_media_3d_model_usdz: true
   field_sync_protocols: true
   langcode: true
   status: true
