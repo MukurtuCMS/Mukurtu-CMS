@@ -69,6 +69,19 @@
   margin-bottom: 0;
 }
 
+/* Keep the user search's list of names inside the window on narrow screens,
+wrapping long names and email addresses (WCAG 1.4.10, #2843). The list is
+added to the end of the page, so 100% is the window's width. Wrapping adds no
+hyphens, which would look like part of an email address. */
+.membership-autocomplete-menu {
+  max-width: calc(100% - 2rem);
+}
+
+.membership-autocomplete-menu .ui-menu-item-wrapper {
+  overflow-wrap: anywhere;
+  hyphens: manual;
+}
+
 /* Role descriptions: match surrounding form text size */
 .role-descriptions summary {
   font-size: 1rem;
