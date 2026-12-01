@@ -195,6 +195,9 @@
           }
           const controls = controlsOf(panel);
           if (!controls.length) {
+            // The panel is still fading in. Keep Tab from moving to the page
+            // behind it; focus moves to the Close button once it's shown.
+            event.preventDefault();
             return;
           }
           const first = controls[0];
