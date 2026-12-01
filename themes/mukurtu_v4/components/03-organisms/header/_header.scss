@@ -502,3 +502,51 @@ body:not(.is-always-mobile-nav) .site-header--has-background.site-header--text-d
     --main-nav-divider: rgb(0 0 0 / 35%);
   }
 }
+
+/* The parts of the desktop nav that sit on the image, or hang off it.
+ *
+ * Covers both ways the header sits on an image (see the comment above
+ * .mobile-nav-button): its own header background on interior pages, and the
+ * page background on the front page.
+ */
+body:not(.is-always-mobile-nav) .site-header--has-background .header-nav,
+body:not(.is-always-mobile-nav) .page--has-background .header-nav {
+  @include include-media.media('>=lg') {
+    // The dropdown keeps its own light panel (--brand-light) over the image,
+    // so it takes back the plain-header text colour and accent. Without this,
+    // the light treatment's white text and white hover colour cascade onto
+    // that panel and the submenu links all but vanish (1.4.3).
+    .primary-nav__menu--level-2 {
+      --brand-secondary-dark: var(--mukurtu-nav-dropdown-accent);
+
+      color: var(--brand-text-color);
+    }
+
+    // The submenu chevrons are --brand-primary, which is not picked for
+    // contrast with either scrim (1.4.11). currentcolor is the treatment
+    // colour. A <button> doesn't inherit colour, hence `color: inherit`.
+    .primary-nav__button-toggle {
+      color: inherit;
+
+      &:focus-visible .icon--menu-toggle {
+        outline-color: currentcolor;
+      }
+
+      .icon--menu-toggle::after {
+        border-color: currentcolor;
+      }
+    }
+
+    .primary-nav__menu-link--button.primary-nav__menu-link--has-children::after {
+      border-color: currentcolor;
+    }
+
+    // At this width the link's focus indicator is a ::before box in
+    // --brand-primary (see _nav-primary-wide.scss), which can drop to about
+    // 1.3:1 on the scrim. Use the treatment colour. Dropdown links keep
+    // --brand-primary, since they sit on the light panel.
+    .primary-nav__menu-link--level-1:focus::before {
+      border-color: currentcolor;
+    }
+  }
+}
