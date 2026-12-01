@@ -60,6 +60,11 @@ function mukurtu_gin_custom_theme(array $existing, string $type, string $theme, 
       'template' => 'media/media--video--media-library',
       'path' => $path . '/templates',
     ],
+    'media__3d_model__media_library' => [
+      'base hook' => 'media',
+      'template' => 'media/media--3d-model--media-library',
+      'path' => $path . '/templates',
+    ],
   ];
 }
 
