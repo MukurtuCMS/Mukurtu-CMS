@@ -85,11 +85,13 @@ body:not(.is-always-mobile-nav) {
       &:focus, &:hover {
         border: 0;
         outline: 0;
+      }
 
-        & .icon--menu-toggle {
-          outline: auto 2px var(--brand-primary);
-          outline-offset: 2px;
-        }
+      // Keyboard focus only. On :hover this ring drew an empty box beside the
+      // menu link whenever the pointer passed over the chevron.
+      &:focus-visible .icon--menu-toggle {
+        outline: auto 2px var(--brand-primary);
+        outline-offset: 2px;
       }
 
       &:active {
@@ -97,8 +99,10 @@ body:not(.is-always-mobile-nav) {
         color: currentcolor;
       }
 
+      // Full opacity: at 0.8, blue-gold's --brand-primary chevron is 2.98:1
+      // on white, under the 3:1 that 1.4.11 needs.
       &[aria-expanded="true"] .icon--menu-toggle::after {
-        opacity: 0.8;
+        opacity: 1;
       }
 
       /* stylelint-disable-next-line no-descending-specificity */
@@ -121,7 +125,7 @@ body:not(.is-always-mobile-nav) {
           block-size: 8px;
           content: "";
           transform: translateY(-50%) rotate(45deg);
-          opacity: 0.8;
+          opacity: 1;
           /* stylelint-disable-next-line liberty/use-logical-spec */
           inset-block-start: auto;
           /* stylelint-disable-next-line liberty/use-logical-spec */
