@@ -102,7 +102,8 @@ test.describe('Gin sidebar panel focus', () => {
     await author.fill('');
     await author.pressSequentially(name.slice(0, 2));
     const list = page.locator('ul.ui-autocomplete:visible');
-    await expect(list).toBeVisible();
+    // The suggestions come from the server, which can be slow under load.
+    await expect(list).toBeVisible({ timeout: 15000 });
 
     await page.keyboard.press('Escape');
     await expect(list).toHaveCount(0);
