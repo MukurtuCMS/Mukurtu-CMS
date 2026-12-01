@@ -13,6 +13,9 @@ libraries-override:
   facets/soft-limit:
     js:
       js/soft-limit.js: js/facets-soft-limit.js
+  better_exposed_filters/soft_limit:
+    js:
+      js/bef_soft_limit.js: js/bef-soft-limit.js
 
 libraries-extend:
   core/drupal.message:
