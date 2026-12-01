@@ -18,6 +18,7 @@ mukurtu-gin-custom:
     js/gin-collapsed-tab-trap.js: {}
     js/gin-secondary-tray-escape.js: {}
     js/gin-sidebar-focus.js: {}
+    js/gin-sticky-scroll-offset.js: {}
     js/lb-pending-messages.js: {}
   dependencies:
     - core/jquery
