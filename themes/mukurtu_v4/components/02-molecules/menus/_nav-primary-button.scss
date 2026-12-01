@@ -99,8 +99,10 @@ body:not(.is-always-mobile-nav) {
         color: currentcolor;
       }
 
+      // Full opacity: at 0.8, blue-gold's --brand-primary chevron is 2.98:1
+      // on white, under the 3:1 that 1.4.11 needs.
       &[aria-expanded="true"] .icon--menu-toggle::after {
-        opacity: 0.8;
+        opacity: 1;
       }
 
       /* stylelint-disable-next-line no-descending-specificity */
@@ -123,7 +125,7 @@ body:not(.is-always-mobile-nav) {
           block-size: 8px;
           content: "";
           transform: translateY(-50%) rotate(45deg);
-          opacity: 0.8;
+          opacity: 1;
           /* stylelint-disable-next-line liberty/use-logical-spec */
           inset-block-start: auto;
           /* stylelint-disable-next-line liberty/use-logical-spec */

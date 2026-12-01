@@ -167,8 +167,8 @@ body:not(.is-always-mobile-nav) {
 
       // On the dropdown's --brand-light panel the palette accent is under
       // 4.5:1 as text (default and blue-gold 3.84:1, red-bone 3.91:1), so
-      // the text keeps its colour. The accent still draws the hover underline
-      // and the focus outline, which need 3:1 (1.4.11).
+      // the text keeps its colour. The accent still draws the hover underline,
+      // which needs 3:1 (1.4.11). The focus box is --brand-primary (below).
       &:hover,
       &:focus,
       &:active {

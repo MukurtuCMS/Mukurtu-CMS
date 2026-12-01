@@ -4875,7 +4875,7 @@ html:not(.js) .primary-nav__menu--level-2 {
     color: currentcolor;
   }
   body:not(.is-always-mobile-nav) .primary-nav__button-toggle[aria-expanded=true] .icon--menu-toggle::after {
-    opacity: 0.8;
+    opacity: 1;
   }
   body:not(.is-always-mobile-nav) .primary-nav__button-toggle {
     /* stylelint-disable-next-line no-descending-specificity */
@@ -4908,7 +4908,7 @@ html:not(.js) .primary-nav__menu--level-2 {
     content: "";
     -webkit-transform: translateY(-50%) rotate(45deg);
             transform: translateY(-50%) rotate(45deg);
-    opacity: 0.8;
+    opacity: 1;
     /* stylelint-disable-next-line liberty/use-logical-spec */
     inset-block-start: auto;
     /* stylelint-disable-next-line liberty/use-logical-spec */
@@ -7143,6 +7143,10 @@ body.is-always-mobile-nav .header:not(:has(.header__logo-text)) {
   }
   body:not(.is-always-mobile-nav) .site-header--has-background .header-nav .primary-nav__menu-link--button.primary-nav__menu-link--has-children::after,
   body:not(.is-always-mobile-nav) .page--has-background .header-nav .primary-nav__menu-link--button.primary-nav__menu-link--has-children::after {
+    border-color: currentcolor;
+  }
+  body:not(.is-always-mobile-nav) .site-header--has-background .header-nav .primary-nav__menu-link--level-1:focus::before,
+  body:not(.is-always-mobile-nav) .page--has-background .header-nav .primary-nav__menu-link--level-1:focus::before {
     border-color: currentcolor;
   }
 }
