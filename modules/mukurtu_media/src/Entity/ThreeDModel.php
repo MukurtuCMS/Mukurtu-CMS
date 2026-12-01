@@ -29,11 +29,6 @@ class ThreeDModel extends Media implements ThreeDModelInterface, CulturalProtoco
   public const MODEL_EXTENSIONS = 'glb';
 
   /**
-   * File extensions accepted for the optional Apple AR version.
-   */
-  public const AR_EXTENSIONS = 'usdz';
-
-  /**
    * {@inheritdoc}
    */
   public static function bundleFieldDefinitions(EntityTypeInterface $entity_type, $bundle, array $base_field_definitions) {
@@ -56,17 +51,6 @@ class ThreeDModel extends Media implements ThreeDModelInterface, CulturalProtoco
       ->setSettings(['file_extensions' => self::MODEL_EXTENSIONS] + $file_settings)
       ->setCardinality(1)
       ->setRequired(TRUE)
-      ->setRevisionable(TRUE)
-      ->setTranslatable(TRUE)
-      ->setDisplayConfigurable('view', TRUE)
-      ->setDisplayConfigurable('form', TRUE);
-
-    $definitions['field_media_3d_model_usdz'] = BaseFieldDefinition::create('file')
-      ->setLabel(t('3D Model for Apple devices'))
-      ->setDescription(t('Optional. A USDZ version of the model, so visitors on iPhone and iPad can view it in augmented reality (AR). Supported file format: usdz. <br />Maximum file size: @size.<br />Select "Choose File" to upload a USDZ file.', ['@size' => ByteSizeMarkup::create(Environment::getUploadMaxSize())]))
-      ->setSettings(['file_extensions' => self::AR_EXTENSIONS] + $file_settings)
-      ->setCardinality(1)
-      ->setRequired(FALSE)
       ->setRevisionable(TRUE)
       ->setTranslatable(TRUE)
       ->setDisplayConfigurable('view', TRUE)

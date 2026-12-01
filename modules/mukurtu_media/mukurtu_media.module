@@ -294,19 +294,14 @@ function mukurtu_media_form_media_3d_model_edit_form_alter(&$form, FormStateInte
  * There is no thumbnail to generate.
  */
 function mukurtu_media_3d_model_form_alter(array &$form): void {
-  foreach (['field_media_3d_model', 'field_media_3d_model_usdz'] as $field_name) {
-    if (!isset($form[$field_name]['widget'][0])) {
-      continue;
-    }
-    $widget = &$form[$field_name]['widget'][0];
+  if (isset($form['field_media_3d_model']['widget'][0])) {
+    $widget = &$form['field_media_3d_model']['widget'][0];
     if (!empty($widget['#upload_validators']['FileExtension']['extensions'])) {
       $ext = $widget['#upload_validators']['FileExtension']['extensions'];
       $widget['#accept'] = '.' . implode(',.', array_filter(explode(' ', $ext)));
     }
+    $widget['#process'][] = 'mukurtu_media_refresh_media_process';
     unset($widget);
-  }
-  if (isset($form['field_media_3d_model']['widget'][0])) {
-    $form['field_media_3d_model']['widget'][0]['#process'][] = 'mukurtu_media_refresh_media_process';
   }
   if (isset($form['field_thumbnail']['widget'][0])) {
     $form['field_thumbnail']['widget'][0]['#process'][] = 'mukurtu_media_thumbnail_alt_process';

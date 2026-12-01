@@ -87,7 +87,7 @@ class ThreeDModelTest extends ProtocolAwareEntityTestBase {
   }
 
   /**
-   * The bundle gets its class, a GLB source field and an optional USDZ field.
+   * The bundle gets its class and a GLB source field, with no USDZ field.
    */
   public function testBundleClassAndFields(): void {
     $media = Media::create(['bundle' => '3d_model', 'name' => 'Basket']);
@@ -100,10 +100,8 @@ class ThreeDModelTest extends ProtocolAwareEntityTestBase {
     $this->assertSame('private', $model->getSetting('uri_scheme'));
     $this->assertTrue($model->isRequired());
 
-    $usdz = $media->getFieldDefinition('field_media_3d_model_usdz');
-    $this->assertSame('usdz', $usdz->getSetting('file_extensions'));
-    $this->assertSame('private', $usdz->getSetting('uri_scheme'));
-    $this->assertFalse($usdz->isRequired());
+    // model-viewer makes the USDZ that AR on Apple devices needs.
+    $this->assertFalse($media->hasField('field_media_3d_model_usdz'));
 
     foreach (['field_thumbnail', 'field_media_tags', 'field_people', 'field_identifier', 'field_cultural_protocols'] as $field_name) {
       $this->assertTrue($media->hasField($field_name), $field_name);
@@ -117,17 +115,15 @@ class ThreeDModelTest extends ProtocolAwareEntityTestBase {
     $this->assertSame('3d_model', MediaTypeExtensions::bundleForFilename('Basket.GLB'));
     $this->assertSame('field_media_3d_model', MediaTypeExtensions::SUPPORTED_TYPES['3d_model']['field']);
     $this->assertSame('private', MediaTypeExtensions::SUPPORTED_TYPES['3d_model']['uri_scheme']);
-    // USDZ only goes alongside a GLB, so it isn't a type of its own.
     $this->assertNull(MediaTypeExtensions::bundleForFilename('basket.usdz'));
   }
 
   /**
-   * GLB and USDZ files get real MIME types, which core doesn't know.
+   * GLB files get a real MIME type, which core doesn't know.
    */
   public function testMimeTypes(): void {
     $guesser = \Drupal::service('file.mime_type.guesser');
     $this->assertSame('model/gltf-binary', $guesser->guessMimeType('basket.glb'));
-    $this->assertSame('model/vnd.usdz+zip', $guesser->guessMimeType('basket.usdz'));
   }
 
   /**
@@ -209,7 +205,7 @@ class ThreeDModelTest extends ProtocolAwareEntityTestBase {
     $variables = ['media' => $media];
     mukurtu_v4_model_3d_viewer_variables($variables);
 
-    $this->assertNull($variables['model_usdz_url']);
+    $this->assertArrayNotHasKey('model_usdz_url', $variables);
     $this->assertStringEndsWith('/poster.png', $variables['model_poster_url']);
 
     $a11y = json_decode($variables['model_a11y'], TRUE);

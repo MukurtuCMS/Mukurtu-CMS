@@ -812,9 +812,6 @@ function mukurtu_v4_preprocess_media__document__carousel_thumbnail(array &$varia
 function mukurtu_v4_model_3d_viewer_variables(array &$variables): void {
   $media = $variables['media'];
 
-  $usdz = $media->hasField('field_media_3d_model_usdz') ? $media->get('field_media_3d_model_usdz')->entity : NULL;
-  $variables['model_usdz_url'] = $usdz ? MukurtuV4FileUrl::fromFile($usdz) : NULL;
-
   // The poster shows until the model loads. The file source's own thumbnail,
   // a generic file icon used when there is no uploaded or default
   // thumbnail, makes a poor one.

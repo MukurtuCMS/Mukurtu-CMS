@@ -81,12 +81,12 @@ class ThreeDModelImportExportUpdateTest extends MukurtuImportTestBase {
     $this->assertSame('3d_model', $strategy->get('target_bundle'));
     $targets = array_column($strategy->getMapping(), 'target', 'source');
     $this->assertSame('field_media_3d_model', $targets['3D Model']);
-    $this->assertSame('field_media_3d_model_usdz', $targets['3D Model for Apple devices']);
+    $this->assertNotContains('field_media_3d_model_usdz', $targets);
 
     foreach (self::EXPORTERS as $id) {
       $map = $this->map($id);
       $this->assertSame('3D Model', $map['media__3d_model']['field_media_3d_model'] ?? NULL, $id);
-      $this->assertSame('3D Model for Apple devices', $map['media__3d_model']['field_media_3d_model_usdz'] ?? NULL, $id);
+      $this->assertArrayNotHasKey('field_media_3d_model_usdz', $map['media__3d_model'], $id);
     }
 
     $this->assertNull(mukurtu_import_update_40408(), 'A second run changed something.');

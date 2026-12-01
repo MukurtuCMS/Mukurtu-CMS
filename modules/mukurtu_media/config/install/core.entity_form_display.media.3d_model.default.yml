@@ -42,13 +42,6 @@ content:
     settings:
       progress_indicator: throbber
     third_party_settings: {  }
-  field_media_3d_model_usdz:
-    type: file_generic
-    weight: 1
-    region: content
-    settings:
-      progress_indicator: throbber
-    third_party_settings: {  }
   field_media_tags:
     type: tagify_entity_reference_autocomplete_widget
     weight: 7

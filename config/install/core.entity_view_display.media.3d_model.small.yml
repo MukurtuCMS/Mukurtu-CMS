@@ -38,7 +38,6 @@ content:
     weight: 0
     region: content
 hidden:
-  field_media_3d_model_usdz: true
   created: true
   field_communities: true
   field_cultural_protocols: true

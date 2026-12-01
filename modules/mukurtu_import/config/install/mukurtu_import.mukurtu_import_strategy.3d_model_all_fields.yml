@@ -21,9 +21,6 @@ mapping:
     source: '3D Model'
     target: field_media_3d_model
   -
-    source: '3D Model for Apple devices'
-    target: field_media_3d_model_usdz
-  -
     source: 'Found In'
     target: field_found_in
   -
