@@ -172,6 +172,21 @@
       }
     });
 
+    // The viewer zooms on the mouse wheel and cancels the event, so a page
+    // with a wide viewer could hardly be scrolled with a mouse wheel or a
+    // trackpad. On the page, the wheel scrolls the page, and a pinch, which
+    // browsers send as a wheel event with Ctrl held, or Ctrl or Command with
+    // the wheel, zooms. Stopped here, before the event reaches the viewer's
+    // listener in its shadow root. The Zoom buttons zoom with a wheel event
+    // sent inside the shadow root, which never reaches the document. In the
+    // lightbox there's no page to scroll, so the wheel zooms there.
+    document.addEventListener('wheel', (event) => {
+      const viewer = event.target;
+      if (viewer instanceof Element && viewer.matches('model-viewer') && !event.ctrlKey && !event.metaKey && !viewer.closest('.glightbox-container')) {
+        event.stopPropagation();
+      }
+    }, { capture: true, passive: true });
+
     // model-viewer's load errors don't bubble.
     document.addEventListener('error', (event) => {
       if (event.target instanceof Element && event.target.matches('model-viewer')) {

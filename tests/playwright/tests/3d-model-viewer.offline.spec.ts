@@ -239,6 +239,47 @@ test('Each control button moves the camera, and Reset view puts it back (WCAG 2.
   await expect.poll(async () => (await orbit(page)).theta).toBeCloseTo(start.theta + 3 * step, 1);
 });
 
+test('On the page the wheel scrolls past the viewer, and Ctrl with the wheel or a pinch zooms; in the lightbox the wheel zooms', async ({ page }) => {
+  // Short, so the page scrolls.
+  await page.setViewportSize({ width: 1440, height: 500 });
+  await serve(page);
+  await load(page);
+
+  const view = (selector: string) => page.evaluate((s) => {
+    const viewer = document.querySelector(s) as any;
+    return viewer.getCameraOrbit().radius * Math.tan((viewer.getFieldOfView() * Math.PI) / 360);
+  }, selector);
+  const onPage = '.media-asset--content model-viewer';
+
+  // The wheel over the viewer scrolls the page and leaves the model alone.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const box = (await page.locator(onPage).boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  const startView = await view(onPage);
+  await page.mouse.wheel(0, 200);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await page.waitForTimeout(300);
+  expect(await view(onPage)).toBeCloseTo(startView, 5);
+
+  // With Ctrl held, as a trackpad pinch is sent, it zooms instead.
+  const now = (await page.locator(onPage).boundingBox())!;
+  await page.mouse.move(now.x + now.width / 2, now.y + now.height / 2);
+  await page.keyboard.down('Control');
+  await page.mouse.wheel(0, -200);
+  await page.keyboard.up('Control');
+  await expect.poll(() => view(onPage)).toBeLessThan(startView * 0.98);
+
+  // In the lightbox the wheel zooms.
+  await page.locator('a.media-asset--link').click();
+  const inLightbox = '.glightbox-container model-viewer';
+  await load(page, inLightbox);
+  const lb = (await page.locator(inLightbox).boundingBox())!;
+  await page.mouse.move(lb.x + lb.width / 2, lb.y + lb.height / 2);
+  const lbStart = await view(inLightbox);
+  await page.mouse.wheel(0, -200);
+  await expect.poll(() => view(inLightbox)).toBeLessThan(lbStart * 0.98);
+});
+
 test('In the lightbox, Tab goes from the viewer through the controls to Close (WCAG 2.1.1)', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await serve(page);
