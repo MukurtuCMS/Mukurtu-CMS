@@ -222,6 +222,16 @@ mukurtu_core.dashboard_redirect:
   requirements:
     _custom_access: '\Drupal\mukurtu_core\Controller\MukurtuDashboardController::access'
 
+mukurtu_core.front_page_layout:
+  path: '/dashboard/landing-page'
+  defaults:
+    _controller: '\Drupal\mukurtu_core\Controller\FrontPageLayoutController::redirectToLayout'
+  requirements:
+    _custom_access: '\Drupal\mukurtu_core\Controller\FrontPageLayoutController::access'
+  options:
+    _admin_route: TRUE
+    no_cache: TRUE
+
 mukurtu_core.bulk_edit:
   path: '/admin/content/bulk'
   defaults:
