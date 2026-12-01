@@ -57,8 +57,9 @@ final class ThreeDModelThumbnailCapture {
   /**
    * Saves a PNG as a model's thumbnail, replacing any it had.
    *
-   * The thumbnail's alt text is left empty, so ThreeDModel::preSave() fills
-   * it from the model's name, as it does for an uploaded thumbnail.
+   * The thumbnail keeps the alt text the editor entered. Without any,
+   * ThreeDModel::preSave() fills it from the model's name, as it does for an
+   * uploaded thumbnail.
    *
    * @param string $png
    *   A PNG that decode() returned.
@@ -83,7 +84,8 @@ final class ThreeDModelThumbnailCapture {
       \Drupal::logger('mukurtu_media')->error('A captured 3D model thumbnail could not be saved: @message', ['@message' => $e->getMessage()]);
       return NULL;
     }
-    $media->set('field_thumbnail', ['target_id' => $file->id(), 'alt' => '']);
+    $alt = (string) $media->get('field_thumbnail')->alt;
+    $media->set('field_thumbnail', ['target_id' => $file->id(), 'alt' => $alt]);
     return $file;
   }
 

@@ -162,8 +162,34 @@ class ThreeDModelThumbnailCaptureTest extends ProtocolAwareEntityTestBase {
     $media = Media::load($media->id());
     $this->assertSame((string) $file->id(), (string) $media->get('field_thumbnail')->target_id);
     $this->assertSame((string) $file->id(), (string) $media->get('thumbnail')->target_id);
-    // Filled from the name, as for an uploaded thumbnail.
-    $this->assertSame('Woven basket', $media->get('field_thumbnail')->alt);
+    // The alt text the editor entered is kept.
+    $this->assertSame('An uploaded thumbnail', $media->get('field_thumbnail')->alt);
+
+    // Without any, it's filled from the name, as for an uploaded thumbnail.
+    $media->get('field_thumbnail')->alt = '';
+    ThreeDModelThumbnailCapture::save($png, $media);
+    $media->save();
+    $this->assertSame('Woven basket', Media::load($media->id())->get('field_thumbnail')->alt);
+  }
+
+  /**
+   * The form's viewer is named after the model, never a machine string.
+   *
+   * A new media item's label() is "media:3d_model:<uuid>" until it has a
+   * name, which screen readers read as the viewer's name.
+   */
+  public function testCaptureViewerName(): void {
+    $model = File::create(['uri' => 'private://uploads/canoe.glb', 'filename' => 'canoe.glb', 'status' => 1]);
+    $model->save();
+    $name = function (array $values) use ($model): string {
+      $media = Media::create(['bundle' => '3d_model'] + $values);
+      $form_state = (new FormState())->setFormObject(\Drupal::entityTypeManager()->getFormObject('media', 'add')->setEntity($media));
+      $element = ['#files' => [$model]];
+      $form = [];
+      return mukurtu_media_3d_model_capture_process($element, $form_state, $form)['thumbnail_capture']['#name'];
+    };
+    $this->assertSame('canoe.glb', $name([]));
+    $this->assertSame('Canoe', $name(['name' => 'Canoe']));
   }
 
   /**

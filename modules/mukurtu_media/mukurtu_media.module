@@ -342,7 +342,8 @@ function mukurtu_media_3d_model_capture_process(array &$element, FormStateInterf
   $element['thumbnail_capture'] = [
     '#theme' => 'mukurtu_3d_model_capture',
     '#media_url' => \Drupal::service('file_url_generator')->generateString($file->getFileUri()),
-    '#name' => $media->label() ?: $file->getFilename(),
+    // Not label(), which is a machine string for media without a name yet.
+    '#name' => $media->get('name')->value ?: $file->getFilename(),
     '#model_a11y' => ModelViewer::a11y(),
     '#weight' => 100,
     '#attached' => ['library' => ['mukurtu_media/3d-model-thumbnail-capture']],
