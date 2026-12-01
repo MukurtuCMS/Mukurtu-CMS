@@ -80,4 +80,20 @@ class GinCustomLibraryTest extends KernelTestBase {
     $this->assertNotEmpty(array_filter($files, fn($file) => str_ends_with($file, 'mukurtu_gin_custom/js/select-all-name.js')));
   }
 
+  /**
+   * Tests gin-sticky-bar-focus.js loads with Gin's more_actions library.
+   *
+   * Gin's more_actions library adds the links that move focus to and from
+   * the sticky Save bar (#2845).
+   */
+  public function testMoreActionsLoadsStickyBarFocus(): void {
+    $this->container->get('theme_installer')->install(['gin']);
+    $library = $this->container->get('library.discovery')
+      ->getLibraryByName('gin', 'more_actions');
+
+    $files = array_column($library['js'], 'data');
+    $this->assertNotEmpty(array_filter($files, fn($file) => str_ends_with($file, 'mukurtu_gin_custom/js/gin-sticky-bar-focus.js')));
+    $this->assertContains('core/drupal', $library['dependencies']);
+  }
+
 }

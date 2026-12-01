@@ -18,6 +18,7 @@ use Drupal\node\Entity\Node;
 use Drupal\node\NodeInterface;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use Psr\Log\AbstractLogger;
 
 /**
  * Tests DefaultLandingPage::createDefaultLandingPage() block reuse.
@@ -525,6 +526,62 @@ class DefaultLandingPageTest extends KernelTestBase {
     $storage->resetCache(['node.landing_page.default']);
 
     $this->assertSame('Contenu en vedette', $translated_label, 'A language config override for the display changes the rendered label.');
+  }
+
+  /**
+   * Tests that importing the shipped display logs no missing-plugin warning.
+   *
+   * The hero block_content entity can't exist when the display imports, so
+   * the hero component ships with a placeholder plugin ID. A placeholder that
+   * isn't a real plugin makes BlockManager log "The ... block plugin was not
+   * found" on every fresh install.
+   */
+  public function testShippedDisplayImportLogsNoMissingPlugin(): void {
+    $logger = new class() extends AbstractLogger {
+
+      /**
+       * Messages logged so far, with placeholders substituted.
+       *
+       * @var string[]
+       */
+      public array $messages = [];
+
+      /**
+       * {@inheritdoc}
+       */
+      public function log($level, string|\Stringable $message, array $context = []): void {
+        $this->messages[] = strtr((string) $message, array_filter($context, 'is_scalar'));
+      }
+
+    };
+    $this->container->get('logger.factory')->addLogger($logger);
+
+    // Re-import the display the way the installer does, now that the logger
+    // is listening, then patch it as mukurtu_install() does.
+    $this->container->get('entity_type.manager')
+      ->getStorage('entity_view_display')
+      ->load(DefaultLandingPage::DISPLAY_ID)
+      ->delete();
+    $landing_page_storage = new FileStorage($this->root . '/profiles/mukurtu/modules/mukurtu_landing_page/config/install');
+    $this->importConfigEntity($landing_page_storage, 'core.entity_view_display.node.landing_page.default', 'entity_view_display');
+    \Drupal::service('mukurtu_landing_page.default_landing_page')->createDefaultLandingPage();
+
+    // Only the hero's block_content plugin is checked: this test doesn't
+    // enable mukurtu_protocol or import the views, so their blocks are
+    // genuinely missing here. ShippedDisplayConfigTest covers those.
+    $missing = array_filter($logger->messages, static fn (string $message): bool => str_contains($message, 'block plugin was not found')
+      && (str_contains($message, '"block_content:') || str_contains($message, '"broken"')));
+    $this->assertSame([], array_values($missing));
+
+    // The placeholder is still replaced with the real hero block.
+    $hero_id = $this->getDisplaySections()[0]
+      ->getComponent(DefaultLandingPage::HERO_COMPONENT_UUID)
+      ->get('configuration')['id'];
+    $hero = current($this->container->get('entity_type.manager')
+      ->getStorage('block_content')
+      ->loadByProperties(['type' => 'image_with_description']));
+    $this->assertInstanceOf(BlockContentInterface::class, $hero);
+    $this->assertSame('block_content:' . $hero->uuid(), $hero_id);
   }
 
   /**
