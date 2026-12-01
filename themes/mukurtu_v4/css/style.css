@@ -8027,17 +8027,35 @@ body.is-always-mobile-nav .header:not(:has(.header__logo-text)) {
   -webkit-padding-after: var(--v-space-4xxs);
           padding-block-end: var(--v-space-4xxs);
 }
-.browse__main-content .browse-container .browse-facets .facets-soft-limit-link {
+.browse__main-content .browse-container .browse-facets .bef-checkboxes > ul:has(+ .bef-soft-limit-link) {
+  -webkit-margin-after: 0;
+          margin-block-end: 0;
+}
+.browse__main-content .browse-container .browse-facets .facets-soft-limit-link,
+.browse__main-content .browse-container .browse-facets .bef-soft-limit-link {
   display: block;
   padding-inline: var(--v-space-4xxs);
   padding-block: var(--v-space-5xs);
+  border: 0;
+  background: transparent;
+  font: inherit;
   font-size: var(--font-size-s);
-  color: var(--brand-primary);
+  line-height: 1.5;
+  text-align: start;
+  color: var(--brand-text-color);
   text-decoration: underline;
   cursor: pointer;
   min-block-size: 24px;
 }
-.browse__main-content .browse-container .browse-facets .facets-soft-limit-link:focus-visible {
+.browse__main-content .browse-container .browse-facets .facets-soft-limit-link:hover, .browse__main-content .browse-container .browse-facets .facets-soft-limit-link:focus, .browse__main-content .browse-container .browse-facets .facets-soft-limit-link:active,
+.browse__main-content .browse-container .browse-facets .bef-soft-limit-link:hover,
+.browse__main-content .browse-container .browse-facets .bef-soft-limit-link:focus,
+.browse__main-content .browse-container .browse-facets .bef-soft-limit-link:active {
+  color: var(--brand-text-color);
+  text-decoration-thickness: 2px;
+}
+.browse__main-content .browse-container .browse-facets .facets-soft-limit-link:focus-visible,
+.browse__main-content .browse-container .browse-facets .bef-soft-limit-link:focus-visible {
   outline: 3px solid var(--brand-primary-dark);
   outline-offset: 2px;
 }
