@@ -227,4 +227,36 @@ class ThreeDModelThumbnailCaptureTest extends ProtocolAwareEntityTestBase {
     $this->assertStringStartsWith('private://', $media->get('field_thumbnail')->entity->getFileUri());
   }
 
+  /**
+   * A capture dropped after an upload or Remove button request isn't saved.
+   *
+   * Validation runs on those requests too, and form state is kept between
+   * them. Before, a capture checked on one was saved even after an uploaded
+   * thumbnail or a new model had dropped it.
+   */
+  public function testDroppedCaptureIsNotSaved(): void {
+    $media = $this->createModel();
+    $form_object = \Drupal::entityTypeManager()->getFormObject('media', 'edit')->setEntity($media);
+    $form = [];
+
+    // The thumbnail upload's request still had the capture.
+    $form_state = (new FormState())->setFormObject($form_object)->setValue('thumbnail_capture', $this->dataUrl($this->png()));
+    mukurtu_media_3d_model_capture_validate($form, $form_state);
+    $this->assertNotNull($form_state->get('mukurtu_3d_model_capture'));
+
+    // By the save, the capture was dropped.
+    $form_state->setValue('thumbnail_capture', '');
+    mukurtu_media_3d_model_capture_validate($form, $form_state);
+    mukurtu_media_3d_model_capture_submit($form, $form_state);
+    $this->assertNull($form_state->get('mukurtu_3d_model_capture'));
+    $this->assertTrue($media->get('field_thumbnail')->isEmpty());
+
+    // An invalid capture after a valid one doesn't save the valid one.
+    $form_state->setValue('thumbnail_capture', $this->dataUrl($this->png()));
+    mukurtu_media_3d_model_capture_validate($form, $form_state);
+    $form_state->setValue('thumbnail_capture', $this->dataUrl('not an image'));
+    mukurtu_media_3d_model_capture_validate($form, $form_state);
+    $this->assertNull($form_state->get('mukurtu_3d_model_capture'));
+  }
+
 }

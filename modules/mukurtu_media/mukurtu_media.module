@@ -355,6 +355,10 @@ function mukurtu_media_3d_model_capture_process(array &$element, FormStateInterf
  * Form validation handler: checks a thumbnail captured from the viewer.
  */
 function mukurtu_media_3d_model_capture_validate(array &$form, FormStateInterface $form_state): void {
+  // Validation also runs on the form's uploads and Remove buttons, and form
+  // state is kept between those requests, so a capture checked then would
+  // otherwise still be saved after the editor dropped it.
+  $form_state->set('mukurtu_3d_model_capture', NULL);
   $value = (string) $form_state->getValue('thumbnail_capture');
   if ($value === '') {
     return;
