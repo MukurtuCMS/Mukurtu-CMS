@@ -51,7 +51,7 @@
         if (kept.includes(child) || child.tagName === 'SCRIPT') {
           return;
         }
-        if (kept.some((element) => child.contains(element))) {
+        if (kept.some((keep) => child.contains(keep))) {
           visit(child);
         }
         else {
