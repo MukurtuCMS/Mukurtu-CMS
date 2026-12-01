@@ -2123,6 +2123,15 @@ html:has(> body[data-gin-layout-density] > .klaro_toggle_dialog) {
   scroll-padding-block-end: 4.5rem;
 }
 
+/* Klaro colours its "Powered by Klaro!" link with --dark2 (#777): 4.29:1 on
+the consent window's light background, and about 3.2:1 on its background in
+Gin's dark mode, under WCAG 1.4.3's 4.5:1 (#2835). Gin's secondary text
+colour follows the colour mode. Set only on the link's container, so
+--dark2's other uses keep Klaro's value. */
+.klaro.klaro-theme-gin .cm-powered-by {
+  --dark2: var(--gin-color-text-light);
+}
+
 /* Gin's sticky header region holds the page title and the Save bar. In a
 short window it stuck over most of the page, and focused fields scrolled
 behind it (WCAG 2.4.11, #2759): at 320 by 256 pixels, which is a 1280 by 1024
