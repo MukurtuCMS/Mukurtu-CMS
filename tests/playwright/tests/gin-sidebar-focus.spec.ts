@@ -74,6 +74,32 @@ test.describe('Gin sidebar panel focus', () => {
     await expect(trigger(page)).toBeFocused();
   });
 
+  test('Escape closes an open autocomplete list before the panel', async ({ page }) => {
+    await openForm(page, 375, 667);
+    await openPanel(page);
+
+    const author = panel(page).locator('#edit-uid-0-target-id');
+    const details = panel(page).locator('details').filter({ has: page.locator('#edit-uid-0-target-id') });
+    if (await details.getAttribute('open') === null) {
+      await details.locator('summary').first().click();
+    }
+    // The field holds the current user, such as "admin (1)".
+    const name = (await author.inputValue()).replace(/\s*\(\d+\)$/, '');
+    await author.fill('');
+    await author.pressSequentially(name.slice(0, 2));
+    const list = page.locator('ul.ui-autocomplete:visible');
+    await expect(list).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await expect(list).toHaveCount(0);
+    await expect(trigger(page)).toHaveAttribute('aria-expanded', 'true');
+    await expect(author).toBeFocused();
+
+    await page.keyboard.press('Escape');
+    await expect(trigger(page)).toHaveAttribute('aria-expanded', 'false');
+    await expect(trigger(page)).toBeFocused();
+  });
+
   test('The Close button returns focus to the button', async ({ page }) => {
     await openForm(page, 375, 667);
     await openPanel(page);

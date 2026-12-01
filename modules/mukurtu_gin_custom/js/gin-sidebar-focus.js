@@ -30,11 +30,32 @@
   }
 
   /**
-   * The panel's controls that can take focus, in order.
+   * The panel's controls that Tab stops on, in order.
+   *
+   * Leaves out controls Tab skips: hidden ones, ones with tabindex -1, and
+   * radio buttons other than the one Tab lands on in each group.
    */
   function controlsOf(panel) {
     return Array.from(panel.querySelectorAll(FOCUSABLE))
-      .filter((element) => element.checkVisibility({ visibilityProperty: true }));
+      .filter((element) => element.tabIndex >= 0
+        && element.checkVisibility({ visibilityProperty: true })
+        && tabStopInGroup(element));
+  }
+
+  /**
+   * Whether Tab stops on a control, given its radio group.
+   *
+   * In a group, Tab stops on the checked radio button, or on the first one
+   * when none is checked.
+   */
+  function tabStopInGroup(element) {
+    if (element.type !== 'radio' || !element.name || !element.form) {
+      return true;
+    }
+    const group = Array.from(element.form.elements)
+      .filter((radio) => radio.type === 'radio' && radio.name === element.name && !radio.disabled);
+    const checked = group.find((radio) => radio.checked);
+    return element === (checked || group[0]);
   }
 
   /**
@@ -87,16 +108,22 @@
           opener = null;
         }).observe(document.body, { attributes: true, attributeFilter: ['data-meta-sidebar'] });
 
+        // Escape is handled after controls in the panel have seen it, so it
+        // closes an open autocomplete list first, not the panel. Escape that
+        // ends typing in an input method editor is ignored.
         document.addEventListener('keydown', (event) => {
-          if (!covering(panel)) {
+          if ((event.key !== 'Escape' && event.key !== 'Esc')
+            || event.defaultPrevented
+            || event.isComposing
+            || !covering(panel)) {
             return;
           }
-          if (event.key === 'Escape' || event.key === 'Esc') {
-            event.preventDefault();
-            Drupal.ginSidebar?.collapseSidebar();
-            return;
-          }
-          if (event.key !== 'Tab') {
+          event.preventDefault();
+          Drupal.ginSidebar?.collapseSidebar();
+        });
+
+        document.addEventListener('keydown', (event) => {
+          if (event.key !== 'Tab' || !covering(panel)) {
             return;
           }
           const controls = controlsOf(panel);
