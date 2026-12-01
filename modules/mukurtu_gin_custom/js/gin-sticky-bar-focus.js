@@ -18,7 +18,9 @@
  *   the panel, Gin sent focus forward to the bar's first control, and the next
  *   Shift+Tab went up into the toolbar, skipping the form (WCAG 2.4.3).
  *   Shift+Tab now goes from the panel back through the bar, last control
- *   first, and from the bar's first control to the form's last field.
+ *   first, and from the bar's first control to the form's last field. That
+ *   holds whichever way focus came into the bar through the link, and Tab
+ *   from the bar's last control goes on to the panel again.
  *
  * This file is appended to Gin's more_actions library in
  * mukurtu_gin_custom_library_info_alter(), so it loads only with the links.
@@ -54,18 +56,36 @@
         if (!bar) {
           return;
         }
-        // Whether focus came into the bar backward, from after the form.
-        let backward = false;
+        // How focus came into the bar through the first link: 'forward' from
+        // the form's last field, 'backward' from the panel or later, or null.
+        let entered = null;
+
+        /**
+         * The control after the form: the panel's, when it can take focus.
+         */
+        const afterForm = () => {
+          const stops = tabStops(document);
+          return stops.find((element) => isAfter(element, toBar))
+            || stops.find((element) => isAfter(element, bar) && !bar.contains(element));
+        };
 
         document.addEventListener('focus', (event) => {
-          // Shift+Tab onto the first link, from the panel or later: go to the
-          // bar's last control instead of letting Gin send focus to its first.
           if (event.target === toBar) {
             const controls = tabStops(bar);
-            if (event.relatedTarget && isAfter(event.relatedTarget, toBar) && controls.length) {
+            if (!event.relatedTarget || !controls.length) {
+              return;
+            }
+            // Shift+Tab onto the link, from the panel or later: go to the
+            // bar's last control instead of letting Gin send focus to its
+            // first.
+            if (isAfter(event.relatedTarget, toBar)) {
               event.stopPropagation();
               controls[controls.length - 1].focus();
-              backward = true;
+              entered = 'backward';
+            }
+            // Tab onto the link from the form: Gin moves focus to the bar.
+            else {
+              entered = 'forward';
             }
             return;
           }
@@ -75,34 +95,45 @@
           if (event.target.matches?.('[gin-move-focus-to-end-of-form]')) {
             event.target.addEventListener('focus', () => {
               const active = document.activeElement;
-              if (active && active !== document.body && active.isConnected) {
-                return;
+              if (!active || active === document.body || !active.isConnected) {
+                afterForm()?.focus();
               }
-              const stops = tabStops(document);
-              const next = stops.find((element) => isAfter(element, toBar))
-                || stops.find((element) => isAfter(element, bar) && !bar.contains(element));
-              next?.focus();
             }, { once: true });
           }
         }, true);
 
-        // Shift+Tab from the bar's first control, having come in backward,
-        // goes on to the form's last field.
         bar.addEventListener('keydown', (event) => {
-          if (!backward || event.key !== 'Tab' || !event.shiftKey || document.activeElement !== tabStops(bar)[0]) {
+          if (!entered || event.key !== 'Tab') {
             return;
           }
-          const fields = tabStops(toBar.parentElement)
-            .filter((element) => isAfter(toBar, element) && !element.closest('.gin-sticky-form-actions'));
-          if (fields.length) {
-            event.preventDefault();
-            fields[fields.length - 1].focus();
+          const controls = tabStops(bar);
+          // Shift+Tab from the bar's first control goes back to the form's
+          // last field, the way Tab came in.
+          if (event.shiftKey && document.activeElement === controls[0]) {
+            const fields = tabStops(toBar.parentElement)
+              .filter((element) => isAfter(toBar, element) && !element.closest('.gin-sticky-form-actions'));
+            if (fields.length) {
+              event.preventDefault();
+              // Gin's second link, if it added one, is no longer needed.
+              const toForm = bar.querySelector('[gin-move-focus-to-end-of-form]');
+              (toForm?.parentElement === bar ? toForm : toForm?.parentElement)?.remove();
+              fields[fields.length - 1].focus();
+            }
+          }
+          // Tab from the bar's last control, having come in backward (Gin
+          // added no second link then), goes on past the form.
+          else if (!event.shiftKey && entered === 'backward' && document.activeElement === controls[controls.length - 1]) {
+            const next = afterForm();
+            if (next) {
+              event.preventDefault();
+              next.focus();
+            }
           }
         });
 
         bar.addEventListener('focusout', (event) => {
           if (!bar.contains(event.relatedTarget)) {
-            backward = false;
+            entered = null;
           }
         });
       });

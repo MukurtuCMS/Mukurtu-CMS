@@ -90,4 +90,27 @@ test.describe('Gin sticky bar focus', () => {
     }
     expect(backward).toEqual([...forward].reverse());
   });
+
+  for (const panelOpen of [false, true]) {
+    test(`Shift+Tab from the Save bar goes back to the form's last field (panel ${panelOpen ? 'open' : 'closed'})`, async ({ page }) => {
+      await openForm(page, 1280, 800, panelOpen);
+      await focusLastField(page);
+      const start = (await focused(page)).id;
+
+      await page.keyboard.press('Tab');
+      expect(await page.evaluate(() => !!document.activeElement?.closest('.gin-sticky-form-actions')), 'Tab went to the Save bar').toBe(true);
+      await page.keyboard.press('Shift+Tab');
+      expect((await focused(page)).id).toBe(start);
+    });
+  }
+
+  test('Tab after coming back into the Save bar from the panel returns to the panel', async ({ page }) => {
+    await openForm(page, 1280, 800, true);
+    await page.locator('#gin_sidebar').focus();
+
+    await page.keyboard.press('Shift+Tab');
+    await expect(trigger(page)).toBeFocused();
+    await page.keyboard.press('Tab');
+    expect((await focused(page)).id).toBe('gin_sidebar');
+  });
 });
