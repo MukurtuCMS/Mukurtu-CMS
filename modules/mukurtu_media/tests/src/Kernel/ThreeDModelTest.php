@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\mukurtu_media\Kernel;
 
 use Drupal\Core\File\FileSystemInterface;
+use Drupal\Core\Routing\RouteObjectInterface;
 use Drupal\Core\Serialization\Yaml;
 use Drupal\Tests\mukurtu_protocol\Kernel\ProtocolAwareEntityTestBase;
 use Drupal\file\Entity\File;
@@ -13,6 +14,8 @@ use Drupal\media\Entity\MediaType;
 use Drupal\mukurtu_media\Entity\ThreeDModel;
 use Drupal\mukurtu_media\MediaTypeExtensions;
 use PHPUnit\Framework\Attributes\Group;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\Routing\Route;
 
 /**
  * Tests the 3D Model media type (#336).
@@ -237,12 +240,38 @@ class ThreeDModelTest extends ProtocolAwareEntityTestBase {
       $variables = ['media' => $media, 'elements' => ['#view_mode' => $view_mode], 'content' => []];
       mukurtu_v4_preprocess_media($variables);
       $this->assertTrue($variables['model_viewer'], $view_mode);
+      $this->assertFalse($variables['model_preview'], $view_mode);
       $this->assertArrayHasKey('model_a11y', $variables, $view_mode);
       $this->assertContains('mukurtu_v4/media-3d-model', $variables['#attached']['library'], $view_mode);
     }
     foreach (['teaser_featured', 'dictionary_word_thumbnail', 'browse', 'media_library', 'carousel_thumbnail'] as $view_mode) {
       $variables = ['media' => $media, 'elements' => ['#view_mode' => $view_mode], 'content' => []];
       mukurtu_v4_preprocess_media($variables);
+      $this->assertFalse($variables['model_viewer'], $view_mode);
+      $this->assertArrayNotHasKey('model_a11y', $variables, $view_mode);
+    }
+  }
+
+  /**
+   * The text editor's embed preview gets the thumbnail, not the viewer.
+   *
+   * The preview renders in this theme, but the editor doesn't run the
+   * viewer's JavaScript, so it showed only the viewer's AR button.
+   */
+  public function testEditorPreview(): void {
+    $media = Media::create(['bundle' => '3d_model', 'name' => 'Drum']);
+    $media->save();
+
+    $request = Request::create('/media/basic_html/preview');
+    $request->attributes->set(RouteObjectInterface::ROUTE_NAME, 'media.filter.preview');
+    $request->attributes->set(RouteObjectInterface::ROUTE_OBJECT, new Route('/media/{filter_format}/preview'));
+    $request->setSession(\Drupal::request()->getSession());
+    \Drupal::requestStack()->push($request);
+
+    foreach (['small', 'medium', 'large', 'image_with_description'] as $view_mode) {
+      $variables = ['media' => $media, 'elements' => ['#view_mode' => $view_mode], 'content' => []];
+      mukurtu_v4_preprocess_media($variables);
+      $this->assertTrue($variables['model_preview'], $view_mode);
       $this->assertFalse($variables['model_viewer'], $view_mode);
       $this->assertArrayNotHasKey('model_a11y', $variables, $view_mode);
     }
