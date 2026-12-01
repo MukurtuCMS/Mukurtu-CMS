@@ -10,15 +10,20 @@ use Drupal\Core\Plugin\Context\Context;
 use Drupal\Core\Plugin\Context\ContextDefinition;
 use Drupal\Core\Plugin\Context\EntityContext;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\block_content\BlockContentInterface;
+use Drupal\layout_builder\InlineBlockEntityOperations;
 use Drupal\language\Entity\ConfigurableLanguage;
 use Drupal\mukurtu_landing_page\DefaultLandingPage;
 use Drupal\node\Entity\Node;
+use Drupal\node\NodeInterface;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests DefaultLandingPage::createDefaultLandingPage() block reuse.
  */
 #[Group('mukurtu_landing_page')]
+#[RunTestsInSeparateProcesses]
 class DefaultLandingPageTest extends KernelTestBase {
 
   protected static $modules = [
@@ -304,11 +309,142 @@ class DefaultLandingPageTest extends KernelTestBase {
     $this->assertCount(1, $second_inline);
     $this->assertSame($featured_uuid, $this->resolveInlineBlockUuid(reset($second_inline)));
 
-    // The inline block's usage is recorded against the landing page node.
-    $usage = \Drupal::service('inline_block.usage')->getUsage($featured_revision->id());
+    // The inline block's usage is recorded against the display, which every
+    // landing page shares, not against one landing page node.
+    $this->assertDisplayOwnsBlock((int) $featured_revision->id());
+  }
+
+  /**
+   * Asserts that the landing page display owns an inline block.
+   */
+  protected function assertDisplayOwnsBlock(int $block_id): void {
+    $usage = \Drupal::service('inline_block.usage')->getUsage($block_id);
     $this->assertNotNull($usage);
-    $this->assertEquals($second_node->id(), $usage->layout_entity_id);
-    $this->assertSame('node', $usage->layout_entity_type);
+    $this->assertSame('entity_view_display', $usage->layout_entity_type);
+    $this->assertSame(DefaultLandingPage::DISPLAY_ID, $usage->layout_entity_id);
+  }
+
+  /**
+   * Gets the block the display's Featured Content component references.
+   */
+  protected function loadFeaturedBlock(): ?BlockContentInterface {
+    $configuration = $this->getInlineComponentsFromLayout()[DefaultLandingPage::FEATURED_COMPONENT_UUID];
+    $storage = $this->container->get('entity_type.manager')->getStorage('block_content');
+    $storage->resetCache();
+    return $storage->loadRevision($configuration['block_revision_id']);
+  }
+
+  /**
+   * Deletes a node and runs Layout Builder's cleanup of unused inline blocks.
+   */
+  protected function deleteNodeAndRunCron(NodeInterface $node): void {
+    $node->delete();
+    $this->container->get('class_resolver')
+      ->getInstanceFromDefinition(InlineBlockEntityOperations::class)
+      ->removeUnused();
+  }
+
+  /**
+   * Recreates the state of sites built before the display owned the block.
+   *
+   * Those sites recorded the landing page node as the block's owner, so
+   * deleting that node deleted the block on cron.
+   *
+   * @return \Drupal\node\NodeInterface
+   *   The landing page node recorded as the block's owner.
+   */
+  protected function createLandingPageThatOwnsBlock(): NodeInterface {
+    $node = \Drupal::service('mukurtu_landing_page.default_landing_page')->createDefaultLandingPage();
+    \Drupal::service('inline_block.usage')->addUsage((int) $this->loadFeaturedBlock()->id(), $node);
+    return $node;
+  }
+
+  /**
+   * Tests that deleting a landing page keeps the shared Featured Content block.
+   */
+  public function testDeletingLandingPageKeepsFeaturedBlock(): void {
+    $node = \Drupal::service('mukurtu_landing_page.default_landing_page')->createDefaultLandingPage();
+    $block_id = (int) $this->loadFeaturedBlock()->id();
+
+    $this->deleteNodeAndRunCron($node);
+
+    $block = $this->loadFeaturedBlock();
+    $this->assertNotNull($block, 'The display still references a block that exists.');
+    $this->assertSame($block_id, (int) $block->id());
+  }
+
+  /**
+   * Tests that the update makes the display own an existing block.
+   */
+  public function testUpdateMovesFeaturedBlockOwnerToDisplay(): void {
+    $node = $this->createLandingPageThatOwnsBlock();
+    $block_id = (int) $this->loadFeaturedBlock()->id();
+
+    $this->assertSame('The landing page Featured Content block is now kept when a landing page is deleted.', $this->runUpdate());
+    $this->assertDisplayOwnsBlock($block_id);
+
+    // Deleting the former owner no longer deletes the block.
+    $this->deleteNodeAndRunCron($node);
+    $this->assertSame($block_id, (int) $this->loadFeaturedBlock()?->id());
+  }
+
+  /**
+   * Tests that the update restores a Featured Content block cron deleted.
+   */
+  public function testUpdateRestoresDeletedFeaturedBlock(): void {
+    $owner = $this->createLandingPageThatOwnsBlock();
+    $other = Node::create(['type' => 'landing_page', 'title' => 'Other', 'uid' => 1]);
+    $other->save();
+    $deleted_id = (int) $this->loadFeaturedBlock()->id();
+
+    // Layout Builder saves the layout a person opens as unsaved changes. Save
+    // one that references the block, as opening the page did on the site.
+    $repository = $this->container->get('layout_builder.tempstore_repository');
+    $section_storage_manager = $this->container->get('plugin.manager.layout_builder.section_storage');
+    $section_storage = $section_storage_manager->load('overrides', [
+      'entity' => EntityContext::fromEntity($other),
+      'view_mode' => new Context(new ContextDefinition('string'), 'default'),
+    ]);
+    $section_storage->appendSection($this->getDisplaySections()[0]);
+    $repository->set($section_storage);
+
+    $this->deleteNodeAndRunCron($owner);
+    $this->assertNull($this->loadFeaturedBlock(), 'Deleting the owner deleted the block, as on affected sites.');
+
+    $this->assertSame('Restored the landing page Featured Content block, which had been deleted. Choose its featured items again in Layout Builder. Discarded unsaved Layout Builder changes on 1 page that referenced the deleted block.', $this->runUpdate());
+
+    $block = $this->loadFeaturedBlock();
+    $this->assertNotNull($block);
+    $this->assertNotSame($deleted_id, (int) $block->id());
+    $this->assertSame('featured_content', $block->bundle());
+    $this->assertFalse($block->isReusable());
+    $this->assertDisplayOwnsBlock((int) $block->id());
+    // Check storage directly: the repository caches what it set.
+    $unsaved = $this->container->get('tempstore.shared')->get('layout_builder.section_storage.overrides');
+    $this->assertNull($unsaved->get('node.' . $other->id() . '.default.en'), 'The broken unsaved layout was discarded.');
+
+    // A second run finds the block and changes nothing else.
+    $this->assertSame('The landing page Featured Content block is now kept when a landing page is deleted.', $this->runUpdate());
+    $this->assertSame((int) $block->id(), (int) $this->loadFeaturedBlock()->id());
+  }
+
+  /**
+   * Tests that the update leaves a layout without Featured Content alone.
+   */
+  public function testUpdateSkipsLayoutWithoutFeaturedBlock(): void {
+    $display = \Drupal::entityTypeManager()->getStorage('entity_view_display')->load(DefaultLandingPage::DISPLAY_ID);
+    $display->getSection(0)->removeComponent(DefaultLandingPage::FEATURED_COMPONENT_UUID);
+    $display->save();
+
+    $this->assertSame('The landing page layout has no Featured Content block. Nothing to change.', $this->runUpdate());
+  }
+
+  /**
+   * Runs mukurtu_landing_page_update_40207().
+   */
+  protected function runUpdate(): string {
+    \Drupal::moduleHandler()->loadInclude('mukurtu_landing_page', 'install');
+    return (string) mukurtu_landing_page_update_40207();
   }
 
   /**
