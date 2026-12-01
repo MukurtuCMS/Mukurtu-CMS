@@ -59,6 +59,17 @@ class GinCustomLibraryTest extends KernelTestBase {
   }
 
   /**
+   * Tests the library includes the sticky header scroll offset (#2847).
+   */
+  public function testLibraryIncludesStickyScrollOffset(): void {
+    $library = $this->container->get('library.discovery')
+      ->getLibraryByName('mukurtu_gin_custom', 'mukurtu-gin-custom');
+
+    $files = array_column($library['js'], 'data');
+    $this->assertNotEmpty(array_filter($files, fn($file) => str_ends_with($file, 'js/gin-sticky-scroll-offset.js')));
+  }
+
+  /**
    * Tests the library includes the media library dialog fixes (#2401).
    */
   public function testLibraryIncludesMediaLibraryDialog(): void {
