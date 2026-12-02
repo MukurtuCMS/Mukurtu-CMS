@@ -78,8 +78,9 @@ hyphens, which would look like part of an email address. */
 }
 
 /* Twenty wrapped names made the list about 1,300px tall on a phone, running
-far below the window (#2859). It scrolls instead, and jQuery UI keeps the
-highlighted user in view as the arrow keys move through it. */
+far below the window (#2859). It scrolls instead. As the arrow keys move
+through it, jQuery UI keeps the highlighted user in view in the list, and
+membership-autocomplete.js keeps it in the window. */
 .membership-autocomplete-menu {
   max-height: min(20rem, 50vh);
   overflow-y: auto;

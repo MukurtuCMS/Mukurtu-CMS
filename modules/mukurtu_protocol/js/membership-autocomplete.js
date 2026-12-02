@@ -100,6 +100,14 @@
 
         $input.on('autocompleteopen', () => $input.attr('aria-expanded', 'true'));
         $input.on('autocompleteclose', () => $input.attr('aria-expanded', 'false'));
+        // jQuery UI keeps the highlighted user in view inside the list, but
+        // when the field is near the bottom of the window, the list runs
+        // past it, and the page can't be scrolled without leaving the field
+        // (#2859). Scroll the page just enough to show the user.
+        $input.on('autocompletefocus', () => {
+          const active = $input.autocomplete('widget').find('.ui-state-active')[0];
+          if (active) active.scrollIntoView({ block: 'nearest' });
+        });
 
         $input.on('focus', () => {
           applyLocalSource();

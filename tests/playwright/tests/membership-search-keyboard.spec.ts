@@ -76,6 +76,31 @@ test.describe('Membership user search keyboard and screen reader use', () => {
     expect(inView, 'the highlighted user is scrolled into view').toBe(true);
   });
 
+  // #2859: with the field near the bottom of the window, the list runs past
+  // it, and arrowing down moved the highlighted user out of the window.
+  for (const [width, height] of [[1280, 720], [320, 256]] as const) {
+    test(`The highlighted user stays in a ${width} by ${height} window`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      const search = await openForm(page, 20);
+      await search.evaluate((field) => field.scrollIntoView({ block: 'end' }));
+      await search.focus();
+      await expect(visibleList(page)).toBeVisible();
+      for (let i = 0; i < 12; i++) {
+        await search.press('ArrowDown');
+      }
+      const active = visibleList(page).locator('.ui-state-active');
+      await expect(active).toContainText('keyboard_test_user_11');
+
+      const boxes = await active.evaluate((item) => {
+        const field = document.querySelector('.membership-add-row .form-autocomplete')!.getBoundingClientRect();
+        const box = item.getBoundingClientRect();
+        return { top: box.top, bottom: box.bottom, fieldTop: field.top, window: window.innerHeight };
+      });
+      expect(boxes.top, 'the highlighted user is below the top of the window').toBeGreaterThanOrEqual(-1);
+      expect(boxes.bottom, 'the highlighted user is above the bottom of the window').toBeLessThanOrEqual(boxes.window + 1);
+    });
+  }
+
   // #2856
   for (const colorScheme of ['light', 'dark'] as const) {
     test(`The highlighted user stands out from the list in ${colorScheme} mode`, async ({ page }) => {
