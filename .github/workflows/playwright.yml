@@ -14,12 +14,17 @@ on:
 # is empty before seeding it. Two overlapping runs both saw an empty preview,
 # both seeded it, and the duplicate communities and protocols then failed
 # every test that picks one by name (#2332). A newer push or re-run cancels
-# the older run instead. Pushes to main key on the run ID, so they never share
-# a group: GitHub keeps only one pending run per group and would silently
-# drop the commits queued in between.
+# the older run instead.
+#
+# Runs on main share one group too, but wait instead of cancelling. Each one
+# refreshes the base preview, which reinstalls the site, so two overlapping
+# runs would wipe each other's data (#2863). GitHub keeps only one pending run
+# per group, so if several commits land while a run is going, only the newest
+# waits and the ones in between are skipped. The newest run tests a preview
+# that includes them.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   wait-for-tugboat:
@@ -290,9 +295,9 @@ jobs:
       # (#2863). Refresh the preview, and wait until it is built from this
       # commit or a later one.
       #
-      # Runs on main aren't grouped for concurrency (see the comment at the
-      # top), so two can overlap. A preview that is already building isn't
-      # refreshed again, and a preview built from a later commit is accepted.
+      # Runs on main wait for each other (see the comment at the top). A
+      # preview that is already building isn't refreshed again, and a preview
+      # built from a later commit is accepted.
       #
       # Without TUGBOAT_MAIN_PREVIEW_ID (the preview's ID, the last part of its
       # Tugboat dashboard address) or a token that can reach it, this warns and
