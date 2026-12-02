@@ -283,6 +283,107 @@ jobs:
         working-directory: tests/playwright
         run: npx playwright install chromium --with-deps
 
+      # Tugboat refreshes base previews only once a night and posts no status
+      # for pushes to main, so after a merge the base preview usually still ran
+      # the code from before it. Every new test for the merged change then
+      # failed against old code, and this job was red after most merges
+      # (#2863). Refresh the preview, and wait until it is built from this
+      # commit or a later one.
+      #
+      # Runs on main aren't grouped for concurrency (see the comment at the
+      # top), so two can overlap. A preview that is already building isn't
+      # refreshed again, and a preview built from a later commit is accepted.
+      #
+      # Without TUGBOAT_MAIN_PREVIEW_ID (the preview's ID, the last part of its
+      # Tugboat dashboard address) or a token that can reach it, this warns and
+      # the job tests whatever the preview serves, as it did before.
+      - name: Update the base preview to this commit
+        env:
+          TUGBOAT_API_TOKEN: ${{ secrets.TUGBOAT_API_TOKEN }}
+          TUGBOAT_MAIN_PREVIEW_ID: ${{ vars.TUGBOAT_MAIN_PREVIEW_ID }}
+          TARGET_SHA: ${{ github.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "${TUGBOAT_MAIN_PREVIEW_ID:-}" ] || [ -z "${TUGBOAT_API_TOKEN:-}" ]; then
+            echo "::warning::TUGBOAT_MAIN_PREVIEW_ID or TUGBOAT_API_TOKEN is not set, so the base preview can't be updated to this commit. The tests run against whatever it serves, which may be older code."
+            exit 0
+          fi
+
+          API="https://api.tugboatqa.com/v3/previews/$TUGBOAT_MAIN_PREVIEW_ID"
+
+          # Reads the preview into /tmp/base-preview.json and prints the HTTP
+          # status.
+          read_preview() {
+            curl -s -o /tmp/base-preview.json -w "%{http_code}" -H "Authorization: Bearer $TUGBOAT_API_TOKEN" "$API" || echo "000"
+          }
+
+          # Whether the preview was built from this commit or a later one. The
+          # checkout has one commit of history, so ask GitHub to compare.
+          built_from_here() {
+            local sha
+            sha=$(jq -r '.sha // empty' /tmp/base-preview.json)
+            [ -n "$sha" ] || return 1
+            [ "$sha" = "$TARGET_SHA" ] && return 0
+            case "$(gh api "repos/$GITHUB_REPOSITORY/compare/$TARGET_SHA...$sha" --jq .status 2>/dev/null)" in
+              identical|ahead) return 0 ;;
+            esac
+            return 1
+          }
+
+          STATUS=$(read_preview)
+          if [ "$STATUS" != "200" ]; then
+            echo "::warning::Tugboat API returned HTTP $STATUS for base preview $TUGBOAT_MAIN_PREVIEW_ID, so it can't be updated to this commit. Check TUGBOAT_MAIN_PREVIEW_ID and the TUGBOAT_API_TOKEN secret."
+            exit 0
+          fi
+
+          MAX_WAIT=1800
+          INTERVAL=30
+          ELAPSED=0
+          REFRESHES=0
+
+          while [ "$ELAPSED" -lt "$MAX_WAIT" ]; do
+            STATE=$(jq -r '.state // empty' /tmp/base-preview.json)
+            SHA=$(jq -r '.sha // empty' /tmp/base-preview.json)
+
+            if [ "$STATE" = "ready" ] && built_from_here; then
+              echo "Base preview is ready, built from ${SHA:0:9}."
+              exit 0
+            fi
+
+            if [ "$STATE" = "failed" ]; then
+              echo "::error::The base preview's Tugboat build failed (preview $TUGBOAT_MAIN_PREVIEW_ID). Check its log in the Tugboat dashboard."
+              exit 1
+            fi
+
+            if [ "$STATE" = "ready" ]; then
+              # Built from older code. Refresh it, at most twice, in case a
+              # refresh for an older commit was already running.
+              if [ "$REFRESHES" -ge 2 ]; then
+                echo "::error::The base preview is still built from ${SHA:0:9} after two refreshes, not ${TARGET_SHA:0:9} or later."
+                exit 1
+              fi
+              CODE=$(curl -s -o /tmp/base-preview-refresh.json -w "%{http_code}" -X POST -H "Authorization: Bearer $TUGBOAT_API_TOKEN" -H "Content-Type: application/json" -d '{}' "$API/refresh" || echo "000")
+              if [[ "$CODE" != 2* ]]; then
+                echo "::warning::Tugboat API returned HTTP $CODE when asked to refresh the base preview, so the tests run against whatever it serves, which may be older code."
+                exit 0
+              fi
+              REFRESHES=$((REFRESHES + 1))
+              echo "Refreshing the base preview, built from ${SHA:0:9}, to ${TARGET_SHA:0:9}..."
+            else
+              echo "Base preview is ${STATE:-in an unknown state}, waiting..."
+            fi
+
+            sleep "$INTERVAL"
+            ELAPSED=$((ELAPSED + INTERVAL))
+            STATUS=$(read_preview)
+            if [ "$STATUS" != "200" ]; then
+              echo "Tugboat API returned HTTP $STATUS, retrying..."
+            fi
+          done
+
+          echo "::error::The base preview wasn't built from ${TARGET_SHA:0:9} or later within ${MAX_WAIT}s."
+          exit 1
+
       # Confirm the base preview is actually serving Drupal before handing the
       # URL to Playwright. Without this the job runs the full suite against
       # whatever the URL happens to return, and every test fails on a missing
