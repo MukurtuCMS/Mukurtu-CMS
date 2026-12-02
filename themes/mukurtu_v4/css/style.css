@@ -2632,7 +2632,7 @@ label.form-required::after,
 .horizontal-card__content-body {
   -webkit-margin-before: var(--v-space-3xs);
           margin-block-start: var(--v-space-3xs);
-  line-height: var(--line-height-m);
+  line-height: var(--line-height-xs);
 }
 .horizontal-card__content-body .field {
   display: -webkit-box;
@@ -2651,8 +2651,8 @@ label.form-required::after,
           margin-block-start: 0;
 }
 .horizontal-card__content-body .field:not(:last-of-type) {
-  -webkit-margin-after: var(--v-space-5xs);
-          margin-block-end: var(--v-space-5xs);
+  -webkit-margin-after: var(--v-space-6xs);
+          margin-block-end: var(--v-space-6xs);
 }
 .horizontal-card__content-body .field .field__label {
   min-width: 0;
@@ -9912,6 +9912,8 @@ body.is-always-mobile-nav .header:not(:has(.header__logo-text)) {
 .dictionary-word__teaser .field,
 .dictionary-word-tabs .field,
 .field--name-field-sections .field,
+.horizontal-card .field,
+.vertical-card .field,
 .full-node__content .block-wrapper .field)) {
   -webkit-padding-before: var(--v-space-2xs);
           padding-block-start: var(--v-space-2xs);
