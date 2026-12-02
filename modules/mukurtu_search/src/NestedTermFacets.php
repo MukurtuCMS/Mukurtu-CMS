@@ -255,6 +255,7 @@ class NestedTermFacets {
         }
         $displays = $view->get('display');
         $term_fields = $this->termIdFields($index);
+        $shipped_filters = (new FileStorage($config_dir))->read("views.view.$view_id")['display']['default']['display_options']['filters'] ?? [];
         foreach ($view_filters as $filter_id => [$old, $new]) {
           $filter = $displays['default']['display_options']['filters'][$filter_id] ?? NULL;
           $new_field_id = substr($new, strlen('facets_'));
@@ -263,7 +264,7 @@ class NestedTermFacets {
           }
           $filter['field'] = $new;
           if (!in_array($new_field_id, $term_fields, TRUE)) {
-            $filter = $this->flattenEntityIdFilter($filter);
+            $filter = $this->flattenEntityIdFilter($filter, $shipped_filters[$filter_id]['facet']['processor_configs']['translate_entity']['settings'] ?? []);
           }
           $displays['default']['display_options']['filters'][$filter_id] = $filter;
         }
@@ -288,15 +289,22 @@ class NestedTermFacets {
    *
    * The facet shows each entity's label in the current language. It can't
    * nest: the taxonomy hierarchy would look up term parents by these IDs.
+   *
+   * @param array $filter
+   *   The facet filter.
+   * @param array $settings
+   *   The translate_entity processor settings, as shipped. For example, the
+   *   Community facet skips the access check, so it lists community-only
+   *   communities of content the viewer can see, as the name facet did.
    */
-  protected function flattenEntityIdFilter(array $filter): array {
+  protected function flattenEntityIdFilter(array $filter, array $settings = []): array {
     $filter['hierarchy'] = FALSE;
     unset($filter['facet']['processor_configs']['hierarchy_processor']);
     $filter['facet']['processor_configs'] = [
       'translate_entity' => [
         'processor_id' => 'translate_entity',
         'weights' => ['build' => 5],
-        'settings' => [],
+        'settings' => $settings,
       ],
     ] + ($filter['facet']['processor_configs'] ?? []);
     return $filter;

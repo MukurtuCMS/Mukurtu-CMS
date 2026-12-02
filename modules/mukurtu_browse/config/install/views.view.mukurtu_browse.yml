@@ -505,7 +505,8 @@ display:
                 processor_id: translate_entity
                 weights:
                   build: 5
-                settings: {  }
+                settings:
+                  skip_access_check: true
               display_value_widget_order:
                 processor_id: display_value_widget_order
                 weights:

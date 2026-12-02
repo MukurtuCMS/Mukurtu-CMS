@@ -258,7 +258,9 @@ class EntityIdFacetsTest extends KernelTestBase {
    * The update moves the facet onto IDs, flat, with translated labels.
    *
    * It doesn't nest: the taxonomy hierarchy would look up term parents by
-   * collection IDs. A facet a site changed is left alone.
+   * collection IDs. Its translate_entity settings come from the shipped
+   * filter with the same ID, so the Community facet keeps listing
+   * community-only communities. A facet a site changed is left alone.
    */
   public function testUpdateMovesFacetOntoIds(): void {
     $this->createIndex(['collections' => ['field_in_collection:entity:title', 'string']]);
@@ -266,6 +268,8 @@ class EntityIdFacetsTest extends KernelTestBase {
     $site_changed['field'] = 'facets_custom';
     $this->createView([
       'facets_collections' => $this->oldCollectionsFilter(),
+      // On the collections field here; the settings are what's checked.
+      'facets_community_title' => ['id' => 'facets_community_title'] + $this->oldCollectionsFilter(),
       'facets_site' => $site_changed,
     ]);
     $this->createItem(self::OSAGE_A);
@@ -276,6 +280,7 @@ class EntityIdFacetsTest extends KernelTestBase {
     $filters = [
       'mukurtu_digital_heritage_browse' => [
         'facets_collections' => ['facets_collections', 'facets_collection_id'],
+        'facets_community_title' => ['facets_collections', 'facets_collection_id'],
         'facets_site' => ['facets_collections', 'facets_collection_id'],
       ],
     ];
@@ -291,6 +296,9 @@ class EntityIdFacetsTest extends KernelTestBase {
     $this->assertFalse($filter['hierarchy']);
     $this->assertArrayHasKey('translate_entity', $filter['facet']['processor_configs']);
     $this->assertArrayNotHasKey('hierarchy_processor', $filter['facet']['processor_configs']);
+    $this->assertSame([], $filter['facet']['processor_configs']['translate_entity']['settings']);
+    $community = $this->storedFilter('facets_community_title');
+    $this->assertSame(['skip_access_check' => TRUE], $community['facet']['processor_configs']['translate_entity']['settings']);
     $this->assertSame($site_changed, $this->storedFilter('facets_site'));
 
     $id = (string) $this->collections[self::OSAGE_A]->id();

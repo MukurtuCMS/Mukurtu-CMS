@@ -66,6 +66,12 @@ class ShippedFacetsKeepNamesTest extends UnitTestCase {
             $this->assertArrayHasKey('translate_entity', $filter['facet']['processor_configs'] ?? [], "{$view['id']}: $filter_id shows IDs without labels.");
             $this->assertFalse($filter['hierarchy'] ?? FALSE, "{$view['id']}: $filter_id would nest by term parents.");
           }
+          if ($field['property_path'] === 'field_communities') {
+            // Non-members can't view community-only communities, but the
+            // facet lists the communities of content they can see, like the
+            // teasers do.
+            $this->assertTrue($filter['facet']['processor_configs']['translate_entity']['settings']['skip_access_check'] ?? FALSE, "{$view['id']}: $filter_id hides community-only communities.");
+          }
         }
       }
     }
