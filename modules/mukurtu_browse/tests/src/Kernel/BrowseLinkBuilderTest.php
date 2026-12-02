@@ -8,6 +8,7 @@ use Drupal\Core\Url;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\facets\Entity\Facet;
 use Drupal\mukurtu_browse\Service\BrowseLinkBuilder;
+use Drupal\mukurtu_protocol\Entity\CommunityInterface;
 use Drupal\taxonomy\TermInterface;
 use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\Yaml\Yaml;
@@ -92,6 +93,34 @@ class BrowseLinkBuilderTest extends KernelTestBase {
     $url = $this->builder->getCommunityBrowseUrl('California City');
     $this->assertStringContainsString('/browse', $url->toString());
     $this->assertSame(['browse_solr_community:California City'], $this->getQuery($url)['f'] ?? NULL);
+  }
+
+  /**
+   * Builds a community with the given ID and name.
+   */
+  protected function community(int $id, string $name): CommunityInterface {
+    $community = $this->createMock(CommunityInterface::class);
+    $community->method('id')->willReturn($id);
+    $community->method('label')->willReturn($name);
+    return $community;
+  }
+
+  /**
+   * The database facet is on community IDs, so Osage names aren't mangled.
+   */
+  public function testCommunityEntityUrlOnDbBackend(): void {
+    $this->setBackend('db');
+    $url = $this->builder->getCommunityBrowseUrl($this->community(7, '𐓏𐓘𐓻𐓘𐓻𐓟 𐒻𐓟 / Osage Nation'));
+    $this->assertSame(['7' => '7'], $this->getQuery($url)['community_title'] ?? NULL);
+  }
+
+  /**
+   * The Solr facet is still on names.
+   */
+  public function testCommunityEntityUrlOnSolrBackend(): void {
+    $this->setBackend('solr');
+    $url = $this->builder->getCommunityBrowseUrl($this->community(7, '𐓏𐓘𐓻𐓘𐓻𐓟 𐒻𐓟 / Osage Nation'));
+    $this->assertSame(['browse_solr_community:𐓏𐓘𐓻𐓘𐓻𐓟 𐒻𐓟 / Osage Nation'], $this->getQuery($url)['f'] ?? NULL);
   }
 
   /**

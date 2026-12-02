@@ -456,7 +456,7 @@ display:
         facets_community_title:
           id: facets_community_title
           table: search_api_index_mukurtu_default_content_index
-          field: facets_community_title
+          field: facets_community_id
           relationship: none
           group_type: group
           admin_label: ''
@@ -491,7 +491,7 @@ display:
             default_group: All
             default_group_multiple: {  }
             group_items: {  }
-          hierarchy: true
+          hierarchy: false
           label_display: visible
           facet:
             expand_hierarchy: false
@@ -501,10 +501,10 @@ display:
             min_count: 1
             show_numbers: true
             processor_configs:
-              hierarchy_processor:
-                processor_id: hierarchy_processor
+              translate_entity:
+                processor_id: translate_entity
                 weights:
-                  build: 100
+                  build: 5
                 settings: {  }
               display_value_widget_order:
                 processor_id: display_value_widget_order
@@ -814,7 +814,7 @@ display:
         facets_collections:
           id: facets_collections
           table: search_api_index_mukurtu_default_content_index
-          field: facets_collections
+          field: facets_collection_id
           relationship: none
           group_type: group
           admin_label: ''
@@ -849,7 +849,7 @@ display:
             default_group: All
             default_group_multiple: {  }
             group_items: {  }
-          hierarchy: true
+          hierarchy: false
           label_display: visible
           facet:
             expand_hierarchy: false
@@ -859,10 +859,10 @@ display:
             min_count: 1
             show_numbers: true
             processor_configs:
-              hierarchy_processor:
-                processor_id: hierarchy_processor
+              translate_entity:
+                processor_id: translate_entity
                 weights:
-                  build: 100
+                  build: 5
                 settings: {  }
               display_value_widget_order:
                 processor_id: display_value_widget_order

@@ -14,12 +14,14 @@ use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
 
 /**
- * Redirects browse links that filter by term name to the term's ID (#2522).
+ * Redirects browse links that filter by a name to the entity's ID.
  *
- * Term facets on the browse and dictionary pages used term names, so older
- * bookmarks and links carry them, for example ?category[Arts]=Arts. The
- * facets now use term IDs. A name that matches exactly one term in the
- * facet's vocabularies is swapped for its ID; anything else is left alone.
+ * Facets on the browse and dictionary pages used names, so older bookmarks
+ * and links carry them, for example ?category[Arts]=Arts. The term facets
+ * now use term IDs (#2522), and the Community, Collections and Word Lists
+ * facets use entity IDs, since transliteration turned names in scripts such
+ * as Osage into "?". A name that matches exactly one entity the facet can
+ * hold is swapped for its ID; anything else is left alone.
  */
 class TermFacetNameRedirectSubscriber implements EventSubscriberInterface {
 
@@ -64,19 +66,22 @@ class TermFacetNameRedirectSubscriber implements EventSubscriberInterface {
 
     $query = $request->query->all();
     $changed = FALSE;
-    foreach ($this->getTermFacets(self::PAGES[$route_name]) as $identifier => $vids) {
+    $cache_tags = [];
+    foreach ($this->getEntityFacets(self::PAGES[$route_name]) as $identifier => $target) {
       if (!isset($query[$identifier]) || !is_array($query[$identifier])) {
         continue;
       }
       $values = [];
       foreach ($query[$identifier] as $key => $value) {
-        $tid = ctype_digit((string) $key) ? NULL : $this->findTerm($vids, (string) $key);
-        if ($tid === NULL) {
+        $id = ctype_digit((string) $key) ? NULL : $this->findEntity($target['entity_type'], $target['bundles'], (string) $key);
+        if ($id === NULL) {
           $values[$key] = $value;
           continue;
         }
-        $values[$tid] = $tid;
+        $values[$id] = $id;
         $changed = TRUE;
+        // Renaming or deleting an entity changes where the name points.
+        $cache_tags[] = $target['entity_type'] . '_list';
       }
       $query[$identifier] = $values;
     }
@@ -88,20 +93,19 @@ class TermFacetNameRedirectSubscriber implements EventSubscriberInterface {
       // Dynamic Page Cache would serve it for every query on the page.
       $response->getCacheableMetadata()
         ->addCacheContexts(['url.query_args'])
-        // Renaming or deleting a term changes where the name points.
-        ->addCacheTags(['taxonomy_term_list']);
+        ->addCacheTags(array_values(array_unique($cache_tags)));
       $event->setResponse($response);
     }
   }
 
   /**
-   * Gets a view's facet filters on term IDs.
+   * Gets a view's facet filters on entity IDs.
    *
    * @return array
-   *   The vocabularies each facet can hold (empty for any), keyed by the
-   *   facet's URL identifier.
+   *   What each facet can hold, keyed by the facet's URL identifier. See
+   *   \Drupal\mukurtu_search\NestedTermFacets::entityIdFieldTargets().
    */
-  protected function getTermFacets(string $view_id): array {
+  protected function getEntityFacets(string $view_id): array {
     $facets = [];
     $filters = $this->configFactory->get("views.view.$view_id")->get('display.default.display_options.filters') ?? [];
     foreach ($filters as $filter) {
@@ -112,7 +116,7 @@ class TermFacetNameRedirectSubscriber implements EventSubscriberInterface {
       if (!$index) {
         continue;
       }
-      $fields = $this->nestedTermFacets->termIdFieldVocabularies($index);
+      $fields = $this->nestedTermFacets->entityIdFieldTargets($index);
       $field_id = substr((string) ($filter['field'] ?? ''), strlen('facets_'));
       $identifier = $filter['expose']['identifier'] ?? NULL;
       if ($identifier && isset($fields[$field_id])) {
@@ -123,18 +127,25 @@ class TermFacetNameRedirectSubscriber implements EventSubscriberInterface {
   }
 
   /**
-   * Finds the one term with a name, in the given vocabularies.
+   * Finds the one entity with a label, in the given bundles.
    *
    * @return string|null
-   *   The term ID, or NULL if no term or more than one has the name.
+   *   The entity ID, or NULL if no entity or more than one has the label, or
+   *   the entity type has no label field.
    */
-  protected function findTerm(array $vids, string $name): ?string {
-    $query = $this->entityTypeManager->getStorage('taxonomy_term')->getQuery()
+  protected function findEntity(string $entity_type_id, array $bundles, string $label): ?string {
+    $entity_type = $this->entityTypeManager->getDefinition($entity_type_id, FALSE);
+    $label_key = $entity_type?->getKey('label');
+    if (!$label_key) {
+      return NULL;
+    }
+    $query = $this->entityTypeManager->getStorage($entity_type_id)->getQuery()
       ->accessCheck(TRUE)
-      ->condition('name', $name)
+      ->condition($label_key, $label)
       ->range(0, 2);
-    if ($vids) {
-      $query->condition('vid', $vids, 'IN');
+    $bundle_key = $entity_type->getKey('bundle');
+    if ($bundles && $bundle_key) {
+      $query->condition($bundle_key, $bundles, 'IN');
     }
     $ids = $query->execute();
     return count($ids) === 1 ? (string) reset($ids) : NULL;
