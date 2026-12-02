@@ -4119,6 +4119,11 @@ label.form-required::after,
   width: 100% !important;
 }
 
+[data-mukurtu-consent-focus] {
+  outline: var(--focus-color) solid 2px;
+  outline-offset: 2px;
+}
+
 .media--external_embed .media-asset--content {
   width: 100%;
 }
