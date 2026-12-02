@@ -175,3 +175,34 @@ function mukurtu_dictionary_update_40050(array &$sandbox): ?string {
     'The dictionary Keywords, Language and Word type facets now show nested terms. Reindexed @count items.'
   );
 }
+
+/**
+ * Show community and word list names in every writing system in dictionary facets.
+ */
+function mukurtu_dictionary_update_40051(array &$sandbox): ?string {
+  // Keep the docblock above to one line: Drupal renders it verbatim as this
+  // update's description on update.php and in `drush updatedb:status`.
+  //
+  // As in mukurtu_browse_update_40026(), the Community and Word Lists facets
+  // move from names, which transliteration turns into "?" for scripts such as
+  // Osage, to entity IDs. Words are reindexed here.
+  $indexed = \Drupal::service('mukurtu_search.nested_term_facets')->updateShippedFacets(
+    $sandbox,
+    \Drupal::service('extension.list.module')->getPath('mukurtu_dictionary') . '/config/install',
+    'mukurtu_dictionary_index',
+    ['community_id', 'word_list_id'],
+    [
+      'mukurtu_dictionary' => [
+        'facets_community_title' => ['facets_community_title', 'facets_community_id'],
+        'facets_word_lists' => ['facets_word_lists', 'facets_word_list_id'],
+      ],
+    ],
+  );
+  if ($indexed === NULL) {
+    return NULL;
+  }
+  return (string) \Drupal::translation()->formatPlural($indexed,
+    'The Community and Word Lists facets now show names in every writing system. Reindexed 1 item.',
+    'The Community and Word Lists facets now show names in every writing system. Reindexed @count items.'
+  );
+}
