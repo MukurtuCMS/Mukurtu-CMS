@@ -341,4 +341,31 @@ class EntityIdFacetsTest extends KernelTestBase {
     $this->assertNull($this->redirect(['collections' => [self::SHARED => self::SHARED]])->getResponse());
   }
 
+  /**
+   * The redirect finds entities the viewer can't view only when the facet
+   * lists them, as the Community facet does for community-only communities.
+   */
+  public function testRedirectFollowsFacetAccessCheck(): void {
+    $this->container->get('router.builder')->rebuild();
+    $this->createIndex(['collection_id' => ['field_in_collection', 'integer']]);
+    $hidden = Node::create(['type' => 'collection', 'title' => 'Hidden', 'status' => 0]);
+    $hidden->save();
+    $filter = $this->oldCollectionsFilter();
+    $filter['field'] = 'facets_collection_id';
+    $this->createView(['facets_collections' => $filter]);
+    $this->assertNull($this->redirect(['collections' => ['Hidden' => 'Hidden']])->getResponse());
+
+    $filter['facet']['processor_configs']['translate_entity'] = [
+      'processor_id' => 'translate_entity',
+      'weights' => ['build' => 5],
+      'settings' => ['skip_access_check' => TRUE],
+    ];
+    View::load('mukurtu_digital_heritage_browse')->delete();
+    $this->createView(['facets_collections' => $filter]);
+    $event = $this->redirect(['collections' => ['Hidden' => 'Hidden']]);
+    parse_str((string) parse_url($event->getResponse()?->getTargetUrl() ?? '', PHP_URL_QUERY), $query);
+    $id = (string) $hidden->id();
+    $this->assertSame([$id => $id], $query['collections'] ?? NULL);
+  }
+
 }

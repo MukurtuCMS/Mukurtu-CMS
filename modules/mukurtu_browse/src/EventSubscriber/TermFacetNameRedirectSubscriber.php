@@ -73,7 +73,7 @@ class TermFacetNameRedirectSubscriber implements EventSubscriberInterface {
       }
       $values = [];
       foreach ($query[$identifier] as $key => $value) {
-        $id = ctype_digit((string) $key) ? NULL : $this->findEntity($target['entity_type'], $target['bundles'], (string) $key);
+        $id = ctype_digit((string) $key) ? NULL : $this->findEntity($target['entity_type'], $target['bundles'], (string) $key, $target['access_check']);
         if ($id === NULL) {
           $values[$key] = $value;
           continue;
@@ -103,7 +103,9 @@ class TermFacetNameRedirectSubscriber implements EventSubscriberInterface {
    *
    * @return array
    *   What each facet can hold, keyed by the facet's URL identifier. See
-   *   \Drupal\mukurtu_search\NestedTermFacets::entityIdFieldTargets().
+   *   \Drupal\mukurtu_search\NestedTermFacets::entityIdFieldTargets(). Also
+   *   'access_check': FALSE if the facet lists labels of entities the viewer
+   *   can't view, such as community-only communities.
    */
   protected function getEntityFacets(string $view_id): array {
     $facets = [];
@@ -120,7 +122,8 @@ class TermFacetNameRedirectSubscriber implements EventSubscriberInterface {
       $field_id = substr((string) ($filter['field'] ?? ''), strlen('facets_'));
       $identifier = $filter['expose']['identifier'] ?? NULL;
       if ($identifier && isset($fields[$field_id])) {
-        $facets[$identifier] = $fields[$field_id];
+        $skip = !empty($filter['facet']['processor_configs']['translate_entity']['settings']['skip_access_check']);
+        $facets[$identifier] = $fields[$field_id] + ['access_check' => !$skip];
       }
     }
     return $facets;
@@ -133,14 +136,14 @@ class TermFacetNameRedirectSubscriber implements EventSubscriberInterface {
    *   The entity ID, or NULL if no entity or more than one has the label, or
    *   the entity type has no label field.
    */
-  protected function findEntity(string $entity_type_id, array $bundles, string $label): ?string {
+  protected function findEntity(string $entity_type_id, array $bundles, string $label, bool $access_check = TRUE): ?string {
     $entity_type = $this->entityTypeManager->getDefinition($entity_type_id, FALSE);
     $label_key = $entity_type?->getKey('label');
     if (!$label_key) {
       return NULL;
     }
     $query = $this->entityTypeManager->getStorage($entity_type_id)->getQuery()
-      ->accessCheck(TRUE)
+      ->accessCheck($access_check)
       ->condition($label_key, $label)
       ->range(0, 2);
     $bundle_key = $entity_type->getKey('bundle');
