@@ -180,7 +180,7 @@ class EntityIdFacetsTest extends KernelTestBase {
     ]);
     $values = [];
     foreach ($query->execute()->getExtraData('search_api_facets')[$field_id] ?? [] as $result) {
-      $values[trim((string) $result['filter'], '"')] = $result['count'];
+      $values[trim((string) $result['filter'], '"')] = (int) $result['count'];
     }
     ksort($values);
     return $values;
@@ -283,7 +283,8 @@ class EntityIdFacetsTest extends KernelTestBase {
       $indexed = $service->updateShippedFacets($sandbox, $config_dir, self::INDEX, ['collection_id'], $filters);
     } while ($sandbox['#finished'] < 1);
 
-    $this->assertSame(1, $indexed);
+    // The three collections and the item.
+    $this->assertSame(4, $indexed);
     $this->assertNotNull(Index::load(self::INDEX)->getField('collection_id'));
     $filter = $this->storedFilter('facets_collections');
     $this->assertSame('facets_collection_id', $filter['field']);
