@@ -340,6 +340,9 @@ jobs:
           INTERVAL=30
           ELAPSED=0
           REFRESHES=0
+          # When the last refresh was asked for, while Tugboat may still show
+          # the preview as ready on the old commit; empty once it has started.
+          REFRESH_ASKED_AT=""
 
           while [ "$ELAPSED" -lt "$MAX_WAIT" ]; do
             STATE=$(jq -r '.state // empty' /tmp/base-preview.json)
@@ -355,7 +358,14 @@ jobs:
               exit 1
             fi
 
-            if [ "$STATE" = "ready" ]; then
+            if [ "$STATE" != "ready" ]; then
+              REFRESH_ASKED_AT=""
+            fi
+
+            if [ "$STATE" = "ready" ] && [ -n "$REFRESH_ASKED_AT" ] && [ $((ELAPSED - REFRESH_ASKED_AT)) -lt 300 ]; then
+              # Tugboat can take a while to start a refresh it has accepted.
+              echo "Waiting for Tugboat to start refreshing the base preview..."
+            elif [ "$STATE" = "ready" ]; then
               # Built from older code. Refresh it, at most twice, in case a
               # refresh for an older commit was already running.
               if [ "$REFRESHES" -ge 2 ]; then
@@ -368,6 +378,7 @@ jobs:
                 exit 0
               fi
               REFRESHES=$((REFRESHES + 1))
+              REFRESH_ASKED_AT=$ELAPSED
               echo "Refreshing the base preview, built from ${SHA:0:9}, to ${TARGET_SHA:0:9}..."
             else
               echo "Base preview is ${STATE:-in an unknown state}, waiting..."
