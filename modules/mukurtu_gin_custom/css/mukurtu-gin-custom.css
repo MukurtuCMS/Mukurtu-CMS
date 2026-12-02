@@ -2138,6 +2138,16 @@ colour follows the colour mode. Set only on the link's container, so
   --dark2: var(--gin-color-text-light);
 }
 
+/* Klaro's notice over a blocked embed ("Load external content supplied by
+YouTube?") takes its background from --light1, which the Klaro module's Gin
+styles set to Gin's secondary text colour. In light mode that put #222330
+text on #545560, about 2.1:1, under WCAG 1.4.3's 4.5:1 (#2862). Klaro's own
+dark mode rule already uses Gin's layer background, which follows the colour
+mode. */
+.klaro.klaro-theme-gin .context-notice {
+  background-color: var(--gin-bg-layer);
+}
+
 /* Gin's sticky header region holds the page title and the Save bar. In a
 short window it stuck over most of the page, and focused fields scrolled
 behind it (WCAG 2.4.11, #2759): at 320 by 256 pixels, which is a 1280 by 1024
