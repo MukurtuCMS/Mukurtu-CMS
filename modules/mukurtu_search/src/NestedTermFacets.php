@@ -61,6 +61,24 @@ class NestedTermFacets {
    */
   public function termIdFieldVocabularies(IndexInterface $index): array {
     $fields = [];
+    foreach ($this->entityIdFieldTargets($index) as $field_id => $target) {
+      if ($target['entity_type'] === 'taxonomy_term') {
+        $fields[$field_id] = $target['bundles'];
+      }
+    }
+    return $fields;
+  }
+
+  /**
+   * Gets what each of an index's entity ID fields can reference.
+   *
+   * @return array
+   *   For each field ID, an array with 'entity_type' (the target entity type
+   *   ID) and 'bundles' (target bundles; empty if any bundle is allowed or
+   *   the field doesn't say).
+   */
+  public function entityIdFieldTargets(IndexInterface $index): array {
+    $fields = [];
     foreach ($index->getFields() as $field_id => $field) {
       try {
         $definition = $field->getDataDefinition();
@@ -79,13 +97,16 @@ class NestedTermFacets {
         continue;
       }
       $target = $reference->getTargetDefinition();
-      if (!$target instanceof EntityDataDefinitionInterface || $target->getEntityTypeId() !== 'taxonomy_term') {
+      if (!$target instanceof EntityDataDefinitionInterface || !$target->getEntityTypeId()) {
         continue;
       }
       $bundles = $definition instanceof FieldItemDataDefinitionInterface
         ? ($definition->getFieldDefinition()->getSetting('handler_settings')['target_bundles'] ?? [])
         : [];
-      $fields[$field_id] = array_values($bundles ?: []);
+      $fields[$field_id] = [
+        'entity_type' => $target->getEntityTypeId(),
+        'bundles' => array_values($bundles ?: []),
+      ];
     }
     return $fields;
   }
@@ -185,12 +206,14 @@ class NestedTermFacets {
   }
 
   /**
-   * Moves shipped term facets onto term ID fields, for update hooks.
+   * Moves shipped facets from name fields onto ID fields, for update hooks.
    *
-   * Adds the shipped term ID fields an index lacks, points the shipped facet
+   * Adds the shipped ID fields an index lacks, points the shipped facet
    * filters at them where they still use the old name fields, then reindexes
-   * the index in batches. The presave hooks add the hierarchy processor and
-   * the facet processors. Facets a site changed are left alone.
+   * the index in batches. For term ID fields, the presave hooks add the
+   * hierarchy processor and the facet processors. Facets on other entity IDs
+   * show translated labels and don't nest. Facets a site changed are left
+   * alone.
    *
    * @param array $sandbox
    *   The update hook's sandbox.
@@ -199,7 +222,7 @@ class NestedTermFacets {
    * @param string $index_id
    *   The index ID.
    * @param string[] $field_ids
-   *   The term ID fields to add, as shipped in the index's config.
+   *   The ID fields to add, as shipped in the index's config.
    * @param array $filters
    *   For each view ID, the old and new field of each facet filter to switch,
    *   keyed by filter ID: [view_id => [filter_id => [old, new]]].
@@ -231,11 +254,19 @@ class NestedTermFacets {
           continue;
         }
         $displays = $view->get('display');
+        $term_fields = $this->termIdFields($index);
+        $shipped_filters = (new FileStorage($config_dir))->read("views.view.$view_id")['display']['default']['display_options']['filters'] ?? [];
         foreach ($view_filters as $filter_id => [$old, $new]) {
-          $field = $displays['default']['display_options']['filters'][$filter_id]['field'] ?? NULL;
-          if ($field === $old && $index->getField(substr($new, strlen('facets_')))) {
-            $displays['default']['display_options']['filters'][$filter_id]['field'] = $new;
+          $filter = $displays['default']['display_options']['filters'][$filter_id] ?? NULL;
+          $new_field_id = substr($new, strlen('facets_'));
+          if (($filter['field'] ?? NULL) !== $old || !$index->getField($new_field_id)) {
+            continue;
           }
+          $filter['field'] = $new;
+          if (!in_array($new_field_id, $term_fields, TRUE)) {
+            $filter = $this->flattenEntityIdFilter($filter, $shipped_filters[$filter_id]['facet']['processor_configs']['translate_entity']['settings'] ?? []);
+          }
+          $displays['default']['display_options']['filters'][$filter_id] = $filter;
         }
         $view->set('display', $displays)->save();
       }
@@ -251,6 +282,32 @@ class NestedTermFacets {
     $remaining = $index->getTrackerInstance()->getRemainingItemsCount();
     $sandbox['#finished'] = ($remaining && $sandbox['total']) ? min(0.99, $sandbox['indexed'] / $sandbox['total']) : 1;
     return $sandbox['#finished'] === 1 ? $sandbox['indexed'] : NULL;
+  }
+
+  /**
+   * Sets up a facet filter on IDs of entities other than terms.
+   *
+   * The facet shows each entity's label in the current language. It can't
+   * nest: the taxonomy hierarchy would look up term parents by these IDs.
+   *
+   * @param array $filter
+   *   The facet filter.
+   * @param array $settings
+   *   The translate_entity processor settings, as shipped. For example, the
+   *   Community facet skips the access check, so it lists community-only
+   *   communities of content the viewer can see, as the name facet did.
+   */
+  protected function flattenEntityIdFilter(array $filter, array $settings = []): array {
+    $filter['hierarchy'] = FALSE;
+    unset($filter['facet']['processor_configs']['hierarchy_processor']);
+    $filter['facet']['processor_configs'] = [
+      'translate_entity' => [
+        'processor_id' => 'translate_entity',
+        'weights' => ['build' => 5],
+        'settings' => $settings,
+      ],
+    ] + ($filter['facet']['processor_configs'] ?? []);
+    return $filter;
   }
 
 }
