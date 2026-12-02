@@ -2120,6 +2120,19 @@ html:not(.gin--dark-mode) .field--widget-paragraphs .field-multiple-table thead 
   color: var(--gin-color-primary-hover);
 }
 
+/* While you arrow through an autocomplete list, focus stays in the text field,
+so the highlight is the only sign of which suggestion Enter picks. Gin's faint
+tint was about 1.14:1 against the list (WCAG 1.4.11, 2.4.7, #2856). Use
+Gin's primary colour, as Gin does for selected autocomplete-deluxe items. One
+more class than Gin's link hover rule, so a hovered suggestion keeps it. The
+transparent outline shows in forced colours mode, which drops backgrounds. */
+.ui-autocomplete .ui-menu-item .ui-menu-item-wrapper.ui-state-active {
+  color: var(--gin-color-button-text);
+  background-color: var(--gin-color-primary);
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+}
+
 /* Klaro's consent settings button floats over the bottom right of every page,
 and a control on screen behind it takes focus without the page scrolling
 (WCAG 2.4.11, #2712). Padding the bottom of the scroll area makes the
