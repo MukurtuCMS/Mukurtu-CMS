@@ -342,9 +342,9 @@ class EntityIdFacetsTest extends KernelTestBase {
   }
 
   /**
-   * The redirect looks up entities the viewer can't view only when the facet
-   * lists them, as the Community facet does for community-only communities.
+   * The redirect finds entities the viewer can't view only if the facet does.
    *
+   * The Community facet lists community-only communities to non-members.
    * Without a node grants module nothing hides a node from an access-checked
    * query, so this checks the setting the lookup is given.
    */
