@@ -139,6 +139,14 @@ html:has(> body > .klaro_toggle_dialog) {
     outline-offset: 2px;
   }
 
+  // Klaro colours its "Powered by Klaro!" link with --dark2 (#777), 4.29:1
+  // on the window's #fafafa background at 11.2px, under WCAG 1.4.3's 4.5:1
+  // (#2835). Set only on the link's container, so --dark2's other uses keep
+  // Klaro's value.
+  .cm-powered-by {
+    --dark2: var(--color-text-secondary);
+  }
+
   .context-notice p.cm-buttons {
     // Klaro's default centering for this paragraph relies on text-align,
     // which stops applying to the buttons once this is switched to a flex
