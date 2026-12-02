@@ -6,6 +6,7 @@ namespace Drupal\mukurtu_browse\EventSubscriber;
 
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\TypedData\TranslatableInterface;
 use Drupal\Core\Routing\LocalRedirectResponse;
 use Drupal\Core\Url;
 use Drupal\mukurtu_search\NestedTermFacets;
@@ -142,15 +143,28 @@ class TermFacetNameRedirectSubscriber implements EventSubscriberInterface {
     if (!$label_key) {
       return NULL;
     }
-    $query = $this->entityTypeManager->getStorage($entity_type_id)->getQuery()
+    $storage = $this->entityTypeManager->getStorage($entity_type_id);
+    $query = $storage->getQuery()
       ->accessCheck($access_check)
-      ->condition($label_key, $label)
-      ->range(0, 2);
+      ->condition($label_key, $label);
     $bundle_key = $entity_type->getKey('bundle');
     if ($bundles && $bundle_key) {
       $query->condition($bundle_key, $bundles, 'IN');
     }
-    $ids = $query->execute();
+    // The database may match more than the exact label: utf8mb4_general_ci
+    // ignores case and treats all 4-byte characters, such as Osage letters,
+    // as equal. Keep only exact matches, in any translation.
+    $ids = [];
+    foreach ($storage->loadMultiple($query->execute()) as $id => $entity) {
+      $translations = $entity instanceof TranslatableInterface
+        ? array_map($entity->getTranslation(...), array_keys($entity->getTranslationLanguages()))
+        : [$entity];
+      foreach ($translations as $translation) {
+        if ($translation->label() === $label) {
+          $ids[$id] = $id;
+        }
+      }
+    }
     return count($ids) === 1 ? (string) reset($ids) : NULL;
   }
 

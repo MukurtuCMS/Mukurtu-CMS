@@ -339,6 +339,12 @@ class EntityIdFacetsTest extends KernelTestBase {
 
     Node::create(['type' => 'collection', 'title' => self::SHARED, 'status' => 1])->save();
     $this->assertNull($this->redirect(['collections' => [self::SHARED => self::SHARED]])->getResponse());
+
+    // With utf8mb4_general_ci (MariaDB 10, MySQL 5.7) the database finds
+    // both Osage titles for either one. A link to a deleted collection must
+    // not go to the other.
+    $this->collections[self::OSAGE_A]->delete();
+    $this->assertNull($this->redirect(['collections' => [self::OSAGE_A => self::OSAGE_A]])->getResponse());
   }
 
   /**
