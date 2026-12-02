@@ -2120,6 +2120,31 @@ html:not(.gin--dark-mode) .field--widget-paragraphs .field-multiple-table thead 
   color: var(--gin-color-primary-hover);
 }
 
+/* gin_lb's sidebar in Layout Builder holds Save, the revision log and more.
+Closed, it only slid past the edge of the window, so Tab still reached its
+controls where nobody could see them (WCAG 2.4.7, 2.4.11, #2846). Hide it,
+as Gin does its own sidebar. gin_lb's transition still slides it out first,
+since visibility changes at the end of a transition to hidden. */
+body.glb-body[data-meta-sidebar="closed"] .glb-sidebar {
+  visibility: hidden;
+}
+
+/* Open, gin_lb's sidebar lay over the right side of the layout at every
+width, hiding the controls under it (#2846). From 1024px, the width where
+Gin's own sidebar sits beside the form, the page makes room for it. Below
+that, js/gin-sidebar-focus.js treats it as a modal dialog instead. */
+@media (min-width: 64em) {
+  body.glb-body[data-meta-sidebar="open"] .dialog-off-canvas-main-canvas {
+    margin-inline-end: var(--gin-sidebar-width);
+  }
+
+  /* Klaro's consent settings button floats in the bottom right corner, under
+  the sidebar. */
+  body.glb-body[data-meta-sidebar="open"] #klaro_toggle_dialog {
+    right: calc(var(--gin-sidebar-width) + 25px);
+  }
+}
+
 /* Klaro's consent settings button floats over the bottom right of every page,
 and a control on screen behind it takes focus without the page scrolling
 (WCAG 2.4.11, #2712). Padding the bottom of the scroll area makes the
