@@ -160,7 +160,7 @@
 
   &__content-body {
     margin-block-start: var(--v-space-3xs);
-    line-height: var(--line-height-m);
+    line-height: var(--line-height-xs);
 
     // Applies to every field shown in the card body -- entity-reference
     // fields (Category, Collections, Word Lists) and the plain .field
@@ -176,7 +176,7 @@
       margin-block-start: 0;
 
       &:not(:last-of-type) {
-        margin-block-end: var(--v-space-5xs);
+        margin-block-end: var(--v-space-6xs);
       }
 
       .field__label {
