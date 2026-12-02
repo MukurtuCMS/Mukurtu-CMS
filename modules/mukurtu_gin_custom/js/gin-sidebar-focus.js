@@ -193,6 +193,18 @@
         document.addEventListener('pointerdown', closeFromToolbar, true);
         document.addEventListener('focusin', closeFromToolbar, true);
 
+        // gin_lb's panel has no overlay, and the inert page beside it ignores
+        // clicks. A click there closes the panel, as a tap on Gin's overlay
+        // does.
+        document.addEventListener('pointerdown', (event) => {
+          if (isLayoutBuilderPanel(panel)
+            && covering(panel)
+            && !panel.contains(event.target)
+            && !event.target.closest?.('.meta-sidebar__trigger')) {
+            Drupal.ginSidebar?.collapseSidebar();
+          }
+        }, true);
+
         new MutationObserver(() => {
           const open = document.body.dataset.metaSidebar === 'open';
           if (open === wasOpen) {
@@ -265,6 +277,14 @@
             // itself, so bring it back in.
             event.preventDefault();
             (event.shiftKey ? last : first).focus();
+          }
+          else if (isLayoutBuilderPanel(panel)) {
+            // The toggle isn't next to the panel in the page's Tab order.
+            // From about 976px, Drupal's Navigation sidebar comes between
+            // them, so move focus here instead of leaving it to the browser.
+            event.preventDefault();
+            const next = index + (event.shiftKey ? -1 : 1);
+            controls[(next + controls.length) % controls.length].focus();
           }
           else if (event.shiftKey && document.activeElement === first) {
             event.preventDefault();

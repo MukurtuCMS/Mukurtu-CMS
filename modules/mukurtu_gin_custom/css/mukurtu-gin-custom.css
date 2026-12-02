@@ -2132,10 +2132,14 @@ body.glb-body[data-meta-sidebar="closed"] .glb-sidebar {
 /* Open, gin_lb's sidebar lay over the right side of the layout at every
 width, hiding the controls under it (#2846). From 1024px, the width where
 Gin's own sidebar sits beside the form, the page makes room for it. Below
-that, js/gin-sidebar-focus.js treats it as a modal dialog instead. */
+that, js/gin-sidebar-focus.js treats it as a modal dialog instead.
+
+gin_lb pins its sidebar to the right even in right-to-left languages, where
+it covers Drupal's Navigation sidebar instead, so the room is made on the
+right, and only in left-to-right ones. */
 @media (min-width: 64em) {
-  body.glb-body[data-meta-sidebar="open"] .dialog-off-canvas-main-canvas {
-    margin-inline-end: var(--gin-sidebar-width);
+  html:not([dir="rtl"]) body.glb-body[data-meta-sidebar="open"] .dialog-off-canvas-main-canvas {
+    margin-right: var(--gin-sidebar-width);
   }
 
   /* Klaro's consent settings button floats in the bottom right corner, under

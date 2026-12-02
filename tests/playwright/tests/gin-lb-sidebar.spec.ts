@@ -50,11 +50,11 @@ test.describe('Layout Builder sidebar focus', () => {
    * Tabs through the page, returning whether focus ever landed in the
    * sidebar, and whether it ever left the sidebar and its toggle.
    */
-  async function tabThrough(page: Page, stops: number) {
+  async function tabThrough(page: Page, stops: number, key = 'Tab') {
     let inSidebar = false;
     let outside = false;
     for (let i = 0; i < stops; i++) {
-      await page.keyboard.press('Tab');
+      await page.keyboard.press(key);
       const where = await page.evaluate(() => {
         const active = document.activeElement;
         if (!active || active === document.body) {
@@ -82,20 +82,39 @@ test.describe('Layout Builder sidebar focus', () => {
     });
   }
 
-  test('In a narrow window, the open sidebar is a modal dialog', async ({ page }) => {
-    await openLayout(page, 568, 320);
+  // At 1000px, Drupal's Navigation sidebar comes between the toggle and the
+  // sidebar in the page's Tab order.
+  for (const [width, height] of [[568, 320], [1000, 700]] as const) {
+    test(`In a ${width} by ${height} window, the open sidebar is a modal dialog`, async ({ page }) => {
+      await openLayout(page, width, height);
+      await openSidebar(page);
+      await expect(panel(page)).toHaveAttribute('role', 'dialog');
+      await expect(panel(page)).toHaveAttribute('aria-modal', 'true');
+      await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('#gin_sidebar'))).toBe(true);
+
+      const forward = await tabThrough(page, 30);
+      expect(forward.outside, 'Tab stays in the sidebar and its toggle').toBe(false);
+      const back = await tabThrough(page, 30, 'Shift+Tab');
+      expect(back.outside, 'Shift+Tab stays in the sidebar and its toggle').toBe(false);
+      await expect(trigger(page), 'the sidebar is still open').toHaveAttribute('aria-expanded', 'true');
+
+      await page.keyboard.press('Escape');
+      await expect(trigger(page)).toHaveAttribute('aria-expanded', 'false');
+      await expect(trigger(page)).toBeFocused();
+      await expect(panel(page)).not.toHaveAttribute('role');
+    });
+  }
+
+  test('In a narrow window, a click beside the open sidebar closes it', async ({ page }) => {
+    await openLayout(page, 1000, 700);
     await openSidebar(page);
     await expect(panel(page)).toHaveAttribute('role', 'dialog');
-    await expect(panel(page)).toHaveAttribute('aria-modal', 'true');
-    await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('#gin_sidebar'))).toBe(true);
+    const box = (await page.locator('#layout-builder').boundingBox())!;
+    await page.mouse.click(box.x + 20, box.y + 20);
 
-    const { outside } = await tabThrough(page, 30);
-    expect(outside, 'Tab stays in the sidebar and its toggle').toBe(false);
-
-    await page.keyboard.press('Escape');
     await expect(trigger(page)).toHaveAttribute('aria-expanded', 'false');
-    await expect(trigger(page)).toBeFocused();
     await expect(panel(page)).not.toHaveAttribute('role');
+    expect(await page.locator('[inert]').count(), 'the page is usable again').toBe(0);
   });
 
   test('In a wide window, the open sidebar covers neither the layout nor the consent button', async ({ page }) => {
@@ -116,5 +135,15 @@ test.describe('Layout Builder sidebar focus', () => {
     }));
     expect(edges.layout, 'the layout ends where the sidebar starts').toBeLessThanOrEqual(edges.sidebar + 1);
     expect(edges.klaro, 'the consent button is left of the sidebar').toBeLessThanOrEqual(edges.sidebar + 1);
+  });
+
+  // gin_lb pins its sidebar to the right in right-to-left languages too, so
+  // the room for it isn't made on the left there.
+  test('In a right-to-left language, the open sidebar adds no room on the left', async ({ page }) => {
+    await openLayout(page, 1280, 720);
+    await page.evaluate(() => document.documentElement.setAttribute('dir', 'rtl'));
+    await openSidebar(page);
+    const margin = await page.locator('.dialog-off-canvas-main-canvas').evaluate((canvas) => getComputedStyle(canvas).marginLeft);
+    expect(margin).toBe('0px');
   });
 });
