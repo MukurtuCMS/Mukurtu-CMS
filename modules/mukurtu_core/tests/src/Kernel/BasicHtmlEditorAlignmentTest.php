@@ -19,9 +19,16 @@ use PHPUnit\Framework\Attributes\Group;
  * Media plugins already provide. Adding Alignment re-validates that list, and
  * the save failed with "already supported by enabled plugins ... : ." (core
  * leaves the plugin names out of the message).
+ *
+ * @see mukurtu_core_update_40235()
  */
 #[Group('mukurtu_core')]
 class BasicHtmlEditorAlignmentTest extends KernelTestBase {
+
+  /**
+   * The <drupal-media> entry shipped before mukurtu_core_update_40235().
+   */
+  private const OLD_ENTRY = '<drupal-media title data-entity-type data-entity-uuid alt data-view-mode data-caption data-align>';
 
   /**
    * {@inheritdoc}
@@ -95,15 +102,88 @@ class BasicHtmlEditorAlignmentTest extends KernelTestBase {
    * Tests the shipped editor with the Alignment button added.
    */
   public function testAddingAlignmentIsValid(): void {
-    $editor = Editor::load('basic_html');
+    $this->assertSame([], $this->violations($this->withAlignment(Editor::load('basic_html'))));
+  }
+
+  /**
+   * Tests that the update hook fixes a site still on the old entry.
+   */
+  public function testUpdateTrimsShippedEntry(): void {
+    $this->setDrupalMediaEntry(self::OLD_ENTRY);
+    // Precondition: the old entry reproduces the error, so the assertions
+    // below are not passing for some other reason.
+    $this->assertNotSame([], $this->violations($this->withAlignment(Editor::load('basic_html'))));
+
+    $message = $this->runUpdate();
+
+    $this->assertStringStartsWith('Trimmed', $message);
+    $this->assertContains('<drupal-media title>', $this->allowedTags());
+    $this->assertNotContains(self::OLD_ENTRY, $this->allowedTags());
+    $this->assertSame([], $this->violations($this->withAlignment(Editor::load('basic_html'))));
+    $this->assertStringStartsWith('The Basic HTML Source editing list had no', $this->runUpdate(), 'A second run changes nothing.');
+  }
+
+  /**
+   * Tests that the update hook leaves a customized entry alone.
+   */
+  public function testUpdateLeavesCustomizedEntry(): void {
+    $custom = '<drupal-media title data-view-mode>';
+    $this->setDrupalMediaEntry($custom);
+
+    $this->assertStringStartsWith('The Basic HTML Source editing list had no', $this->runUpdate());
+    $this->assertContains($custom, $this->allowedTags());
+  }
+
+  /**
+   * Tests that the update hook does nothing on a site without the editor.
+   */
+  public function testUpdateWithoutEditor(): void {
+    Editor::load('basic_html')->delete();
+
+    $this->assertStringStartsWith('The Basic HTML Source editing list had no', $this->runUpdate());
+    $this->assertNull(Editor::load('basic_html'));
+  }
+
+  /**
+   * Returns the editor with the Alignment button added, unsaved.
+   */
+  private function withAlignment(Editor $editor): Editor {
     $settings = $editor->getSettings();
     $settings['toolbar']['items'][] = 'alignment';
     $settings['plugins']['ckeditor5_alignment'] = [
       'enabled_alignments' => ['left', 'center', 'right', 'justify'],
     ];
     $editor->setSettings($settings);
+    return $editor;
+  }
 
-    $this->assertSame([], $this->violations($editor));
+  /**
+   * Returns the saved Source editing list.
+   */
+  private function allowedTags(): array {
+    return $this->config('editor.editor.basic_html')->get('settings.plugins.ckeditor5_sourceEditing.allowed_tags');
+  }
+
+  /**
+   * Replaces the saved <drupal-media> Source editing entry.
+   */
+  private function setDrupalMediaEntry(string $entry): void {
+    $tags = $this->allowedTags();
+    $key = array_search('<drupal-media title>', $tags, TRUE);
+    $this->assertNotFalse($key, 'Precondition: the shipped config has the trimmed entry.');
+    $tags[$key] = $entry;
+    $this->config('editor.editor.basic_html')->set('settings.plugins.ckeditor5_sourceEditing.allowed_tags', $tags)->save();
+  }
+
+  /**
+   * Runs mukurtu_core_update_40235().
+   */
+  private function runUpdate(): string {
+    // Required directly by path; mukurtu_core is not enabled here, so neither
+    // loadInclude() nor the module list can find it.
+    $profile_path = $this->container->get('extension.list.profile')->getPath('mukurtu');
+    require_once $this->root . '/' . $profile_path . '/modules/mukurtu_core/mukurtu_core.install';
+    return mukurtu_core_update_40235();
   }
 
 }
