@@ -55,11 +55,28 @@ field_settings:
       module:
         - mukurtu_collection
         - node
+  collection_id:
+    label: 'Collections » Content ID'
+    datasource_id: 'entity:node'
+    property_path: field_in_collection
+    type: integer
+    dependencies:
+      module:
+        - mukurtu_collection
+        - node
   community_title:
     label: 'Communities » Community » Name'
     datasource_id: 'entity:node'
     property_path: 'field_communities:entity:name'
     type: string
+    dependencies:
+      module:
+        - mukurtu_protocol
+  community_id:
+    label: 'Communities » Community ID'
+    datasource_id: 'entity:node'
+    property_path: field_communities
+    type: integer
     dependencies:
       module:
         - mukurtu_protocol
