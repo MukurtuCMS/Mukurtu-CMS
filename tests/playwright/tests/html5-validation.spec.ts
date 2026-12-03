@@ -1,6 +1,6 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 import { auditPage } from '~helpers/axe';
-import { MANAGER_STATE } from '~helpers/auth-state';
+import { ADMIN_STATE, MANAGER_STATE } from '~helpers/auth-state';
 import { gotoReady } from '~helpers/preview';
 import submitEntityForm from '~helpers/submit-entity-form';
 
@@ -91,6 +91,12 @@ test.describe('Admin forms without browser validation', () => {
     await expectServerError(page, form, name, /Name field is required/);
     await auditPage(page, testInfo, 'html5-validation-media-add');
   });
+});
+
+test.describe('Import wizard without browser validation', () => {
+  // The import page needs the site-wide import permission, which the
+  // community manager account doesn't have.
+  test.use({ storageState: ADMIN_STATE });
 
   test('the import wizard reports a missing file', async ({ page }, testInfo) => {
     await gotoReady(page, '/admin/import');
