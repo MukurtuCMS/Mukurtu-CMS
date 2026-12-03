@@ -16,7 +16,7 @@
   const MOBILE_BREAKPOINT = 768;
   // Elements inside the current slide that get a stop in the lightbox's Tab
   // cycle (see manageLightboxTabOrder).
-  const SLIDE_FOCUSABLE_SELECTOR = 'video, audio, iframe, a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])';
+  const SLIDE_FOCUSABLE_SELECTOR = 'video, audio, iframe, model-viewer, a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])';
   // Catch focus as it leaves an embed's iframe (see guardIframes).
   const FOCUS_GUARD_SELECTOR = '.media-asset--focus-guard';
   // Klaro's consent dialog, while it's open.
@@ -190,7 +190,14 @@
       // .gbtn.focused a visible outline) since we're bypassing its handler.
       container.querySelectorAll('.focused').forEach((el) => el.classList.remove('focused'));
       stop.classList.add('focused');
-      stop.focus();
+      // A 3D model viewer's focusable element is inside its shadow root;
+      // focusing the host element itself does nothing. While focus is in
+      // there, document.activeElement is the host, so indexOf() in
+      // manageLightboxTabOrder() still finds it.
+      const target = stop.matches('model-viewer')
+        ? (stop.shadowRoot && stop.shadowRoot.querySelector('.userInput')) || stop
+        : stop;
+      target.focus();
     }
 
     // The stop after (or before) an element that isn't a stop itself, in
