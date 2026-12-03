@@ -32,3 +32,9 @@ bulk_step_focus:
   dependencies:
     - core/drupal
     - core/once
+
+media-contextual-title:
+  js:
+    js/media-contextual-title.js: {}
+  dependencies:
+    - core/jquery

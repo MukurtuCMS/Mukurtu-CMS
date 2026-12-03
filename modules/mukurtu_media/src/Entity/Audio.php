@@ -19,6 +19,7 @@ use Drupal\Core\StringTranslation\ByteSizeMarkup;
 class Audio extends Media implements AudioInterface, CulturalProtocolControlledInterface, MukurtuFilenameGenerationInterface, PeopleInterface {
   use CulturalProtocolControlledTrait;
   use PeopleTrait;
+  use MediaThumbnailTrait;
 
   /**
    * {@inheritdoc}
@@ -32,14 +33,9 @@ class Audio extends Media implements AudioInterface, CulturalProtocolControlledI
    * {@inheritdoc}
    */
   public function preSave(EntityStorageInterface $storage): void {
-    $thumbFid = $this->get('field_thumbnail')->getValue()[0]['target_id'] ?? NULL;
-    if (!$thumbFid) {
-      $thumbFid = $this->getDefaultThumbnail();
-    }
-    if ($thumbFid) {
-      $this->set('thumbnail', ['target_id' => $thumbFid]);
-    }
+    $this->setThumbnailFromUpload($this->getDefaultThumbnail());
     parent::preSave($storage);
+    $this->ensureThumbnailAlt();
   }
 
   /**

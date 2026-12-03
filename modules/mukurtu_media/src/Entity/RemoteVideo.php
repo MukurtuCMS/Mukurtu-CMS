@@ -17,6 +17,7 @@ use Drupal\mukurtu_protocol\CulturalProtocolControlledInterface;
 class RemoteVideo extends Media implements RemoteVideoInterface, CulturalProtocolControlledInterface, PeopleInterface {
   use CulturalProtocolControlledTrait;
   use PeopleTrait;
+  use MediaThumbnailTrait;
 
   public static function bundleFieldDefinitions(EntityTypeInterface $entity_type, $bundle, array $base_field_definitions)
   {
@@ -140,11 +141,6 @@ class RemoteVideo extends Media implements RemoteVideoInterface, CulturalProtoco
    * {@inheritdoc}
    */
   public function preSave(EntityStorageInterface $storage) {
-    $uploadedThumb = $this->get('field_thumbnail')->getValue()[0]['target_id'] ?? NULL;
-    if ($uploadedThumb) {
-      $this->thumbnail->target_id = $uploadedThumb;
-    }
-
     // Auto-fill thumbnail alt text from the media name when it is empty.
     $thumbValue = $this->get('field_thumbnail')->getValue();
     if (!empty($thumbValue[0]['target_id']) && empty($thumbValue[0]['alt'])) {
@@ -154,7 +150,10 @@ class RemoteVideo extends Media implements RemoteVideoInterface, CulturalProtoco
       ]);
     }
 
+    // Use the uploaded thumbnail, with its alt text.
+    $this->setThumbnailFromUpload();
     parent::preSave($storage);
+    $this->ensureThumbnailAlt();
   }
 
 }
