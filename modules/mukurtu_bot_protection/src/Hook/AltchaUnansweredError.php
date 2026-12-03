@@ -60,6 +60,11 @@ class AltchaUnansweredError implements TrustedCallbackInterface {
    * Element validate callback: reports a checkbox that was never ticked.
    */
   public static function validate(array $element, FormStateInterface $form_state): void {
+    // The captcha module skips validation when the form denies access to
+    // its CAPTCHA, so this must too.
+    if (empty($form_state->get('captcha_info')['access'])) {
+      return;
+    }
     // The widget posts its solution as "altcha" only once it is ticked and
     // verified, which is also what altcha_captcha_validation() reads.
     $solution = \Drupal::request()->request->get('altcha');

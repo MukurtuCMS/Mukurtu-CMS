@@ -53,11 +53,13 @@ class AltchaUnansweredErrorTest extends KernelTestBase {
   /**
    * Runs the validator with the given posted data.
    */
-  protected function validate(array $post): FormStateInterface {
+  protected function validate(array $post, bool $access = TRUE): FormStateInterface {
     $request = Request::create('/user/login', 'POST', $post);
     $request->setSession(\Drupal::request()->getSession());
     \Drupal::requestStack()->push($request);
     $form_state = new FormState();
+    // Set by Captcha::processCaptchaElement().
+    $form_state->set('captcha_info', ['access' => $access]);
     AltchaUnansweredError::validate($this->altchaElement(), $form_state);
     return $form_state;
   }
@@ -99,6 +101,13 @@ class AltchaUnansweredErrorTest extends KernelTestBase {
     // not replace it.
     _captcha_set_response_error($this->altchaElement(), $form_state, 'The answer you entered for the CAPTCHA was not correct.');
     $this->assertSame([self::MESSAGE], array_map('strval', array_values($form_state->getErrors())));
+  }
+
+  /**
+   * Tests that nothing is reported when the form hides its CAPTCHA.
+   */
+  public function testNoErrorWithoutCaptchaAccess(): void {
+    $this->assertSame([], $this->validate([], FALSE)->getErrors());
   }
 
   /**
