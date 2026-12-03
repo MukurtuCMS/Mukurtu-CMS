@@ -5,6 +5,13 @@
   inline-size: 100%;
 }
 
+// A carousel of media assets centres each item with auto margins, so the
+// item takes its content's width. The viewer's container query gives it
+// none, and with two or more models the viewer was 0px wide.
+.media-asset--slide > .media--3d_model {
+  inline-size: 100%;
+}
+
 .media-3d-model {
   display: flex;
   flex-direction: column;
