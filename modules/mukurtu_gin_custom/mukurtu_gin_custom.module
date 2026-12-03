@@ -146,6 +146,9 @@ function mukurtu_gin_custom_preprocess_html(array &$variables): void {
  *
  * Appends sticky-header-copy.js to Gin's tableheader library, so it loads only
  * with Gin's sticky table header copies (#2741).
+ *
+ * Appends gin-sticky-bar-focus.js to Gin's more_actions library, so it loads
+ * only with the links Gin adds to move focus to the sticky Save bar (#2845).
  */
 function mukurtu_gin_custom_library_info_alter(&$libraries, $extension) {
   if ($extension === 'core' && isset($libraries['drupal.tableselect'])) {
@@ -154,6 +157,10 @@ function mukurtu_gin_custom_library_info_alter(&$libraries, $extension) {
   if ($extension === 'gin' && isset($libraries['tableheader'])) {
     $libraries['tableheader']['js']['/' . \Drupal::service('extension.list.module')->getPath('mukurtu_gin_custom') . '/js/sticky-header-copy.js'] = [];
     $libraries['tableheader']['dependencies'][] = 'core/drupal';
+  }
+  if ($extension === 'gin' && isset($libraries['more_actions'])) {
+    $libraries['more_actions']['js']['/' . \Drupal::service('extension.list.module')->getPath('mukurtu_gin_custom') . '/js/gin-sticky-bar-focus.js'] = [];
+    $libraries['more_actions']['dependencies'][] = 'core/drupal';
   }
 }
 

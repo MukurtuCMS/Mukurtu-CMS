@@ -857,6 +857,12 @@ this needs !important. */
     max-width: 100% !important;
 }
 
+/* Gin's same 240px cap cut off the end of a nested media tag's path, such as
+"Ceremony › Funeral › Bur", so the term itself was hidden once chosen (#2524). */
+#views-exposed-form-mukurtu-media-media-page-list select[name="media_tag"] {
+    max-width: 100% !important;
+}
+
 /* gin_lb adds its own background-image:url(chevron.svg) !important arrow to every
    .glb-form-element--type-select it renders (media library, and every Layout Builder
    add/configure/move block dialog), already color-matched to Gin's light/dark admin
@@ -2114,6 +2120,26 @@ html:not(.gin--dark-mode) .field--widget-paragraphs .field-multiple-table thead 
   color: var(--gin-color-primary-hover);
 }
 
+/* While you arrow through an autocomplete list, focus stays in the text field,
+so the highlight is the only sign of which suggestion Enter picks. Gin's faint
+tint was about 1.14:1 against the list (WCAG 1.4.11, 2.4.7, #2856). Use
+Gin's primary colour, as Gin does for selected autocomplete-deluxe items. One
+more class than Gin's link hover rule, so a hovered suggestion keeps it.
+Forced colours mode drops backgrounds, so it gets an outline instead. That's
+set only there, so it doesn't replace the outline the map address search's
+list sets in mukurtu_core's mukurtu-leaflet-widget.css. */
+.ui-autocomplete .ui-menu-item .ui-menu-item-wrapper.ui-state-active {
+  color: var(--gin-color-button-text);
+  background-color: var(--gin-color-primary);
+}
+
+@media (forced-colors: active) {
+  .ui-autocomplete .ui-menu-item .ui-menu-item-wrapper.ui-state-active {
+    outline: 2px solid CanvasText;
+    outline-offset: -2px;
+  }
+}
+
 /* Klaro's consent settings button floats over the bottom right of every page,
 and a control on screen behind it takes focus without the page scrolling
 (WCAG 2.4.11, #2712). Padding the bottom of the scroll area makes the
@@ -2121,6 +2147,25 @@ browser scroll focused elements above it, as the public theme does in
 _consent-popup.scss. */
 html:has(> body[data-gin-layout-density] > .klaro_toggle_dialog) {
   scroll-padding-block-end: 4.5rem;
+}
+
+/* Klaro colours its "Powered by Klaro!" link with --dark2 (#777): 4.29:1 on
+the consent window's light background, and about 3.2:1 on its background in
+Gin's dark mode, under WCAG 1.4.3's 4.5:1 (#2835). Gin's secondary text
+colour follows the colour mode. Set only on the link's container, so
+--dark2's other uses keep Klaro's value. */
+.klaro.klaro-theme-gin .cm-powered-by {
+  --dark2: var(--gin-color-text-light);
+}
+
+/* Klaro's notice over a blocked embed ("Load external content supplied by
+YouTube?") takes its background from --light1, which the Klaro module's Gin
+styles set to Gin's secondary text colour. In light mode that put #222330
+text on #545560, about 2.1:1, under WCAG 1.4.3's 4.5:1 (#2862). Klaro's own
+dark mode rule already uses Gin's layer background, which follows the colour
+mode. */
+.klaro.klaro-theme-gin .context-notice {
+  background-color: var(--gin-bg-layer);
 }
 
 /* Gin's sticky header region holds the page title and the Save bar. In a

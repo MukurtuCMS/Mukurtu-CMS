@@ -1,0 +1,11 @@
+services:
+  mukurtu_migrate.commands:
+    class: \Drupal\mukurtu_migrate\Commands\MukurtuMigrateCommands
+    arguments:
+      - '@plugin.manager.migration'
+      - '@entity_type.manager'
+      - '@tempstore.private'
+      - '@mukurtu_migrate.search_api_indexer'
+      - '@account_switcher'
+    tags:
+      - { name: drush.command }

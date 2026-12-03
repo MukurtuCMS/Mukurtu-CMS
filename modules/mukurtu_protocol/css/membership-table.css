@@ -69,6 +69,29 @@
   margin-bottom: 0;
 }
 
+/* Keep the user search's list of names inside the window on narrow screens,
+wrapping long names and email addresses (WCAG 1.4.10, #2843). The list is
+added to the end of the page, so 100% is the window's width. Wrapping adds no
+hyphens, which would look like part of an email address. */
+.membership-autocomplete-menu {
+  max-width: calc(100% - 2rem);
+}
+
+/* Twenty wrapped names made the list about 1,300px tall on a phone, running
+far below the window (#2859). It scrolls instead. As the arrow keys move
+through it, jQuery UI keeps the highlighted user in view in the list, and
+membership-autocomplete.js keeps it in the window. */
+.membership-autocomplete-menu {
+  max-height: min(20rem, 50vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.membership-autocomplete-menu .ui-menu-item-wrapper {
+  overflow-wrap: anywhere;
+  hyphens: manual;
+}
+
 /* Role descriptions: match surrounding form text size */
 .role-descriptions summary {
   font-size: 1rem;
