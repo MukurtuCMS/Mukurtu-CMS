@@ -68,6 +68,39 @@ const layoutBuilderInlineBlockHtml = `
   </div>
 `;
 
+// Mirrors a collection's "Content in Collection" items (the
+// mukurtu_collection_items view) inside node--collection--full.html.twig's
+// .full-node__content: browse cards from node--*--browse (List) and
+// node--*--grid-browse / --map-browse (Grid, Map popups). The items field
+// itself is a top-level field and keeps its divider; the fields inside each
+// card must not get one.
+const collectionItemsHtml = `
+  <div class="full-node__content">
+    <div class="field field--name-field-items-in-collection">
+      <div class="views-row"><article class="horizontal-card">
+        <div class="horizontal-card__content">
+          <div class="horizontal-card__content-body">
+            <div class="field field--name-field-category">
+              <div class="field__label">Category</div>
+              <div class="field__items"><div class="field__item">Test</div></div>
+            </div>
+          </div>
+        </div>
+      </article></div>
+      <div class="views-row"><article class="vertical-card">
+        <div class="vertical-card__content">
+          <div class="vertical-card__content-body">
+            <div class="field field--name-field-in-collection">
+              <div class="field__label">Collections</div>
+              <div class="field__items"><div class="field__item">Test</div></div>
+            </div>
+          </div>
+        </div>
+      </article></div>
+    </div>
+  </div>
+`;
+
 async function borderBlockStartStyle(page, html: string, selector: string) {
   await page.setContent(`<!DOCTYPE html><html><head><title>Full-node divider fixture</title></head><body>${html}</body></html>`);
   await page.addStyleTag({ path: path.join(THEME_DIR, 'css/style.css') });
@@ -82,6 +115,21 @@ test.describe('Full-node field divider', () => {
 
   test('divider is still suppressed inside a Layout Builder inline block', async ({ page }) => {
     const style = await borderBlockStartStyle(page, layoutBuilderInlineBlockHtml, '.field--name-body');
+    expect(style).toBe('none');
+  });
+
+  test('collection items field keeps its own divider', async ({ page }) => {
+    const style = await borderBlockStartStyle(page, collectionItemsHtml, '.field--name-field-items-in-collection');
+    expect(style).toBe('solid');
+  });
+
+  test('no divider on fields inside a List view card in a full node', async ({ page }) => {
+    const style = await borderBlockStartStyle(page, collectionItemsHtml, '.horizontal-card .field--name-field-category');
+    expect(style).toBe('none');
+  });
+
+  test('no divider on fields inside a Grid or Map view card in a full node', async ({ page }) => {
+    const style = await borderBlockStartStyle(page, collectionItemsHtml, '.vertical-card .field--name-field-in-collection');
     expect(style).toBe('none');
   });
 });

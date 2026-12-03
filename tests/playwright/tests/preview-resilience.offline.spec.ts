@@ -37,6 +37,11 @@ const FAILED_PAGE = SUSPENDED_PAGE
   .replace('Tugboat - Preview is suspended', 'Tugboat - Preview is failed')
   .replace('>suspended<', '>failed<');
 
+/** Tugboat's wording while it queues a rebuild of the preview. */
+const PENDING_PAGE = SUSPENDED_PAGE
+  .replace('Tugboat - Preview is suspended', 'Tugboat - Preview is pending')
+  .replace('>suspended<', '>pending<');
+
 /**
  * The holding page as Tugboat really behaves: it reloads itself when the
  * preview comes back, rather than waiting to be asked again.
@@ -116,6 +121,18 @@ test('does not wait out a state Tugboat will not recover from', async ({ page })
   expect(failure?.message).toContain('will not recover on its own');
   // One attempt, not a 30s wait for a state that is never coming back.
   expect(served()).toBe(1);
+});
+
+test('waits out a preview Tugboat is about to rebuild', async ({ page }) => {
+  // What a PR preview shows once a refreshed base preview makes Tugboat
+  // rebuild it, mid-run (#2864, run 47169905158).
+  const served = await serve(page, [PENDING_PAGE, PENDING_PAGE, REAL_PAGE]);
+
+  const response = await gotoReady(page, URL, { timeoutMs: 10_000, pollIntervalMs: 50 });
+
+  expect(response?.status()).toBe(200);
+  await expect(page).toHaveTitle('Log in | Mukurtu CMS');
+  expect(served()).toBe(3);
 });
 
 test('returns a usable Response even when Tugboat reloads the page itself', async ({ page }) => {
