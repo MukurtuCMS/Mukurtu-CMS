@@ -89,6 +89,13 @@ glightbox:
   js:
     libraries/glightbox/glightbox.min.js: {}
 
+external-embed-consent-preview:
+  js:
+    js/external-embed-consent-preview.js: {}
+  dependencies:
+    - core/drupal
+    - core/once
+
 media-glightbox:
   js:
     js/media-asset-glightbox.js: {}

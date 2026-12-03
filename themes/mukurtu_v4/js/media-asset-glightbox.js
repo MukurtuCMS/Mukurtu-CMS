@@ -14,6 +14,13 @@
   // uses for its own native zoom, since hover-to-pan has no touch
   // equivalent and pinch-zoom isn't implemented here.
   const MOBILE_BREAKPOINT = 768;
+  // Elements inside the current slide that get a stop in the lightbox's Tab
+  // cycle (see manageLightboxTabOrder).
+  const SLIDE_FOCUSABLE_SELECTOR = 'video, audio, iframe, a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])';
+  // Catch focus as it leaves an embed's iframe (see guardIframes).
+  const FOCUS_GUARD_SELECTOR = '.media-asset--focus-guard';
+  // Klaro's consent dialog, while it's open.
+  const KLARO_DIALOG_SELECTOR = '.klaro .cookie-modal';
 
   function clamp(value, min, max) {
     return Math.min(max, Math.max(min, value));
@@ -120,12 +127,7 @@
     // entirely here, in capture phase, so GLightbox's own window-level
     // bubble-phase handler never runs (same technique as
     // blockArrowsOnMediaSlide above).
-    function manageLightboxTabOrder(e) {
-      if (!lightboxOpen || e.key !== 'Tab') return;
-
-      const container = document.querySelector('.glightbox-container');
-      if (!container) return;
-
+    function lightboxStops(container) {
       const currentSlide = container.querySelector('.gslide.current');
       let zoomableImg = (currentSlide && window.innerWidth > MOBILE_BREAKPOINT)
         ? currentSlide.querySelector(ZOOM_SELECTOR)
@@ -145,14 +147,25 @@
       // controls, or a remote-video/external-embed <iframe>) was previously
       // left out of the tab cycle entirely: Tab could never move focus onto
       // it, only a mouse click could, leaving keyboard users with no way to
-      // play/pause, seek, or reach captions once the lightbox is open. Same
-      // inert guard as the zoomable image above - an undismissed content
-      // warning marks it inert too (see content-warnings.js's
-      // setMediaInert(), which targets audio/video/object/iframe broadly).
-      let mediaEl = currentSlide ? currentSlide.querySelector('video, audio, iframe') : null;
-      if (mediaEl && mediaEl.closest('[inert]')) {
-        mediaEl = null;
-      }
+      // play/pause, seek, or reach captions once the lightbox is open.
+      //
+      // Every other focusable element in the slide is a stop too, in page
+      // order: Klaro's consent notice (its button and link replace an
+      // embed that has not been consented to yet, while the iframe itself
+      // stays in the DOM hidden) and links that come with an embed code,
+      // such as Sketchfab's credit line. Leaving them out trapped focus:
+      // focusing a hidden iframe is a silent no-op.
+      //
+      // The zoomable image is handled above, so it is left out here, also
+      // where zoom is off, and so are the focus guards around iframes (see
+      // guardIframes()). Hidden and inert elements are skipped, the latter
+      // because an undismissed content warning marks the media inert (see
+      // content-warnings.js's setMediaInert()), which would make .focus()
+      // below a silent no-op too.
+      let slideStops = currentSlide
+        ? Array.from(currentSlide.querySelectorAll(SLIDE_FOCUSABLE_SELECTOR))
+          .filter((el) => !el.matches(ZOOM_SELECTOR) && !el.matches(FOCUS_GUARD_SELECTOR) && el.getClientRects().length && !el.closest('[inert]'))
+        : [];
 
       // An undismissed content warning covers the slide's media, so its
       // dismiss button replaces the media as the first stop. Without it,
@@ -162,16 +175,51 @@
         : null;
       if (warningButton) {
         zoomableImg = null;
-        mediaEl = null;
+        slideStops = [];
       }
 
       // Preserves the original gnext/gprev/gclose order for other slides;
-      // the zoomable image or the slide's own media element (when present -
-      // mutually exclusive, since only image slides have the former and
-      // only video/audio/remote-video/external-embed slides have the
-      // latter) simply becomes the first stop.
-      const stops = [warningButton, zoomableImg, mediaEl, container.querySelector('.gnext'), container.querySelector('.gprev'), container.querySelector('.gclose')]
+      // the zoomable image or the slide's own focusable elements simply
+      // come first.
+      return [warningButton, zoomableImg, ...slideStops, container.querySelector('.gnext'), container.querySelector('.gprev'), container.querySelector('.gclose')]
         .filter((el) => el && !el.classList.contains('disabled'));
+    }
+
+    function focusStop(container, stop) {
+      // Replicates GLightbox's own .focused bookkeeping (its CSS gives
+      // .gbtn.focused a visible outline) since we're bypassing its handler.
+      container.querySelectorAll('.focused').forEach((el) => el.classList.remove('focused'));
+      stop.classList.add('focused');
+      stop.focus();
+    }
+
+    // The stop after (or before) an element that isn't a stop itself, in
+    // page order, wrapping around. The page behind the lightbox comes before
+    // it, so from there Tab goes to the first stop and Shift+Tab to the last.
+    function nearestStop(stops, el, backwards) {
+      const after = (stop) => el.compareDocumentPosition(stop) & Node.DOCUMENT_POSITION_FOLLOWING;
+      if (backwards) {
+        const before = stops.filter((stop) => !after(stop));
+        return before.length ? before[before.length - 1] : stops[stops.length - 1];
+      }
+      return stops.find(after) || stops[0];
+    }
+
+    function manageLightboxTabOrder(e) {
+      if (!lightboxOpen || e.key !== 'Tab') return;
+      // Klaro's dialog, opened from a consent notice in the lightbox, has
+      // its own Tab order. GLightbox's handler would move focus back to its
+      // own buttons, so it doesn't get the event either.
+      if (document.querySelector(KLARO_DIALOG_SELECTOR)) {
+        e.stopPropagation();
+        return;
+      }
+
+      const container = document.querySelector('.glightbox-container');
+      if (!container) return;
+
+      guardIframes(container);
+      const stops = lightboxStops(container);
       if (!stops.length) return;
 
       e.preventDefault();
@@ -179,19 +227,51 @@
 
       const currentIndex = stops.indexOf(document.activeElement);
       const step = e.shiftKey ? -1 : 1;
-      const nextIndex = currentIndex === -1
-        ? (e.shiftKey ? stops.length - 1 : 0)
-        : (currentIndex + step + stops.length) % stops.length;
-
-      // Replicates GLightbox's own .focused bookkeeping (its CSS gives
-      // .gbtn.focused a visible outline) since we're bypassing its handler.
-      container.querySelectorAll('.focused').forEach((el) => el.classList.remove('focused'));
-      const next = stops[nextIndex];
-      next.classList.add('focused');
-      next.focus();
+      const next = currentIndex === -1
+        ? nearestStop(stops, document.activeElement, e.shiftKey)
+        : stops[(currentIndex + step + stops.length) % stops.length];
+      focusStop(container, next);
     }
 
     document.addEventListener('keydown', manageLightboxTabOrder, true);
+
+    // Tab inside an embed's iframe is the embed's own, and when it leaves
+    // the iframe, the browser moves focus by its own rules, which this
+    // script never sees. Firefox on macOS, for example, skips links and
+    // buttons unless the system's keyboard navigation setting is on, so it
+    // skipped the credit links and Close and left the lightbox, and Tab
+    // from there went back to the iframe. Every browser stops on an element
+    // with tabindex="0", so a guard on each side of the iframe catches focus
+    // as it leaves, and passes it to the stop after (or before) the iframe.
+    function guardIframes(container) {
+      const currentSlide = container.querySelector('.gslide.current');
+      if (!currentSlide) return;
+      currentSlide.querySelectorAll('iframe').forEach((iframe) => {
+        if (iframe.previousElementSibling?.matches(FOCUS_GUARD_SELECTOR)) return;
+        ['beforebegin', 'afterend'].forEach((where) => {
+          const guard = document.createElement('span');
+          guard.className = 'media-asset--focus-guard';
+          guard.tabIndex = 0;
+          guard.dataset.side = where === 'beforebegin' ? 'before' : 'after';
+          iframe.insertAdjacentElement(where, guard);
+        });
+      });
+    }
+
+    document.addEventListener('focusin', (e) => {
+      if (!lightboxOpen || !e.target.matches?.(FOCUS_GUARD_SELECTOR)) return;
+      const container = document.querySelector('.glightbox-container');
+      if (!container) return;
+      const backwards = e.target.dataset.side === 'before';
+      const iframe = backwards ? e.target.nextElementSibling : e.target.previousElementSibling;
+      const stops = lightboxStops(container);
+      if (!stops.length) return;
+      const index = stops.indexOf(iframe);
+      const next = index === -1
+        ? nearestStop(stops, e.target, backwards)
+        : stops[(index + (backwards ? -1 : 1) + stops.length) % stops.length];
+      focusStop(container, next);
+    }, true);
 
     // GLightbox renders nav buttons with SVG only — no text. Inject accessible
     // names so screen readers can identify the controls. Called on both open
@@ -217,6 +297,7 @@
     lightbox.on('open', () => {
       lightboxOpen = true;
       injectLightboxLabels();
+      guardCurrentSlide();
       document.querySelectorAll('.media-asset--content').forEach((content) => {
         if (content.closest('.glightbox-container, .splide__slide:not(.is-active)')) return;
         Drupal.mukurtuStopMedia(content);
@@ -228,6 +309,13 @@
     });
 
     lightbox.on('slide_changed', injectLightboxLabels);
+
+    function guardCurrentSlide() {
+      const container = document.querySelector('.glightbox-container');
+      if (container) guardIframes(container);
+    }
+    lightbox.on('slide_after_load', guardCurrentSlide);
+    lightbox.on('slide_changed', guardCurrentSlide);
 
     lightbox.on('close', () => { lightboxOpen = false; });
 
@@ -258,6 +346,41 @@
       if (e.key !== 'Enter' && e.key !== ' ') return;
       dismissWarningInLightbox(e);
     }, true);
+
+    // Klaro's consent notice in the lightbox is a copy, without Klaro's
+    // handlers, so its button and link did nothing. Each passes the click to
+    // the same control in the original notice on the page. Klaro then loads
+    // every copy of the embed, the lightbox's included, and hides every copy
+    // of the notice. Focus moves to the embed, since the button it was on
+    // is gone.
+    function passConsentClickToPage(e) {
+      if (!lightboxOpen) return;
+      const control = e.target.closest?.('.cm-as-context-notice button, .cm-as-context-notice a');
+      const container = document.querySelector('.glightbox-container');
+      if (!control || !container?.contains(control)) return;
+      const placeholder = control.closest('[data-type="placeholder"][data-name]');
+      if (!placeholder) return;
+      const name = placeholder.dataset.name;
+      const original = Array.from(document.querySelectorAll(`[data-type="placeholder"][data-name="${CSS.escape(name)}"]`))
+        .find((el) => !container.contains(el));
+      const index = Array.from(placeholder.querySelectorAll('.cm-as-context-notice button, .cm-as-context-notice a')).indexOf(control);
+      const originalControl = original?.querySelectorAll('.cm-as-context-notice button, .cm-as-context-notice a')[index];
+      if (!originalControl) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+      originalControl.click();
+
+      if (control.tagName !== 'BUTTON') return;
+      const iframe = placeholder.parentElement.querySelector(`iframe[data-name="${CSS.escape(name)}"]`);
+      requestAnimationFrame(() => {
+        if (iframe?.getClientRects().length) {
+          guardIframes(container);
+          focusStop(container, iframe);
+        }
+      });
+    }
+    document.addEventListener('click', passConsentClickToPage, true);
 
     setupImageZoom(lightbox);
   }
