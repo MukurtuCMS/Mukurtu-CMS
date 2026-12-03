@@ -8,6 +8,11 @@
  * aria-activedescendant at the highlighted suggestion so screen readers read
  * it, and announces how many suggestions there are, or that none match.
  *
+ * Nested terms are suggested in groups named after their parents (see
+ * patches/tagify-nested-groups.patch), but screen readers don't reliably
+ * announce a group when the highlight moves by aria-activedescendant. So each
+ * nested suggestion's name also starts with its parent's path (#2722).
+ *
  * Adding and removing tags is announced by mukurtu-tagify-override.js.
  * See https://www.w3.org/WAI/ARIA/apg/patterns/combobox/.
  */
@@ -45,6 +50,40 @@
     else {
       input.removeAttribute('aria-activedescendant');
     }
+  }
+
+  /**
+   * Starts each nested suggestion's name with its parent's path.
+   *
+   * The path is built from the names of the groups the suggestion is in, top
+   * level first, and joined like the path in a nested term's tag, for example
+   * "Washington › Spokane". It's hidden from view, since the groups already
+   * show it, and is added once per suggestion as the list re-renders.
+   */
+  function namePaths(tagify) {
+    const { dropdown } = tagify.DOM;
+    suggestionsOf(tagify).forEach((option) => {
+      if (option.querySelector('.tagify-option-path')) {
+        return;
+      }
+      const names = [];
+      let group = option.parentElement?.closest('[role="group"]');
+      while (group && dropdown.contains(group)) {
+        const name = group.getAttribute('aria-label');
+        if (name) {
+          names.unshift(name);
+        }
+        group = group.parentElement?.closest('[role="group"]');
+      }
+      if (!names.length) {
+        return;
+      }
+      const path = document.createElement('span');
+      path.className = 'visually-hidden tagify-option-path';
+      path.textContent = `${names.join(' › ')} › `;
+      // Before the name, inside the module's wrapper if it has one.
+      (option.querySelector('.tagify__dropdown__item-highlighted') || option).prepend(path);
+    });
   }
 
   /**
@@ -136,6 +175,7 @@
     });
     tagify.on('dropdown:show', () => {
       input.setAttribute('aria-expanded', 'true');
+      namePaths(tagify);
       syncActive(tagify, listId);
       if (suggestionsOf(tagify).length) {
         noMatch = false;
@@ -143,6 +183,7 @@
       settle();
     });
     tagify.on('dropdown:updated', () => {
+      namePaths(tagify);
       syncActive(tagify, listId);
       settle();
     });
