@@ -99,11 +99,14 @@ test.describe('Public submission form', () => {
     const title = page.locator('input[name="title[0][value]"]');
     const form = page.locator('form', { has: title });
 
-    await page.getByRole('button', { name: 'Submit', exact: true }).click();
+    await page.getByRole('button', { name: 'Submit', exact: true }).click({ timeout: 30000 });
     await page.waitForLoadState('domcontentloaded');
 
     await expect(form).toHaveAttribute('novalidate', '');
-    await expect(page.locator('[data-drupal-messages] .messages--error')).toContainText(/field is required/);
+    const errors = page.locator('[data-drupal-messages] .messages--error');
+    await expect(errors).toContainText(/field is required/);
+    // The entity's own "not null" violation must not repeat the same error.
+    await expect(errors).not.toContainText('should not be null');
     await expect(title).toHaveAttribute('aria-invalid', 'true');
     await auditPage(page, testInfo, 'html5-validation-submission-form');
   });

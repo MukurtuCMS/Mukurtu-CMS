@@ -44,10 +44,21 @@ test.describe('Login form without browser validation', () => {
     // submit inside it is logged as a Honeypot failure, which lengthens the
     // limit for every later anonymous login from this address.
     await page.waitForTimeout(7000);
-    await page.getByRole('button', { name: 'Log in' }).click();
+    // 30s, as in ~components/login: the click waits for the page it submits.
+    await page.getByRole('button', { name: 'Log in' }).click({ timeout: 30000 });
     await page.waitForLoadState('domcontentloaded');
 
     await expectServerError(page, form, username, /Username field is required/);
+
+    // The ALTCHA checkbox was left unticked too. It gets its own message
+    // rather than the captcha module's "answer ... was not correct", and the
+    // theme marks the checkbox, which the widget draws itself, as invalid.
+    const altcha = page.locator('altcha-widget');
+    if (await altcha.count() > 0) {
+      await expect(page.locator('[data-drupal-messages] .messages--error'))
+        .toContainText("Select the checkbox to confirm that you're not a robot.");
+      await expect(altcha.locator('input[type="checkbox"]')).toHaveAttribute('aria-invalid', 'true');
+    }
     await auditPage(page, testInfo, 'html5-validation-login');
   });
 });
