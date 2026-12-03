@@ -1,4 +1,4 @@
-import { test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { auditPage } from '~helpers/axe';
 import {
   checkReflow,
@@ -87,5 +87,24 @@ test.describe('Public submission form', () => {
     const blocked = await openForAudit(page, SUBMISSION_THANK_YOU_PATH);
     skipOrFailCoverage('submission-thank-you', blocked !== null, blocked ?? '');
     await runAutomatedChecks(page, testInfo, 'submission-thank-you');
+  });
+
+  // Browser validation is off (enable_html5_validation is FALSE, #2468), so
+  // an empty required field reaches Drupal, which has to report it itself.
+  // Lives here rather than in html5-validation.spec.ts because only this
+  // describe block may toggle the submission form. See the comment above.
+  test('an empty title is reported by Drupal', async ({ page }, testInfo) => {
+    const reachable = await submissionFormIsReachable(page);
+    test.skip(!reachable, `${SUBMISSION_FORM_PATH} is not reachable. Submission forms ship disabled and this account could not enable one.`);
+    const title = page.locator('input[name="title[0][value]"]');
+    const form = page.locator('form', { has: title });
+
+    await page.getByRole('button', { name: 'Submit', exact: true }).click();
+    await page.waitForLoadState('domcontentloaded');
+
+    await expect(form).toHaveAttribute('novalidate', '');
+    await expect(page.locator('[data-drupal-messages] .messages--error')).toContainText(/field is required/);
+    await expect(title).toHaveAttribute('aria-invalid', 'true');
+    await auditPage(page, testInfo, 'html5-validation-submission-form');
   });
 });

@@ -220,6 +220,7 @@ jobs:
           # The recipe's files use private://, as Mukurtu sites do.
           chmod u+w web/sites/default web/sites/default/settings.php
           echo "\$settings['file_private_path'] = '../private_files';" >> web/sites/default/settings.php
+          echo "\$settings['enable_html5_validation'] = FALSE;" >> web/sites/default/settings.php
           mkdir -p private_files
           ./vendor/bin/drush cr
 
