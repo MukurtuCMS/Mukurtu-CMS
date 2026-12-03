@@ -4410,6 +4410,10 @@ img[class$=-placeholder] {
   inline-size: 100%;
 }
 
+.media-asset--slide > .media--3d_model {
+  inline-size: 100%;
+}
+
 .media--3d-model-embed {
   inline-size: 100%;
   max-inline-size: 900px;
