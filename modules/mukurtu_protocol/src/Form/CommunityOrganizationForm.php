@@ -266,7 +266,7 @@ class CommunityOrganizationForm extends FormBase {
     foreach ($communities as &$community) {
       $community['parent'] = intval($community['parent']);
       $community['weight'] = intval($community['weight']);
-      $community['listed'] = (bool) ($community['listed'] ?? TRUE);
+      $community['listed'] = !empty($community['listed']);
       if (isset($community['label'])) {
         unset($community['label']);
       }
