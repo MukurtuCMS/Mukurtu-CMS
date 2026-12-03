@@ -385,7 +385,7 @@ test('Default Content: Digital Heritage', async ({ page, browserName }) => {
     }
 
     await submitEntityForm(page);
-    await expect(page.getByRole('contentinfo', { name: 'Status message' }))
+    await expect(page.locator('.messages--status'))
       .toContainText(`${dh.title} has been created.`);
   }
 });
@@ -412,7 +412,7 @@ test('Default Content: Collection', async ({ page }) => {
     }
 
     await submitEntityForm(page);
-    await expect(page.getByRole('contentinfo', { name: 'Status message' }))
+    await expect(page.locator('.messages--status'))
       .toContainText(`${collection.title} has been created.`);
   }
 });
@@ -510,7 +510,7 @@ test('Default Content: Dictionary Word', async ({ page, browserName }) => {
     }
 
     await submitEntityForm(page);
-    await expect(page.getByRole('contentinfo', { name: 'Status message' })).toContainText(`Dictionary Word ${word.term} has been created.`)
+    await expect(page.locator('.messages--status')).toContainText(`Dictionary Word ${word.term} has been created.`)
   }
 
 
