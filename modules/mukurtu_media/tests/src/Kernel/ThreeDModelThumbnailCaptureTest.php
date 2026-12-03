@@ -193,6 +193,23 @@ class ThreeDModelThumbnailCaptureTest extends ProtocolAwareEntityTestBase {
   }
 
   /**
+   * The form's viewer gets the format of a model it has to convert (#2811).
+   */
+  public function testCaptureViewerFormat(): void {
+    $format = function (string $filename): ?string {
+      $model = File::create(['uri' => 'private://uploads/' . $filename, 'filename' => $filename, 'status' => 1]);
+      $model->save();
+      $media = Media::create(['bundle' => '3d_model']);
+      $form_state = (new FormState())->setFormObject(\Drupal::entityTypeManager()->getFormObject('media', 'add')->setEntity($media));
+      $element = ['#files' => [$model]];
+      $form = [];
+      return mukurtu_media_3d_model_capture_process($element, $form_state, $form)['thumbnail_capture']['#model_format'];
+    };
+    $this->assertSame('ply', $format('scan.ply'));
+    $this->assertNull($format('canoe.glb'));
+  }
+
+  /**
    * The add and edit forms get the hidden field and the handlers, in order.
    */
   public function testFormAlter(): void {
