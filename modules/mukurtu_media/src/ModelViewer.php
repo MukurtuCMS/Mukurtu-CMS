@@ -18,8 +18,9 @@ final class ModelViewer {
   /**
    * File extensions of the 3D models converted to GLB before they're shown.
    *
-   * model-viewer reads only glTF. These are converted in the browser, by
-   * mukurtu_v4's model-3d-convert.mjs, which needs to know each one.
+   * The viewer, model-viewer, reads only glTF. These are converted in the
+   * browser, by mukurtu_v4's model-3d-convert.mjs, which needs to know each
+   * one.
    *
    * @see \Drupal\mukurtu_media\Entity\ThreeDModel::MODEL_EXTENSIONS
    */
