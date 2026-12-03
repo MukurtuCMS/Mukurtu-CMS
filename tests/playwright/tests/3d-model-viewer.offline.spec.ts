@@ -9,12 +9,14 @@ import path = require('path');
  * vendored model-viewer, GLightbox and the real compiled theme CSS and JS.
  * The page is served from a made-up origin, so the viewer can fetch the
  * model; every request to anywhere else is recorded and refused. The model
- * is fixtures/test-model.glb (see fixtures/make-test-model.py).
+ * is fixtures/test-model.glb (see fixtures/make-test-model.py), or the same
+ * box as a PLY or STL file, or compressed with meshopt (#2811).
  */
 
 const THEME_DIR = path.join(__dirname, '../../../themes/mukurtu_v4');
 const MEDIA_DIR = path.join(__dirname, '../../../modules/mukurtu_media');
-const MODEL = path.join(__dirname, '../fixtures/test-model.glb');
+const FIXTURES = path.join(__dirname, '../fixtures');
+const MODEL = path.join(FIXTURES, 'test-model.glb');
 const ORIGIN = 'https://fixture.test';
 
 // Headless Chromium only offers WebGL through SwiftShader, and only when
@@ -80,7 +82,9 @@ const PAGE = `<!DOCTYPE html>
   window.Drupal = { behaviors: {} };
   window.drupalSettings = { mukurtuModelViewer: {
     dracoDecoderLocation: '/theme/libraries/model-viewer/draco/',
-    ktx2TranscoderLocation: '/theme/libraries/model-viewer/basis/'
+    ktx2TranscoderLocation: '/theme/libraries/model-viewer/basis/',
+    meshoptDecoderLocation: '/theme/libraries/model-viewer/meshopt/meshopt_decoder.js',
+    converter: '/theme/libraries/model-viewer/model-3d-convert.min.js'
   } };
   window.once = function (id, selector, context) {
     var attr = 'data-once-' + id;
@@ -206,6 +210,18 @@ async function serve(page: Page): Promise<string[]> {
     if (url.pathname === '/model.glb') {
       return route.fulfill({ contentType: 'model/gltf-binary', body: fs.readFileSync(MODEL) });
     }
+    // The same page, with the viewer's model in another format (#2811).
+    if (url.pathname.startsWith('/format/')) {
+      const name = url.pathname.slice('/format/'.length);
+      const model = name === 'meshopt' ? 'src="/model-meshopt.glb"' : `data-model-src="/model.${name}" data-model-format="${name === 'broken' ? 'ply' : name}"`;
+      return route.fulfill({ contentType: 'text/html', body: PAGE.split('src="/model.glb"').join(model) });
+    }
+    if (url.pathname === '/model.ply' || url.pathname === '/model.stl' || url.pathname === '/model-meshopt.glb') {
+      return route.fulfill({ contentType: 'application/octet-stream', body: fs.readFileSync(path.join(FIXTURES, 'test-' + url.pathname.slice(1))) });
+    }
+    if (url.pathname === '/model.broken') {
+      return route.fulfill({ contentType: 'application/octet-stream', body: 'ply\nformat ascii 1.0\nnot a model' });
+    }
     if (url.pathname.startsWith('/theme/')) {
       const file = path.join(THEME_DIR, url.pathname.slice('/theme/'.length));
       if (fs.existsSync(file)) {
@@ -217,9 +233,9 @@ async function serve(page: Page): Promise<string[]> {
   return outside;
 }
 
-async function load(page: Page, selector = '.media-asset--content model-viewer') {
+async function load(page: Page, selector = '.media-asset--content model-viewer', pathname = '/') {
   if (!selector.startsWith('.glightbox-container')) {
-    await page.goto(ORIGIN + '/');
+    await page.goto(ORIGIN + pathname);
   }
   await page.locator(selector).scrollIntoViewIfNeeded();
   await page.waitForFunction((s) => (document.querySelector(s) as any)?.loaded === true, selector, { timeout: 20000 });
@@ -584,6 +600,85 @@ test('Without WebGL, a message replaces the viewer and its controls', async ({ p
   await expect(inline.locator('.media-3d-model__unsupported')).toBeVisible();
   await expect(inline.locator('.media-3d-model__controls')).toBeHidden();
   await expect(inline.locator('model-viewer')).toBeHidden();
+});
+
+for (const format of ['ply', 'stl']) {
+  test(`A model in ${format.toUpperCase()} format is converted, from this site only, and its controls work (#2811)`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const outside = await serve(page);
+    await load(page, undefined, '/format/' + format);
+
+    const viewer = page.locator('.media-asset--content model-viewer');
+    expect(await viewer.getAttribute('src')).toMatch(/^blob:/);
+    // The lightbox's hidden copy gets the converted model too.
+    expect(await page.locator('.media-asset--glightbox-inline model-viewer').getAttribute('src')).toMatch(/^blob:/);
+
+    const before = await orbit(page);
+    await page.locator('.media-asset--content').getByRole('button', { name: 'Rotate left' }).click();
+    await expect.poll(async () => (await orbit(page)).theta).not.toBeCloseTo(before.theta, 2);
+
+    // Across the box's pixels: how colorful the most colorful one is, and
+    // the range of brightness. The PLY keeps its colors, and the STL is
+    // grey. Each face the camera sees is lit differently, which shows the
+    // STL's normals were worked out: with its zero normals, it's all one
+    // shade.
+    const pixels = await page.evaluate(async () => {
+      const blob = await (document.querySelector('.media-asset--content model-viewer') as any).toBlob({ mimeType: 'image/png' });
+      const bitmap = await createImageBitmap(blob);
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      const context = canvas.getContext('2d')!;
+      context.drawImage(bitmap, 0, 0);
+      const data = context.getImageData(0, 0, bitmap.width, bitmap.height).data;
+      let colorful = 0;
+      let darkest = 255;
+      let brightest = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i + 3] < 255) {
+          continue;
+        }
+        const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
+        colorful = Math.max(colorful, Math.max(r, g, b) - Math.min(r, g, b));
+        darkest = Math.min(darkest, (r + g + b) / 3);
+        brightest = Math.max(brightest, (r + g + b) / 3);
+      }
+      return { colorful, range: brightest - darkest };
+    });
+    if (format === 'ply') {
+      expect(pixels.colorful).toBeGreaterThan(60);
+    }
+    else {
+      expect(pixels.colorful).toBeLessThan(15);
+      // About 25, and 10 when the normals are left at zero.
+      expect(pixels.range).toBeGreaterThan(17);
+    }
+
+    expect(outside).toEqual([]);
+  });
+}
+
+test('The lightbox shows a converted model (#2811)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await serve(page);
+  await page.goto(ORIGIN + '/format/ply');
+  await page.getByRole('link', { name: 'Expand + 3D model: Test box' }).click();
+  await load(page, '.glightbox-container model-viewer');
+  expect(await page.locator('.glightbox-container model-viewer').getAttribute('src')).toMatch(/^blob:/);
+});
+
+test('A model that can\'t be converted shows the message (#2811)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await serve(page);
+  await page.goto(ORIGIN + '/format/broken');
+  const inline = page.locator('.media-asset--content');
+  await expect(inline.locator('.media-3d-model__unsupported')).toBeVisible({ timeout: 20000 });
+  await expect(inline.locator('.media-3d-model__controls')).toBeHidden();
+});
+
+test('A GLB compressed with meshopt loads, with the decoder from this site (#2811)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const outside = await serve(page);
+  await load(page, undefined, '/format/meshopt');
+  expect(outside).toEqual([]);
 });
 
 test('On the add and edit forms, the current view can be captured as the thumbnail, by keyboard (#2809)', async ({ page }) => {

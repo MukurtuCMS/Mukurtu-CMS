@@ -148,7 +148,11 @@ class ThreeDModelTest extends ProtocolAwareEntityTestBase {
     foreach (['scan.ply' => 'ply', 'print.stl' => 'stl', 'basket.glb' => NULL] as $filename => $format) {
       $file = File::create(['uri' => 'public://' . $filename, 'filename' => $filename, 'status' => 1]);
       $file->save();
-      $media = Media::create(['bundle' => '3d_model', 'name' => $filename, 'field_media_3d_model' => ['target_id' => $file->id()]]);
+      $media = Media::create([
+        'bundle' => '3d_model',
+        'name' => $filename,
+        'field_media_3d_model' => ['target_id' => $file->id()],
+      ]);
       $media->save();
       $variables = ['media' => $media];
       mukurtu_v4_model_3d_viewer_variables($variables);
