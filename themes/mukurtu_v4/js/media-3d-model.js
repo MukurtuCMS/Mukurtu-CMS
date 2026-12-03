@@ -162,9 +162,10 @@
     const copies = () => [...document.querySelectorAll('model-viewer[data-model-src]')].filter((copy) => copy.dataset.modelSrc === url);
     conversions.get(url).then(
       // The page's copies, and the lightbox's hidden one, so a lightbox
-      // opened later starts with the model.
+      // opened later starts with the model. As an attribute, which GLightbox
+      // copies to its clone, as it doesn't the property.
       (src) => copies().forEach((copy) => {
-        copy.src = src;
+        copy.setAttribute('src', src);
       }),
       () => copies().forEach((copy) => {
         const wrapper = copy.closest('.media-3d-model');
