@@ -2120,6 +2120,35 @@ html:not(.gin--dark-mode) .field--widget-paragraphs .field-multiple-table thead 
   color: var(--gin-color-primary-hover);
 }
 
+/* gin_lb's sidebar in Layout Builder holds Save, the revision log and more.
+Closed, it only slid past the edge of the window, so Tab still reached its
+controls where nobody could see them (WCAG 2.4.7, 2.4.11, #2846). Hide it,
+as Gin does its own sidebar. gin_lb's transition still slides it out first,
+since visibility changes at the end of a transition to hidden. */
+body.glb-body[data-meta-sidebar="closed"] .glb-sidebar {
+  visibility: hidden;
+}
+
+/* Open, gin_lb's sidebar lay over the right side of the layout at every
+width, hiding the controls under it (#2846). From 1024px, the width where
+Gin's own sidebar sits beside the form, the page makes room for it. Below
+that, js/gin-sidebar-focus.js treats it as a modal dialog instead.
+
+gin_lb pins its sidebar to the right even in right-to-left languages, where
+it covers Drupal's Navigation sidebar instead, so the room is made on the
+right, and only in left-to-right ones. */
+@media (min-width: 64em) {
+  html:not([dir="rtl"]) body.glb-body[data-meta-sidebar="open"] .dialog-off-canvas-main-canvas {
+    margin-right: var(--gin-sidebar-width);
+  }
+
+  /* Klaro's consent settings button floats in the bottom right corner, under
+  the sidebar. */
+  body.glb-body[data-meta-sidebar="open"] #klaro_toggle_dialog {
+    right: calc(var(--gin-sidebar-width) + 25px);
+  }
+}
+
 /* While you arrow through an autocomplete list, focus stays in the text field,
 so the highlight is the only sign of which suggestion Enter picks. Gin's faint
 tint was about 1.14:1 against the list (WCAG 1.4.11, 2.4.7, #2856). Use
