@@ -5,6 +5,13 @@
   inline-size: 100%;
 }
 
+// A carousel of media assets centres each item with auto margins, so the
+// item takes its content's width. The viewer's container query gives it
+// none, and with two or more models the viewer was 0px wide.
+.media-asset--slide > .media--3d_model {
+  inline-size: 100%;
+}
+
 // Embedded in body text (media--3d-model.html.twig): as wide as the space,
 // up to the width the embed's size names for images. Small is wider than
 // its 250px image style, which leaves the buttons no room.
