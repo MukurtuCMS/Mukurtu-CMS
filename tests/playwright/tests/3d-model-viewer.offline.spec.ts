@@ -149,6 +149,14 @@ async function serve(page: Page): Promise<string[]> {
       const body = PAGE.slice(0, PAGE.indexOf('<main')) + `<main style="inline-size: 1200px">${embeds}</main>` + PAGE.slice(PAGE.indexOf('</main>') + '</main>'.length);
       return route.fulfill({ contentType: 'text/html', body });
     }
+    // The slide in a carousel of media assets, as a record with two or
+    // more shows it.
+    if (url.pathname === '/carousel') {
+      const body = PAGE
+        .replace('<div class="media-asset--slide">', '<section class="splide media-carousel"><ul class="splide__list"><li class="splide__slide is-active"><div class="media-asset--slide">')
+        .replace('</main>', '</li></ul></section></main>');
+      return route.fulfill({ contentType: 'text/html', body });
+    }
     if (url.pathname === '/two') {
       return route.fulfill({ contentType: 'text/html', body: PAGE.replace('</main>', SECOND + '</main>') });
     }
@@ -516,6 +524,16 @@ test('With a caption, an embedded viewer keeps its size and its buttons (#2810)'
       expect(inner.x + inner.width).toBeLessThanOrEqual(box.x + box.width + 1);
     }
   }
+});
+
+test('In a carousel of media assets, the viewer is as wide as its slide', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await serve(page);
+  await page.goto(ORIGIN + '/carousel');
+  const slide = (await page.locator('.media-asset--slide').boundingBox())!;
+  const viewer = (await page.locator('.media-asset--content model-viewer').boundingBox())!;
+  expect(slide.width).toBeGreaterThan(400);
+  expect(viewer.width).toBeCloseTo(slide.width, 0);
 });
 
 test('Without WebGL, a message replaces the viewer and its controls', async ({ page }) => {
