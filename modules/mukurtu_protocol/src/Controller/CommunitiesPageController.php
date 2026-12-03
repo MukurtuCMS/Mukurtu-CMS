@@ -22,7 +22,9 @@ class CommunitiesPageController extends ControllerBase {
     $communityIDs = [];
     if ($org != NULL) {
       foreach ($org as $id => $settings) {
-        if (intval($settings['parent']) === intval($parent)) {
+        // Site managers can hide a community from listings on the
+        // community organization page.
+        if (intval($settings['parent']) === intval($parent) && ($settings['listed'] ?? TRUE)) {
           $communityIDs[$settings['weight']] = $id;
         }
       }
