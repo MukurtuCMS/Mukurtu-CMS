@@ -39,7 +39,7 @@ const NESTED_TERMS = [
   { value: '21', label: 'Eugene', entity_id: '21', parent_id: '20', parent_name: 'Oregon › Lane' },
 ];
 
-async function setUp(page: Page, nested = false): Promise<void> {
+async function setUp(page: Page, nested = false, parentSelection = true): Promise<void> {
   await page.setContent(`<!DOCTYPE html><html lang="en"><head><title>Tagify fixture</title></head><body>
     <main>
       <label for="keywords">Keywords</label>
@@ -69,7 +69,7 @@ async function setUp(page: Page, nested = false): Promise<void> {
   });
   await page.addScriptTag({ path: OVERRIDE_JS });
   await page.addScriptTag({ path: COMBOBOX_JS });
-  await page.evaluate(({ terms, nested }: { terms: any[], nested: boolean }) => {
+  await page.evaluate(({ terms, nested, parentSelection }: { terms: any[], nested: boolean, parentSelection: boolean }) => {
     const input = document.getElementById('keywords') as HTMLInputElement;
     const escape = (window as any).Drupal.checkPlain;
     // @ts-ignore Tagify is the global from tagify.js.
@@ -103,7 +103,7 @@ async function setUp(page: Page, nested = false): Promise<void> {
     });
     if (nested) {
       // Mirrors the patched module's createListHTML()
-      // (patches/tagify-nested-groups.patch), with parents selectable: each
+      // (patches/tagify-nested-groups.patch): each
       // term is followed by a group of its suggested nested terms, named
       // after it, and a nested term whose parent isn't suggested goes in a
       // group named after its parent's path.
@@ -122,7 +122,9 @@ async function setUp(page: Page, nested = false): Promise<void> {
             return html(s);
           }
           const name = escape(s.label);
-          return `${html(s)}<div class="tagify__dropdown__itemsGroup tagify__dropdown__itemsGroup--nested" role="group" aria-label="${name}">${children.map(branch).join('')}</div>`;
+          // The parent is an option only if parents can be selected.
+          const header = parentSelection ? html(s) : `<span class="dropdown_group" aria-hidden="true">${name}</span>`;
+          return `${header}<div class="tagify__dropdown__itemsGroup tagify__dropdown__itemsGroup--nested" role="group" aria-label="${name}">${children.map(branch).join('')}</div>`;
         };
         const entries: any[] = [];
         const pathGroups: Record<string, any> = {};
@@ -167,7 +169,7 @@ async function setUp(page: Page, nested = false): Promise<void> {
     const w = window as any;
     w.Drupal.behaviors.mukurtuTagifyOverride.attach(document);
     w.Drupal.behaviors.mukurtuTagifyCombobox.attach(document);
-  }, { terms: nested ? NESTED_TERMS : TERMS, nested });
+  }, { terms: nested ? NESTED_TERMS : TERMS, nested, parentSelection });
   await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 10)));
 }
 
@@ -370,5 +372,17 @@ test.describe('Tagify combobox with nested terms', () => {
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
       .analyze();
     expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
+  });
+});
+
+test.describe('Tagify combobox with nested terms, when parents cannot be selected', () => {
+  test('a nested suggestion is still named with its path', async ({ page }) => {
+    await setUp(page, true, false);
+    await typeText(page, 'o');
+    // Washington and Spokane have nested terms, so they're headings, not
+    // options.
+    await expect(page.getByRole('option')).toHaveCount(2);
+    await expect(page.getByRole('option', { name: 'Washington › Spokane › South Hill', exact: true })).toHaveCount(1);
+    await expect(page.getByRole('option', { name: 'Oregon › Lane › Eugene', exact: true })).toHaveCount(1);
   });
 });
