@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Drupal\Tests\mukurtu_dictionary\Kernel;
 
 use Drupal\Core\Template\Attribute;
-use Drupal\Core\Theme\ActiveTheme;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\file\Entity\File;
@@ -297,16 +296,11 @@ class DictionaryWordFeaturedCardTest extends DictionaryTestBase {
    * A warned thumbnail on a /dictionary teaser gets the card overlay (#1301).
    */
   public function testTeaserWrapsWarnedThumbnail(): void {
-    // The teaser includes an icon from the active theme's directory. The
-    // theme is not installed, so initTheme() would fall back to "core". An
-    // empty engine skips loading a theme extension we don't have; Twig still
-    // loads, since core always includes it.
+    // The teaser includes an icon by the theme's @mukurtu_v4 namespace,
+    // which only exists for an installed theme.
     $theme_path = $this->container->get('extension.list.theme')->getPath('mukurtu_v4');
-    $this->container->get('theme.manager')->setActiveTheme(new ActiveTheme([
-      'name' => 'mukurtu_v4',
-      'path' => $theme_path,
-      'engine' => '',
-    ]));
+    $loader = $this->container->get('twig.loader.filesystem');
+    $loader->addPath($this->root . '/' . $theme_path, 'mukurtu_v4');
     $context = [
       'content_attributes' => new Attribute(),
       'title_attributes' => new Attribute(),

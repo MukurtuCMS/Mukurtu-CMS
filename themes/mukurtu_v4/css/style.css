@@ -7701,11 +7701,11 @@ body.is-always-mobile-nav .header:not(:has(.header__logo-text)) {
     grid-template-columns: minmax(0, auto) var(--grid-12col-max-width) minmax(0, auto);
   }
 }
-.browse__main-content #block-mukurtu-v4-content {
+.browse__main-content .block-system-main-block {
   grid-column: 1/-1;
 }
 @media (min-width: 90rem) {
-  .browse__main-content #block-mukurtu-v4-content {
+  .browse__main-content .block-system-main-block {
     grid-column: 2/-2;
   }
 }
