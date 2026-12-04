@@ -9,6 +9,7 @@ use Drupal\Core\Entity\Entity\EntityFormDisplay;
 use Drupal\Core\Entity\Entity\EntityViewDisplay;
 use Drupal\Core\File\FileSystemInterface;
 use Drupal\file\Entity\File;
+use Drupal\mukurtu_media\Entity\ThreeDModel;
 use Drupal\mukurtu_media\Entity\Video;
 
 /**
@@ -136,4 +137,20 @@ function mukurtu_media_update_40025(): string {
   $new->setData($new->getRawData() + $data)->save();
   $old->delete();
   return (string) t('Moved the default media thumbnail settings to mukurtu_media.thumbnail_settings.');
+}
+
+/**
+ * Add the field that holds 3D models converted for viewing (#2885).
+ */
+function mukurtu_media_update_40027(): string {
+  // Numbered after main's mukurtu_media_update_40026, which this branch
+  // doesn't have yet, so sites that update to a release with that one first
+  // still run this.
+  $update_manager = \Drupal::entityDefinitionUpdateManager();
+  if ($update_manager->getFieldStorageDefinition(ThreeDModel::CONVERTED_FIELD, 'media')) {
+    return (string) t('The converted 3D model field already exists; nothing to change.');
+  }
+  $definitions = ThreeDModel::bundleFieldDefinitions($update_manager->getEntityType('media'), '3d_model', []);
+  $update_manager->installFieldStorageDefinition(ThreeDModel::CONVERTED_FIELD, 'media', 'mukurtu_media', $definitions[ThreeDModel::CONVERTED_FIELD]);
+  return (string) t('Added the converted 3D model field. PLY and STL models are converted to GLB after they are saved.');
 }
