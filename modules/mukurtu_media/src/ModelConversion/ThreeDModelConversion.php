@@ -123,8 +123,11 @@ final class ThreeDModelConversion implements DestructableInterface {
       // Load the media again: it may have been saved while this ran. Only a
       // translation that still has this source gets its conversion.
       $media = $storage->loadUnchanged($id);
-      if (!$media instanceof ThreeDModel || !$media->hasTranslation($langcode)) {
+      if (!$media instanceof ThreeDModel) {
         return;
+      }
+      if (!$media->hasTranslation($langcode)) {
+        continue;
       }
       $translation = $media->getTranslation($langcode);
       if ($translation->get('field_media_3d_model')->target_id != $source->id()) {
