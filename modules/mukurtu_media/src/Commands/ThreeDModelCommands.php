@@ -48,7 +48,10 @@ class ThreeDModelCommands extends DrushCommands {
       $failed += $after;
       $storage->resetCache([$id]);
     }
-    $this->logger()->success(dt('Converted @count 3D models. @failed could not be converted; see the log.', ['@count' => $converted, '@failed' => $failed]));
+    $this->logger()->success(dt('Converted @count 3D models. @failed could not be converted; see the log.', [
+      '@count' => $converted,
+      '@failed' => $failed,
+    ]));
   }
 
   /**

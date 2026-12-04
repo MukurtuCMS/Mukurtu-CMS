@@ -211,20 +211,27 @@ class GlbConverterTest extends UnitTestCase {
   public static function providerBadFiles(): array {
     $square = self::binaryPly(...self::SQUARE);
     $header = "ply\nformat binary_little_endian 1.0\nelement vertex 1\nproperty float x\nproperty float y\nproperty float z\n";
+    $damaged = ModelConversionException::DAMAGED;
+    $unsupported = ModelConversionException::UNSUPPORTED;
+    $splat = $header . "property float f_dc_0\nend_header\n" . pack('g4', 0, 0, 0, 0);
+    $unknown_type = "ply\nformat ascii 1.0\nelement vertex 1\nproperty quad x\nend_header\n";
+    $no_vertices = "ply\nformat ascii 1.0\nelement vertex 0\nproperty float x\nproperty float y\nproperty float z\nend_header\n";
+    $two_vertices = "solid x\nvertex 0 0 0\nvertex 1 0 0\nendsolid x\n";
+    $short_vertices = substr($square, 0, strpos($square, "end_header\n") + 20);
     return [
-      'not a PLY file' => ['hello', 'ply', ModelConversionException::DAMAGED, 'Not a PLY file'],
-      'truncated faces' => [substr($square, 0, -5), 'ply', ModelConversionException::DAMAGED, 'ends early'],
-      'truncated vertices' => [substr($square, 0, strpos($square, "end_header\n") + 20), 'ply', ModelConversionException::DAMAGED, 'ends early'],
-      'face past the last vertex' => [substr($square, 0, -4) . pack('V', 4), 'ply', ModelConversionException::DAMAGED, 'does not exist'],
-      'negative face index' => [substr($square, 0, -4) . pack('l', -1), 'ply', ModelConversionException::DAMAGED, 'does not exist'],
-      'position not a number' => [$header . "end_header\n" . pack('g3', NAN, 0, 0), 'ply', ModelConversionException::DAMAGED, 'not a number'],
-      'no header end' => [$header, 'ply', ModelConversionException::DAMAGED, 'no end'],
-      'unknown property type' => ["ply\nformat ascii 1.0\nelement vertex 1\nproperty quad x\nend_header\n", 'ply', ModelConversionException::DAMAGED, 'Unknown PLY property type'],
-      'no vertices' => ["ply\nformat ascii 1.0\nelement vertex 0\nproperty float x\nproperty float y\nproperty float z\nend_header\n", 'ply', ModelConversionException::DAMAGED, 'no vertices'],
-      'Gaussian splat' => [$header . "property float f_dc_0\nend_header\n" . pack('g4', 0, 0, 0, 0), 'ply', ModelConversionException::UNSUPPORTED, 'Gaussian splat'],
-      'empty STL' => ['', 'stl', ModelConversionException::DAMAGED, 'no triangles'],
-      'incomplete ASCII STL triangle' => ["solid x\nvertex 0 0 0\nvertex 1 0 0\nendsolid x\n", 'stl', ModelConversionException::DAMAGED, 'incomplete triangle'],
-      'unknown format' => ['', 'obj', ModelConversionException::UNSUPPORTED, 'Unsupported'],
+      'not a PLY file' => ['hello', 'ply', $damaged, 'Not a PLY file'],
+      'truncated faces' => [substr($square, 0, -5), 'ply', $damaged, 'ends early'],
+      'truncated vertices' => [$short_vertices, 'ply', $damaged, 'ends early'],
+      'face past the last vertex' => [substr($square, 0, -4) . pack('V', 4), 'ply', $damaged, 'does not exist'],
+      'negative face index' => [substr($square, 0, -4) . pack('l', -1), 'ply', $damaged, 'does not exist'],
+      'position not a number' => [$header . "end_header\n" . pack('g3', NAN, 0, 0), 'ply', $damaged, 'not a number'],
+      'no header end' => [$header, 'ply', $damaged, 'no end'],
+      'unknown property type' => [$unknown_type, 'ply', $damaged, 'Unknown PLY property type'],
+      'no vertices' => [$no_vertices, 'ply', $damaged, 'no vertices'],
+      'Gaussian splat' => [$splat, 'ply', $unsupported, 'Gaussian splat'],
+      'empty STL' => ['', 'stl', $damaged, 'no triangles'],
+      'incomplete ASCII STL triangle' => [$two_vertices, 'stl', $damaged, 'incomplete triangle'],
+      'unknown format' => ['', 'obj', $unsupported, 'Unsupported'],
     ];
   }
 

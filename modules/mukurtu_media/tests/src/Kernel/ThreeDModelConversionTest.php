@@ -187,6 +187,37 @@ class ThreeDModelConversionTest extends ProtocolAwareEntityTestBase {
   }
 
   /**
+   * Files larger than one read of a stream wrapper convert whole.
+   *
+   * Drupal's private:// gives at most 8 KB a read.
+   */
+  public function testLargeFiles(): void {
+    $triangles = 2000;
+    $stl = str_repeat(' ', 80) . pack('V', $triangles);
+    $ply = "ply\nformat binary_little_endian 1.0\nelement vertex " . (3 * $triangles) . "\nproperty float x\nproperty float y\nproperty float z\nelement face $triangles\nproperty list uchar int vertex_indices\nend_header\n";
+    $faces = '';
+    for ($i = 0; $i < $triangles; $i++) {
+      $corners = pack('g9', $i, 0, 0, $i + 1, 0, 0, $i, 1, 0);
+      $stl .= pack('g3', 0, 0, 1) . $corners . "\0\0";
+      $ply .= $corners;
+      $faces .= pack('CV3', 3, 3 * $i, 3 * $i + 1, 3 * $i + 2);
+    }
+    $ply .= $faces;
+
+    foreach (['long.stl' => $stl, 'long.ply' => $ply] as $filename => $contents) {
+      $this->assertGreaterThan(8192 * 5, strlen($contents));
+      $file = $this->createModel($filename, $contents);
+      $media = $this->createMedia($file);
+      $this->conversion->destruct();
+      $this->assertNull($this->conversion->status((int) $file->id()), $filename);
+      $glb = file_get_contents($this->reload($media)->get(ThreeDModel::CONVERTED_FIELD)->entity->getFileUri());
+      $json = json_decode(substr($glb, 20, unpack('V', $glb, 12)[1]), TRUE);
+      $this->assertSame(3 * $triangles, $json['accessors'][0]['count'], $filename);
+      $this->assertEquals([$triangles, 1, 0], $json['accessors'][0]['max'], $filename);
+    }
+  }
+
+  /**
    * A model the viewer reads, GLB, isn't converted or queued.
    */
   public function testGlbIsNotConverted(): void {

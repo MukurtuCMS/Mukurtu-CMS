@@ -76,12 +76,39 @@ final class GlbConverter {
    */
   private array $streams = [];
 
+  /**
+   * The format converted from, one of FORMATS.
+   */
   private string $format = '';
+
+  /**
+   * The number of vertices.
+   */
   private int $vertexCount = 0;
+
+  /**
+   * The number of vertex indices, three a triangle.
+   */
   private int $indexCount = 0;
+
+  /**
+   * The smallest x, y and z of any vertex.
+   */
   private array $min = [INF, INF, INF];
+
+  /**
+   * The largest x, y and z of any vertex.
+   */
   private array $max = [-INF, -INF, -INF];
+
+  /**
+   * Whether the vertices have colors.
+   */
   private bool $hasColor = FALSE;
+
+  /**
+   * Whether the vertices have normals.
+   */
   private bool $hasNormal = FALSE;
 
   /**
@@ -158,6 +185,24 @@ final class GlbConverter {
       throw new ModelConversionException("The 3D model file can't be opened: $path");
     }
     return $handle;
+  }
+
+  /**
+   * Reads up to $length bytes, fewer only at the end of the file.
+   *
+   * One fread() can return less: Drupal's stream wrappers, such as
+   * private://, give at most 8 KB at a time.
+   */
+  private static function read($handle, int $length): string {
+    $bytes = '';
+    while (strlen($bytes) < $length && !feof($handle)) {
+      $chunk = fread($handle, $length - strlen($bytes));
+      if ($chunk === FALSE || $chunk === '') {
+        break;
+      }
+      $bytes .= $chunk;
+    }
+    return $bytes;
   }
 
   /**
@@ -328,14 +373,16 @@ final class GlbConverter {
 
     $x = $offsets['x'][0];
     $nx = $this->hasNormal ? $offsets['nx'][0] : 0;
-    [$red, $green, $blue] = $this->hasColor ? [$offsets['red'][0], $offsets['green'][0], $offsets['blue'][0]] : [0, 0, 0];
+    $red = $this->hasColor ? $offsets['red'][0] : 0;
+    $green = $this->hasColor ? $offsets['green'][0] : 0;
+    $blue = $this->hasColor ? $offsets['blue'][0] : 0;
     $table = self::colorTable();
     $opaque = "\xff\xff";
     $per_chunk = max(1, intdiv(self::CHUNK, $stride));
     for ($left = $element['count']; $left > 0; $left -= $count) {
       $count = min($per_chunk, $left);
-      $buffer = fread($handle, $count * $stride);
-      if ($buffer === FALSE || strlen($buffer) !== $count * $stride) {
+      $buffer = self::read($handle, $count * $stride);
+      if (strlen($buffer) !== $count * $stride) {
         throw new ModelConversionException('The PLY file ends early.');
       }
       $positions = $normals = $colors = '';
@@ -380,7 +427,8 @@ final class GlbConverter {
    * Reads a PLY file's faces as triangles.
    */
   private function plyFaces($handle, array $element, string $format): void {
-    $lists = array_filter($element['props'], fn($property) => $property['list'] && in_array($property['name'], ['vertex_indices', 'vertex_index'], TRUE));
+    $names = ['vertex_indices', 'vertex_index'];
+    $lists = array_filter($element['props'], fn($property) => $property['list'] && in_array($property['name'], $names, TRUE));
     $property = reset($lists);
     if (!$property) {
       throw new ModelConversionException('PLY faces have no vertex indices.');
@@ -433,7 +481,7 @@ final class GlbConverter {
     for ($read = 0; $read < $count; $read++) {
       // Room for the longest face a byte count allows.
       if (strlen($buffer) - $position < 1 + 255 * 4) {
-        $buffer = substr($buffer, $position) . (string) fread($handle, self::CHUNK);
+        $buffer = substr($buffer, $position) . self::read($handle, self::CHUNK);
         $position = 0;
       }
       if ($position >= strlen($buffer)) {
@@ -481,8 +529,8 @@ final class GlbConverter {
     $big_endian = $format === 'binary_big_endian';
     $read = function (string $type) use ($handle, $big_endian) {
       [$code, $size] = self::PLY_TYPES[$type];
-      $bytes = fread($handle, $size);
-      if ($bytes === FALSE || strlen($bytes) !== $size) {
+      $bytes = self::read($handle, $size);
+      if (strlen($bytes) !== $size) {
         throw new ModelConversionException('The PLY file ends early.');
       }
       return unpack($code, $big_endian ? strrev($bytes) : $bytes)[1];
@@ -533,7 +581,7 @@ final class GlbConverter {
     $handle = self::open($path);
     try {
       $size = fstat($handle)['size'];
-      $header = (string) fread($handle, 84);
+      $header = self::read($handle, 84);
       $triangles = strlen($header) === 84 ? unpack('V', $header, 80)[1] : -1;
       // Binary STL, though it may also start with "solid", is exactly as long
       // as its triangle count says.
@@ -541,7 +589,7 @@ final class GlbConverter {
         $per_chunk = intdiv(self::CHUNK, 50);
         for ($left = $triangles; $left > 0; $left -= $count) {
           $count = min($per_chunk, $left);
-          $buffer = fread($handle, 50 * $count);
+          $buffer = self::read($handle, 50 * $count);
           $positions = '';
           for ($i = 0, $offset = 12; $i < $count; $i++, $offset += 50) {
             $positions .= substr($buffer, $offset, 36);
@@ -616,7 +664,7 @@ final class GlbConverter {
     $positions = $this->stream('position');
     rewind($positions);
     $i = 0;
-    while (($bytes = fread($positions, self::CHUNK - self::CHUNK % 12)) !== FALSE && $bytes !== '') {
+    while (($bytes = self::read($positions, self::CHUNK - self::CHUNK % 12)) !== '') {
       foreach (unpack('g*', $bytes) as $value) {
         $p[$i++] = $value;
       }
@@ -626,7 +674,7 @@ final class GlbConverter {
     rewind($indices);
     // Whole triangles, of three 4-byte indices, at a time.
     $chunk = self::CHUNK - self::CHUNK % 12;
-    while (($bytes = fread($indices, $chunk)) !== FALSE && $bytes !== '') {
+    while (($bytes = self::read($indices, $chunk)) !== '') {
       $values = unpack('V*', $bytes);
       $count = count($values);
       for ($i = 1; $i <= $count; $i += 3) {
