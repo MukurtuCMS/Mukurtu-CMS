@@ -13,6 +13,7 @@ import path = require('path');
  */
 
 const THEME_DIR = path.join(__dirname, '../../../themes/mukurtu_v4');
+const CORE_DIR = path.join(__dirname, '../../../modules/mukurtu_core');
 const MODEL = path.join(__dirname, '../fixtures/test-model.glb');
 const ORIGIN = 'https://fixture.test';
 
@@ -105,6 +106,39 @@ const PAGE = `<!DOCTYPE html>
 </body></html>`;
 
 // A second media asset, so the lightbox has a next slide (/two).
+// Mirrors media--3d-model.html.twig: a model embedded in body text, in
+// each embed size, with no lightbox (/embed).
+const EMBEDS = ['small', 'medium', 'large'].map((size) => `
+  <div class="media media--3d_model media--3d-model-embed media--3d-model-embed--${size}" data-size="${size}">${VIEWER}</div>`).join('');
+
+// The same, with a caption: the figure the caption filter wraps it in
+// (/embed-captioned).
+const CAPTIONED = ['small', 'medium', 'large'].map((size) => `
+  <figure role="group" class="align-${size === 'medium' ? 'right' : 'left'}" data-size="${size}">
+    <div class="media media--3d_model media--3d-model-embed media--3d-model-embed--${size}">${VIEWER}</div>
+    <figcaption>A caption for the ${size} model</figcaption>
+  </figure>`).join('');
+
+// A record with two 3D models: the media assets carousel and its
+// thumbnails, run by the real Splide and media-asset-carousel.js (/splide).
+function splidePage(): string {
+  const start = PAGE.indexOf('<div class="media-asset--slide">');
+  const slide = PAGE.slice(start, PAGE.indexOf('</main>'));
+  const slides = [1, 2].map((n) => `<li class="field__item splide__slide">${slide.split('model-3d-1').join(`model-3d-${n}`)}</li>`).join('');
+  const thumbs = [1, 2].map((n) => `<li class="splide__slide"><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Model ${n}" width="100" height="100"></li>`).join('');
+  const carousels = `<div class="media-carousels">
+    <section class="splide media-carousel" aria-label="Media Assets Carousel">
+      <div class="field splide__track"><ul class="splide__list field__items">${slides}</ul></div>
+    </section>
+    <section class="splide thumbnail-carousel" aria-label="Thumbnail Carousel">
+      <div class="splide__track"><ul class="splide__list">${thumbs}</ul></div>
+    </section>
+  </div>`;
+  return PAGE.slice(0, start) + carousels + PAGE.slice(PAGE.indexOf('</main>'))
+    .replace('<script src="/theme/js/media-asset-glightbox.js"></script>', '<script src="/theme/js/media-asset-glightbox.js"></script>\n<script src="/core/libraries/splide/splide.min.js"></script>\n<script src="/theme/js/media-asset-carousel.js"></script>')
+    .replace('Drupal.behaviors.mediaAssetGLightbox.attach(document);', 'Drupal.behaviors.mediaAssetGLightbox.attach(document);\n  Drupal.behaviors.mediaAssetCarousel.attach(document);');
+}
+
 const SECOND = `
   <div class="media-asset--slide">
     <div id="second-1" class="media-asset--glightbox-inline"><div class="media"><p>Second slide</p></div></div>
@@ -131,6 +165,11 @@ async function serve(page: Page): Promise<string[]> {
     if (url.pathname === '/') {
       return route.fulfill({ contentType: 'text/html', body: PAGE });
     }
+    if (url.pathname === '/embed' || url.pathname === '/embed-captioned') {
+      const embeds = url.pathname === '/embed' ? EMBEDS : CAPTIONED;
+      const body = PAGE.slice(0, PAGE.indexOf('<main')) + `<main style="inline-size: 1200px">${embeds}</main>` + PAGE.slice(PAGE.indexOf('</main>') + '</main>'.length);
+      return route.fulfill({ contentType: 'text/html', body });
+    }
     // The slide in a carousel of media assets, as a record with two or
     // more shows it.
     if (url.pathname === '/carousel') {
@@ -145,6 +184,15 @@ async function serve(page: Page): Promise<string[]> {
     if (url.pathname === '/model.glb') {
       return route.fulfill({ contentType: 'model/gltf-binary', body: fs.readFileSync(MODEL) });
     }
+    if (url.pathname === '/splide') {
+      return route.fulfill({ contentType: 'text/html', body: splidePage() });
+    }
+    if (url.pathname.startsWith('/core/')) {
+      const file = path.join(CORE_DIR, url.pathname.slice('/core/'.length));
+      if (fs.existsSync(file)) {
+        return route.fulfill({ contentType: TYPES[path.extname(file)] ?? 'application/octet-stream', body: fs.readFileSync(file) });
+      }
+    }
     if (url.pathname.startsWith('/theme/')) {
       const file = path.join(THEME_DIR, url.pathname.slice('/theme/'.length));
       if (fs.existsSync(file)) {
@@ -156,9 +204,9 @@ async function serve(page: Page): Promise<string[]> {
   return outside;
 }
 
-async function load(page: Page, selector = '.media-asset--content model-viewer') {
+async function load(page: Page, selector = '.media-asset--content model-viewer', pathname = '/') {
   if (!selector.startsWith('.glightbox-container')) {
-    await page.goto(ORIGIN + '/');
+    await page.goto(ORIGIN + pathname);
   }
   await page.locator(selector).scrollIntoViewIfNeeded();
   await page.waitForFunction((s) => (document.querySelector(s) as any)?.loaded === true, selector, { timeout: 20000 });
@@ -454,6 +502,60 @@ for (const [width, height, ratio] of [[1440, 900, 16 / 9], [768, 1024, 1], [390,
   });
 }
 
+test('Embedded in body text, the viewer works at each size, with no lightbox (#2810)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await serve(page);
+  await page.goto(ORIGIN + '/embed');
+  await expect(page.locator('a.media-asset--link')).toHaveCount(0);
+
+  for (const [size, max] of [['small', 320], ['medium', 480], ['large', 900]] as const) {
+    const embed = page.locator(`[data-size="${size}"]`);
+    const viewer = embed.locator('model-viewer');
+    await viewer.scrollIntoViewIfNeeded();
+    await page.waitForFunction((s) => (document.querySelector(`[data-size="${s}"] model-viewer`) as any)?.loaded === true, size, { timeout: 20000 });
+    await expect(embed.locator('.media-3d-model__controls')).toBeVisible();
+
+    const box = (await viewer.boundingBox())!;
+    expect(box.width).toBeCloseTo(max, 0);
+    expect(box.width / box.height).toBeCloseTo(16 / 9, 1);
+  }
+
+  // Narrow embeds lay their buttons out two to a line, by the viewer's own
+  // width rather than the screen's: Rotate up sits below Rotate left.
+  const small = page.locator('[data-size="small"] .media-3d-model__controls');
+  const left = (await small.getByRole('button', { name: 'Rotate left' }).boundingBox())!;
+  const up = (await small.getByRole('button', { name: 'Rotate up' }).boundingBox())!;
+  expect(up.y).toBeGreaterThan(left.y + left.height - 1);
+  const large = page.locator('[data-size="large"] .media-3d-model__controls');
+  const largeLeft = (await large.getByRole('button', { name: 'Rotate left' }).boundingBox())!;
+  const largeDown = (await large.getByRole('button', { name: 'Rotate down' }).boundingBox())!;
+  expect(largeDown.y).toBeCloseTo(largeLeft.y, 0);
+});
+
+test('With a caption, an embedded viewer keeps its size and its buttons (#2810)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await serve(page);
+  await page.goto(ORIGIN + '/embed-captioned');
+
+  for (const [size, max] of [['small', 320], ['medium', 480], ['large', 900]] as const) {
+    const figure = page.locator(`figure[data-size="${size}"]`);
+    const viewer = figure.locator('model-viewer');
+    await viewer.scrollIntoViewIfNeeded();
+    await page.waitForFunction((s) => (document.querySelector(`figure[data-size="${s}"] model-viewer`) as any)?.loaded === true, size, { timeout: 20000 });
+
+    // The figure takes the embed's width, rather than shrinking around a
+    // viewer that gives it none, so the buttons and caption stay inside.
+    const box = (await figure.boundingBox())!;
+    expect(box.width).toBeCloseTo(max, 0);
+    expect((await viewer.boundingBox())!.width).toBeCloseTo(max, 0);
+    for (const part of [figure.locator('.media-3d-model__controls'), figure.locator('figcaption')]) {
+      const inner = (await part.boundingBox())!;
+      expect(inner.x).toBeGreaterThanOrEqual(box.x - 1);
+      expect(inner.x + inner.width).toBeLessThanOrEqual(box.x + box.width + 1);
+    }
+  }
+});
+
 test('In a carousel of media assets, the viewer is as wide as its slide', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await serve(page);
@@ -462,6 +564,58 @@ test('In a carousel of media assets, the viewer is as wide as its slide', async 
   const viewer = (await page.locator('.media-asset--content model-viewer').boundingBox())!;
   expect(slide.width).toBeGreaterThan(400);
   expect(viewer.width).toBeCloseTo(slide.width, 0);
+});
+
+test('Dragging a model in a carousel of media assets turns it, and stays on its slide', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await serve(page);
+  await load(page, '.splide__slide.is-active .media-asset--content model-viewer', '/splide');
+  const selector = '.splide__slide.is-active .media-asset--content model-viewer';
+  const active = () => page.evaluate(() => document.querySelector('.media-carousel .splide__slide.is-active')!.id);
+  const slide = await active();
+
+  const box = (await page.locator(selector).boundingBox())!;
+  const before = (await orbit(page, selector)).theta;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 - 250, box.y + box.height / 2, { steps: 10 });
+  await page.mouse.up();
+
+  await expect.poll(async () => Math.abs((await orbit(page, selector)).theta - before)).toBeGreaterThan(0.2);
+  await page.waitForTimeout(1000);
+  expect(await active()).toBe(slide);
+});
+
+test('Tab skips the viewer on a hidden slide of a carousel of media assets', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await serve(page);
+  await load(page, '.splide__slide.is-active .media-asset--content model-viewer', '/splide');
+
+  // Each stop on the way through the page: which slide's viewer it is, if
+  // any, and whether it's on a slide hidden from screen readers.
+  const tabThrough = async () => {
+    await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
+    const stops: { viewer: string | null, hidden: boolean }[] = [];
+    for (let i = 0; i < 40; i++) {
+      await page.keyboard.press('Tab');
+      stops.push(await page.evaluate(() => {
+        const focused = document.activeElement!;
+        return {
+          viewer: focused.localName === 'model-viewer' ? focused.closest('.splide__slide')!.id : null,
+          hidden: !!focused.closest('[aria-hidden="true"]'),
+        };
+      }));
+    }
+    expect(stops.filter((stop) => stop.hidden)).toEqual([]);
+    return [...new Set(stops.map((stop) => stop.viewer).filter(Boolean))];
+  };
+  const slides = await page.locator('.media-carousel .splide__slide').evaluateAll((all) => all.map((slide) => slide.id));
+  expect(await tabThrough()).toEqual([slides[0]]);
+
+  // On the second slide, its viewer is the one Tab reaches.
+  await page.locator('.thumbnail-carousel__slide-button').nth(1).click();
+  await expect(page.locator('.media-carousel .splide__slide.is-active')).toHaveId(slides[1]);
+  expect(await tabThrough()).toEqual([slides[1]]);
 });
 
 test('Without WebGL, a message replaces the viewer and its controls', async ({ page }) => {
