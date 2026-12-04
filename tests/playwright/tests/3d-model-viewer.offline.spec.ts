@@ -45,7 +45,7 @@ const VIEWER = `
       loading="lazy" ar ar-modes="webxr quick-look">
       <button type="button" slot="ar-button" class="button media-3d-model__ar">View in your space</button>
     </model-viewer>
-    <p class="media-3d-model__unsupported" hidden>This 3D model can't be displayed in your browser.</p>
+    <p class="media-3d-model__unsupported" hidden>This 3D model can't be displayed. The file may be damaged, or your browser may not support 3D models.</p>
     <div class="media-3d-model__controls" role="group" aria-label="3D model controls" hidden>
       <div class="media-3d-model__controls-row">
         <button type="button" class="button" data-model-viewer-action="rotate-left">Rotate left</button>
@@ -757,7 +757,7 @@ test('A model that can\'t be converted shows the message, and screen readers are
   await expect(message).toBeVisible({ timeout: 20000 });
   await expect(inline.locator('.media-3d-model__controls')).toBeHidden();
   // Once, though the lightbox has a hidden copy of the viewer.
-  expect(await page.evaluate(() => (window as any).announced)).toEqual(["This 3D model can't be displayed in your browser."]);
+  expect(await page.evaluate(() => (window as any).announced)).toEqual(["This 3D model can't be displayed. The file may be damaged, or your browser may not support 3D models."]);
 });
 
 test('Focus on the controls of a model that fails to load moves to the message (WCAG 2.4.3, #2811)', async ({ page }) => {

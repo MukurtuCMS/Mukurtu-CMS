@@ -35,7 +35,7 @@
     ar-modes="webxr quick-look">
     <button type="button" slot="ar-button" class="button media-3d-model__ar">{{ 'View in your space'|t }}</button>
   </model-viewer>
-  <p class="media-3d-model__unsupported" hidden>{{ "This 3D model can't be displayed in your browser."|t }}</p>
+  <p class="media-3d-model__unsupported" hidden>{{ "This 3D model can't be displayed. The file may be damaged, or your browser may not support 3D models."|t }}</p>
   <noscript><p class="media-3d-model__noscript">{{ "This 3D model can't be displayed in your browser."|t }}</p></noscript>
   {# Shown by media-3d-model.js once it knows the viewer can work. #}
   <div class="media-3d-model__controls" role="group" aria-label="{{ '3D model controls'|t }}" hidden>
