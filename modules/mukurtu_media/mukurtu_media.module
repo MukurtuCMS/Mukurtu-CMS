@@ -298,16 +298,18 @@ function mukurtu_media_form_media_3d_model_edit_form_alter(&$form, FormStateInte
 function mukurtu_media_3d_model_conversion_note_process(array &$element, FormStateInterface $form_state, array &$complete_form): array {
   $fid = $element['#value']['fids'][0] ?? NULL;
   $reason = $fid ? (\Drupal::service('mukurtu_media.3d_model_conversion')->status((int) $fid)['reason'] ?? NULL) : NULL;
-  $reasons = [
-    ModelConversionException::DAMAGED => t('The file may be damaged or incomplete.'),
-    ModelConversionException::UNSUPPORTED => t("Gaussian splat files aren't supported."),
-    ModelConversionException::TIME => t('Converting it took too long.'),
+  // Only a model that took too long can still be shown: the browser can't
+  // read a damaged file or a splat either.
+  $notes = [
+    ModelConversionException::DAMAGED => t("This 3D model couldn't be converted for faster viewing. The file may be damaged or incomplete."),
+    ModelConversionException::UNSUPPORTED => t("This 3D model couldn't be converted for faster viewing. Gaussian splat files aren't supported."),
+    ModelConversionException::TIME => t("This 3D model couldn't be converted for faster viewing. Converting it took too long. Each visitor's browser converts it instead, which can be slow for large files."),
   ];
-  if (isset($reasons[$reason])) {
+  if (isset($notes[$reason])) {
     $element['conversion_note'] = [
       '#type' => 'html_tag',
       '#tag' => 'p',
-      '#value' => t("This 3D model couldn't be converted for faster viewing. @reason Each visitor's browser converts it instead, which can be slow for large files.", ['@reason' => $reasons[$reason]]),
+      '#value' => $notes[$reason],
       '#attributes' => ['class' => ['form-item__description', 'media-3d-model-conversion-note']],
       '#weight' => 100,
     ];

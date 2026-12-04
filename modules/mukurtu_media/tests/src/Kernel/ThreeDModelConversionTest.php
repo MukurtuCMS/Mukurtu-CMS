@@ -268,7 +268,7 @@ class ThreeDModelConversionTest extends ProtocolAwareEntityTestBase {
     $this->assertSame(0, $this->queue()->numberOfItems());
 
     $this->assertSame(
-      "This 3D model couldn't be converted for faster viewing. The file may be damaged or incomplete. Each visitor's browser converts it instead, which can be slow for large files.",
+      "This 3D model couldn't be converted for faster viewing. The file may be damaged or incomplete.",
       (string) $this->note((int) $file->id())['#value'],
     );
     $this->assertNull($this->note((int) $this->createModel('fine.ply', self::PLY)->id()), 'No note for a file without trouble.');
@@ -301,7 +301,7 @@ class ThreeDModelConversionTest extends ProtocolAwareEntityTestBase {
 
     $this->assertTrue($this->reload($media)->get(ThreeDModel::CONVERTED_FIELD)->isEmpty());
     $this->assertSame(ModelConversionException::TIME, $this->conversion->status((int) $file->id())['reason']);
-    $this->assertStringContainsString('Converting it took too long.', (string) $this->note((int) $file->id())['#value']);
+    $this->assertStringContainsString("Converting it took too long. Each visitor's browser converts it instead", (string) $this->note((int) $file->id())['#value']);
   }
 
   /**
