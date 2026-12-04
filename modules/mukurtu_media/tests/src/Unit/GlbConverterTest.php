@@ -75,10 +75,11 @@ class GlbConverterTest extends UnitTestCase {
     $this->assertEqualsWithDelta(0.2158, $colors[5] / 65535, 0.001);
     $this->assertSame([1.0, 1.0, 1.0, 1.0], $result['json']['materials'][0]['pbrMetallicRoughness']['baseColorFactor'], 'White, so the vertex colors show as they are.');
 
-    // Smooth normals for a mesh that had none: the triangle faces +z.
+    // Smooth normals for a mesh that had none. One triangle, so each corner
+    // has its normal: the cross product of its edges, (0, 2, 6).
     $normals = $this->accessor($result, $primitive['attributes']['NORMAL']);
     foreach (array_chunk($normals, 3) as $normal) {
-      $this->assertEqualsWithDelta([0, 0, 1], $normal, 1e-6);
+      $this->assertEqualsWithDelta([0, 2 / sqrt(40), 6 / sqrt(40)], $normal, 1e-6);
     }
   }
 
