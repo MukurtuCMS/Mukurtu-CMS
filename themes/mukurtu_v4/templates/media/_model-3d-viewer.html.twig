@@ -4,15 +4,18 @@
  * The 3D model viewer and its controls, shared by the 3D Model templates.
  *
  * Expects the variables mukurtu_v4_model_3d_viewer_variables() adds:
- * media_url, model_format, model_poster_url, model_a11y, and the media's
- * name. model_format is set for a model the viewer can't read, such as a PLY
- * file. Its URL goes in data-model-src, and media-3d-model.js converts it
- * to GLB before giving it to the viewer.
+ * media_url, model_url, model_format, model_poster_url, model_a11y, and the
+ * media's name. model_url is the model the server converted to GLB, if it
+ * did, and media_url, the original, otherwise. model_format is set for a
+ * model the viewer can't read, such as a PLY file, that the server hasn't
+ * converted yet. Its URL goes in data-model-src, and media-3d-model.js
+ * converts it to GLB before giving it to the viewer.
  *
  * @see media--3d-model--media-assets.html.twig
  * @see media--3d-model.html.twig
  */
 #}
+{% set model_url = model_url|default(media_url) %}
 <div class="media-3d-model">
   {#
     ar-modes leaves out scene-viewer: it hands the file's URL to a Google app,
@@ -23,7 +26,7 @@
     the next slide.
   #}
   <model-viewer class="media-3d-model__viewer nodrag"
-    {% if model_format %}data-model-src="{{ media_url }}" data-model-format="{{ model_format }}"{% else %}src="{{ media_url }}"{% endif %}
+    {% if model_format %}data-model-src="{{ model_url }}" data-model-format="{{ model_format }}"{% else %}src="{{ model_url }}"{% endif %}
     {% if model_poster_url %}poster="{{ model_poster_url }}"{% endif %}
     alt="{{ name }}"
     a11y="{{ model_a11y }}"

@@ -8,6 +8,7 @@ use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\file\Entity\File;
 use Drupal\mukurtu_collection\Entity\Collection;
 use Drupal\mukurtu_local_contexts\LocalContextsSupportedProjectManager;
+use Drupal\mukurtu_media\Entity\ThreeDModel;
 use Drupal\mukurtu_media\ModelViewer;
 use Drupal\mukurtu_v4\MukurtuV4PreRender;
 
@@ -805,7 +806,8 @@ function mukurtu_v4_preprocess_media__document__carousel_thumbnail(array &$varia
  *
  * Called from mukurtu_v4_preprocess_media() for the view modes that show the
  * viewer (MUKURTU_V4_MODEL_3D_VIEWER_MODES). media_url, the model's own URL,
- * is set there.
+ * is set there. model_url, set here, is the converted model's, when the
+ * server has converted it.
  *
  * @see _model-3d-viewer.html.twig
  */
@@ -819,10 +821,19 @@ function mukurtu_v4_model_3d_viewer_variables(array &$variables): void {
   $is_icon = $thumbnail && $thumbnail->getFileUri() === $media->getSource()->getMetadata($media, 'thumbnail_uri');
   $variables['model_poster_url'] = ($thumbnail && !$is_icon) ? MukurtuV4FileUrl::fromFile($thumbnail) : NULL;
 
-  // A model the viewer can't read is converted when it's shown.
-  $fid = $media->getSource()->getSourceFieldValue($media);
-  $file = $fid ? File::load($fid) : NULL;
-  $variables['model_format'] = $file ? ModelViewer::convertedFormat($file->getFileUri()) : NULL;
+  // A model the viewer can't read is shown as the server converted it.
+  // Until then, it's converted in the browser when it's shown.
+  $converted = $media instanceof ThreeDModel ? $media->get(ThreeDModel::CONVERTED_FIELD)->entity : NULL;
+  $converted_url = $converted ? MukurtuV4FileUrl::fromFile($converted) : NULL;
+  if ($converted_url !== NULL) {
+    $variables['model_url'] = $converted_url;
+    $variables['model_format'] = NULL;
+  }
+  else {
+    $fid = $media->getSource()->getSourceFieldValue($media);
+    $file = $fid ? File::load($fid) : NULL;
+    $variables['model_format'] = $file ? ModelViewer::convertedFormat($file->getFileUri()) : NULL;
+  }
 
   $variables['model_a11y'] = ModelViewer::a11y();
   ModelViewer::attach($variables['#attached']);

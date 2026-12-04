@@ -33,6 +33,7 @@ use Drupal\mukurtu_media\ThreeDModelThumbnailCapture;
 use Drupal\mukurtu_media\Form\SoundCloudAddForm;
 use Drupal\mukurtu_media\Entity\SoundCloud;
 use Drupal\mukurtu_media\Entity\ThreeDModel;
+use Drupal\mukurtu_media\ModelConversion\ModelConversionException;
 use Drupal\taxonomy\Entity\Term;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -288,6 +289,33 @@ function mukurtu_media_form_media_3d_model_edit_form_alter(&$form, FormStateInte
 }
 
 /**
+ * Says when the server couldn't convert the model in the file widget (#2885).
+ *
+ * Part of the widget, so uploading another file takes it away.
+ *
+ * @see \Drupal\mukurtu_media\ModelConversion\ThreeDModelConversion
+ */
+function mukurtu_media_3d_model_conversion_note_process(array &$element, FormStateInterface $form_state, array &$complete_form): array {
+  $fid = $element['#value']['fids'][0] ?? NULL;
+  $reason = $fid ? (\Drupal::service('mukurtu_media.3d_model_conversion')->status((int) $fid)['reason'] ?? NULL) : NULL;
+  $reasons = [
+    ModelConversionException::DAMAGED => t('The file may be damaged or incomplete.'),
+    ModelConversionException::UNSUPPORTED => t("Gaussian splat files aren't supported."),
+    ModelConversionException::TIME => t('Converting it took too long.'),
+  ];
+  if (isset($reasons[$reason])) {
+    $element['conversion_note'] = [
+      '#type' => 'html_tag',
+      '#tag' => 'p',
+      '#value' => t("This 3D model couldn't be converted for faster viewing. @reason Each visitor's browser converts it instead, which can be slow for large files.", ['@reason' => $reasons[$reason]]),
+      '#attributes' => ['class' => ['form-item__description', 'media-3d-model-conversion-note']],
+      '#weight' => 100,
+    ];
+  }
+  return $element;
+}
+
+/**
  * Shared alterations for the 3D Model add and edit forms.
  *
  * Greys out other file types in the OS file picker, fills in the name from
@@ -302,6 +330,7 @@ function mukurtu_media_3d_model_form_alter(array &$form): void {
       $widget['#accept'] = '.' . implode(',.', array_filter(explode(' ', $ext)));
     }
     $widget['#process'][] = 'mukurtu_media_refresh_media_process';
+    $widget['#process'][] = 'mukurtu_media_3d_model_conversion_note_process';
     unset($widget);
   }
   if (isset($form['field_thumbnail']['widget'][0])) {
