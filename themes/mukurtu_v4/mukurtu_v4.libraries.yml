@@ -110,6 +110,7 @@ media-3d-model:
     js/media-3d-model.js: {}
   dependencies:
     - core/drupal
+    - core/drupal.announce
     - core/drupalSettings
     - core/once
     - mukurtu_v4/model-viewer

@@ -55,9 +55,9 @@ export async function toGlb(url, format) {
       geometry.computeVertexNormals();
     }
     object = new Mesh(geometry, new MeshStandardMaterial({
-      // Without colors of its own, the model is light grey, not white, so
-      // its shape shows against the viewer's background.
-      color: vertexColors ? 0xffffff : 0xb0b0b0,
+      // Without colors of its own, the model is mid grey, not white, so its
+      // edges show against the viewer's light background.
+      color: vertexColors ? 0xffffff : 0x8c8c8c,
       vertexColors,
       roughness: 0.8,
     }));

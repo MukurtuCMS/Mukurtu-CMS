@@ -80,7 +80,7 @@ const PAGE = `<!DOCTYPE html>
   </div>
 </main>
 <script>
-  window.Drupal = { behaviors: {} };
+  window.Drupal = { behaviors: {}, announce: function (text) { (window.announced = window.announced || []).push(text); } };
   window.drupalSettings = { mukurtuModelViewer: {
     dracoDecoderLocation: '/theme/libraries/model-viewer/draco/',
     ktx2TranscoderLocation: '/theme/libraries/model-viewer/basis/',
@@ -716,7 +716,7 @@ for (const format of ['ply', 'stl']) {
     }
     else {
       expect(pixels.colorful).toBeLessThan(15);
-      // About 25, and 10 when the normals are left at zero.
+      // About 29, and 10 when the normals are left at zero.
       expect(pixels.range).toBeGreaterThan(17);
     }
 
@@ -733,13 +733,59 @@ test('The lightbox shows a converted model (#2811)', async ({ page }) => {
   expect(await page.locator('.glightbox-container model-viewer').getAttribute('src')).toMatch(/^blob:/);
 });
 
-test('A model that can\'t be converted shows the message (#2811)', async ({ page }) => {
+/**
+ * Holds back the model file until the returned function is called.
+ */
+async function holdModel(page: Page, pathname: string, broken = false): Promise<() => void> {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(ORIGIN + pathname, async (route) => {
+    await held;
+    await (broken ? route.fulfill({ contentType: 'model/gltf-binary', body: 'not a model' }) : route.fallback());
+  });
+  return release;
+}
+
+test('A model that can\'t be converted shows the message, and screen readers are told (#2811)', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await serve(page);
   await page.goto(ORIGIN + '/format/broken');
   const inline = page.locator('.media-asset--content');
-  await expect(inline.locator('.media-3d-model__unsupported')).toBeVisible({ timeout: 20000 });
+  const message = inline.locator('.media-3d-model__unsupported');
+  await expect(message).toBeVisible({ timeout: 20000 });
   await expect(inline.locator('.media-3d-model__controls')).toBeHidden();
+  expect(await page.evaluate(() => (window as any).announced)).toContain("This 3D model can't be displayed in your browser.");
+});
+
+test('Focus on the controls of a model that fails to load moves to the message (WCAG 2.4.3, #2811)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await serve(page);
+  const release = await holdModel(page, '/model.glb', true);
+  await page.goto(ORIGIN + '/');
+  const rotate = page.locator('.media-asset--content').getByRole('button', { name: 'Rotate left' });
+  await rotate.scrollIntoViewIfNeeded();
+  await rotate.focus();
+  release();
+
+  const message = page.locator('.media-asset--content .media-3d-model__unsupported');
+  await expect(message).toBeVisible({ timeout: 20000 });
+  await expect(message).toBeFocused();
+  // Focus there, the message is read out, so it isn't announced as well.
+  expect(await page.evaluate(() => (window as any).announced)).toBeUndefined();
+});
+
+test('A converted model\'s controls show once it has loaded (#2811)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await serve(page);
+  const release = await holdModel(page, '/model.ply');
+  await page.goto(ORIGIN + '/format/ply');
+  const controls = page.locator('.media-asset--content .media-3d-model__controls');
+  await page.waitForTimeout(500);
+  await expect(controls).toBeHidden();
+  release();
+  await expect(controls).toBeVisible({ timeout: 20000 });
 });
 
 test('A GLB compressed with meshopt loads, with the decoder from this site (#2811)', async ({ page }) => {

@@ -46,11 +46,30 @@
     }
   }
 
-  function showUnsupported(wrapper) {
+  /**
+   * Shows the message for a model that can't be shown, in place of the viewer.
+   *
+   * When it replaces a viewer already on the page, such as when a model fails
+   * to load or convert, focus on the viewer or its buttons moves to the
+   * message, and otherwise screen readers are told (WCAG 2.4.3, 4.1.3).
+   */
+  function showUnsupported(wrapper, replacesViewer = false) {
+    const hadFocus = wrapper.contains(document.activeElement);
     wrapper.classList.add('media-3d-model--unsupported');
     const message = wrapper.querySelector('.media-3d-model__unsupported');
-    if (message) {
-      message.hidden = false;
+    if (!message) {
+      return;
+    }
+    message.hidden = false;
+    if (!replacesViewer) {
+      return;
+    }
+    if (hadFocus) {
+      message.tabIndex = -1;
+      message.focus();
+    }
+    else if (Drupal.announce) {
+      Drupal.announce(message.textContent.trim());
     }
   }
 
@@ -170,7 +189,7 @@
       () => copies().forEach((copy) => {
         const wrapper = copy.closest('.media-3d-model');
         if (wrapper) {
-          showUnsupported(wrapper);
+          showUnsupported(wrapper, true);
         }
       }),
     );
@@ -263,7 +282,19 @@
       if (event.target instanceof Element && event.target.matches('model-viewer')) {
         const wrapper = event.target.closest('.media-3d-model');
         if (wrapper) {
-          showUnsupported(wrapper);
+          showUnsupported(wrapper, true);
+        }
+      }
+    }, true);
+
+    // A converted model's controls show once it has loaded, as they do
+    // nothing before. Delegated, as its load event doesn't bubble, and
+    // GLightbox's clone has no listeners of its own.
+    document.addEventListener('load', (event) => {
+      if (event.target instanceof Element && event.target.matches('model-viewer[data-model-src]')) {
+        const controls = event.target.closest('.media-3d-model')?.querySelector('.media-3d-model__controls');
+        if (controls) {
+          controls.hidden = false;
         }
       }
     }, true);
@@ -281,7 +312,7 @@
           return;
         }
         const controls = wrapper.querySelector('.media-3d-model__controls');
-        if (controls) {
+        if (controls && !wrapper.querySelector('model-viewer[data-model-src]')) {
           controls.hidden = false;
         }
         watchConversions(wrapper);
