@@ -453,4 +453,29 @@ class DashboardLinkCleanupTest extends KernelTestBase {
     $links = $this->menuLinks('mukurtu_core');
     $this->assertSame('Analytics settings', $links['mukurtu_core.visitors_settings']['title']);
   }
+
+  /**
+   * Dashboard links use the mukurtu_dashboard pseudo-parent, or no parent.
+   *
+   * Core moves a link into its parent's menu when the parent is a real link,
+   * whatever menu_name says. A dashboard link parented on the "Mukurtu
+   * Dashboard" admin link therefore lands in the admin sidebar as its child,
+   * which turns that sidebar item into an expand-only button with no link to
+   * the dashboard.
+   */
+  public function testDashboardLinksUseDashboardPseudoParent(): void {
+    $root = \Drupal::root();
+    $modules_dir = dirname(\Drupal::service('extension.list.module')->getPath('mukurtu_core'));
+    $checked = 0;
+    foreach (glob("$root/$modules_dir/*/*.links.menu.yml") as $file) {
+      foreach (Yaml::parseFile($file) ?? [] as $id => $link) {
+        if (!str_starts_with((string) ($link['menu_name'] ?? ''), 'dashboard-')) {
+          continue;
+        }
+        $checked++;
+        $this->assertContains($link['parent'] ?? NULL, ['mukurtu_dashboard', NULL], sprintf('%s in %s', $id, basename($file)));
+      }
+    }
+    $this->assertGreaterThan(0, $checked);
+  }
 }
