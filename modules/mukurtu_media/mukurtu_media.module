@@ -369,10 +369,16 @@ function mukurtu_media_3d_model_capture_process(array &$element, FormStateInterf
     return $element;
   }
   $media = $form_state->getFormObject()->getEntity();
+  // The saved model, as the server converted it (#2885), so the browser
+  // needn't. A model just uploaded isn't converted yet.
+  $converted = $media instanceof ThreeDModel && $media->get('field_media_3d_model')->target_id == $file->id()
+    ? $media->get(ThreeDModel::CONVERTED_FIELD)->entity
+    : NULL;
+  $model = $converted instanceof FileInterface ? $converted : $file;
   $element['thumbnail_capture'] = [
     '#theme' => 'mukurtu_3d_model_capture',
-    '#media_url' => \Drupal::service('file_url_generator')->generateString($file->getFileUri()),
-    '#model_format' => ModelViewer::convertedFormat($file->getFileUri()),
+    '#media_url' => \Drupal::service('file_url_generator')->generateString($model->getFileUri()),
+    '#model_format' => ModelViewer::convertedFormat($model->getFileUri()),
     // Not label(), which is a machine string for media without a name yet.
     '#name' => $media->get('name')->value ?: $file->getFilename(),
     '#model_a11y' => ModelViewer::a11y(),
