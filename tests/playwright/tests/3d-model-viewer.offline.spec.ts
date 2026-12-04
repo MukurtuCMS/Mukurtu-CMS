@@ -15,6 +15,7 @@ import path = require('path');
 
 const THEME_DIR = path.join(__dirname, '../../../themes/mukurtu_v4');
 const MEDIA_DIR = path.join(__dirname, '../../../modules/mukurtu_media');
+const CORE_DIR = path.join(__dirname, '../../../modules/mukurtu_core');
 const FIXTURES = path.join(__dirname, '../fixtures');
 const MODEL = path.join(FIXTURES, 'test-model.glb');
 const ORIGIN = 'https://fixture.test';
@@ -123,6 +124,26 @@ const CAPTIONED = ['small', 'medium', 'large'].map((size) => `
     <figcaption>A caption for the ${size} model</figcaption>
   </figure>`).join('');
 
+// A record with two 3D models: the media assets carousel and its
+// thumbnails, run by the real Splide and media-asset-carousel.js (/splide).
+function splidePage(): string {
+  const start = PAGE.indexOf('<div class="media-asset--slide">');
+  const slide = PAGE.slice(start, PAGE.indexOf('</main>'));
+  const slides = [1, 2].map((n) => `<li class="field__item splide__slide">${slide.split('model-3d-1').join(`model-3d-${n}`)}</li>`).join('');
+  const thumbs = [1, 2].map((n) => `<li class="splide__slide"><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Model ${n}" width="100" height="100"></li>`).join('');
+  const carousels = `<div class="media-carousels">
+    <section class="splide media-carousel" aria-label="Media Assets Carousel">
+      <div class="field splide__track"><ul class="splide__list field__items">${slides}</ul></div>
+    </section>
+    <section class="splide thumbnail-carousel" aria-label="Thumbnail Carousel">
+      <div class="splide__track"><ul class="splide__list">${thumbs}</ul></div>
+    </section>
+  </div>`;
+  return PAGE.slice(0, start) + carousels + PAGE.slice(PAGE.indexOf('</main>'))
+    .replace('<script src="/theme/js/media-asset-glightbox.js"></script>', '<script src="/theme/js/media-asset-glightbox.js"></script>\n<script src="/core/libraries/splide/splide.min.js"></script>\n<script src="/theme/js/media-asset-carousel.js"></script>')
+    .replace('Drupal.behaviors.mediaAssetGLightbox.attach(document);', 'Drupal.behaviors.mediaAssetGLightbox.attach(document);\n  Drupal.behaviors.mediaAssetCarousel.attach(document);');
+}
+
 const SECOND = `
   <div class="media-asset--slide">
     <div id="second-1" class="media-asset--glightbox-inline"><div class="media"><p>Second slide</p></div></div>
@@ -229,6 +250,15 @@ async function serve(page: Page): Promise<string[]> {
     }
     if (url.pathname === '/model.broken') {
       return route.fulfill({ contentType: 'application/octet-stream', body: 'ply\nformat ascii 1.0\nnot a model' });
+    }
+    if (url.pathname === '/splide') {
+      return route.fulfill({ contentType: 'text/html', body: splidePage() });
+    }
+    if (url.pathname.startsWith('/core/')) {
+      const file = path.join(CORE_DIR, url.pathname.slice('/core/'.length));
+      if (fs.existsSync(file)) {
+        return route.fulfill({ contentType: TYPES[path.extname(file)] ?? 'application/octet-stream', body: fs.readFileSync(file) });
+      }
     }
     if (url.pathname.startsWith('/theme/')) {
       const file = path.join(THEME_DIR, url.pathname.slice('/theme/'.length));
@@ -601,6 +631,26 @@ test('In a carousel of media assets, the viewer is as wide as its slide', async 
   const viewer = (await page.locator('.media-asset--content model-viewer').boundingBox())!;
   expect(slide.width).toBeGreaterThan(400);
   expect(viewer.width).toBeCloseTo(slide.width, 0);
+});
+
+test('Dragging a model in a carousel of media assets turns it, and stays on its slide', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await serve(page);
+  await load(page, '.splide__slide.is-active .media-asset--content model-viewer', '/splide');
+  const selector = '.splide__slide.is-active .media-asset--content model-viewer';
+  const active = () => page.evaluate(() => document.querySelector('.media-carousel .splide__slide.is-active')!.id);
+  const slide = await active();
+
+  const box = (await page.locator(selector).boundingBox())!;
+  const before = (await orbit(page, selector)).theta;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 - 250, box.y + box.height / 2, { steps: 10 });
+  await page.mouse.up();
+
+  await expect.poll(async () => Math.abs((await orbit(page, selector)).theta - before)).toBeGreaterThan(0.2);
+  await page.waitForTimeout(1000);
+  expect(await active()).toBe(slide);
 });
 
 test('Without WebGL, a message replaces the viewer and its controls', async ({ page }) => {
