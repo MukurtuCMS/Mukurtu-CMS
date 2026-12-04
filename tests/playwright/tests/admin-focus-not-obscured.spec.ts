@@ -66,6 +66,67 @@ test.describe('Focus not obscured (admin)', () => {
     });
   }
 
+  /**
+   * The share of the focused element that is on screen and not under the
+   * sticky header, or null when focus is in the header, sidebar or toolbar.
+   * Only the header's own box counts as covered, so the breadcrumb above it at
+   * the top of the page is not.
+   */
+  const shareClearOfHeader = (page: Page) => page.evaluate(() => {
+    const active = document.activeElement as HTMLElement | null;
+    const header = document.querySelector('.region-sticky') as HTMLElement;
+    if (!active || active === document.body || header.contains(active) || active.closest('#gin_sidebar, .admin-toolbar, #toolbar-administration')) {
+      return null;
+    }
+    const box = active.getBoundingClientRect();
+    if (!box.height) {
+      return null;
+    }
+    const top = Math.max(box.top, 0);
+    const bottom = Math.min(box.bottom, window.innerHeight);
+    const headerBox = header.getBoundingClientRect();
+    const overlap = getComputedStyle(header).position === 'sticky'
+      ? Math.max(0, Math.min(bottom, headerBox.bottom) - Math.max(top, headerBox.top))
+      : 0;
+    return {
+      share: Math.max(0, bottom - top - overlap) / box.height,
+      name: active.id || active.getAttribute('name') || active.textContent?.trim().slice(0, 30) || active.tagName,
+    };
+  });
+
+  // On a phone the Save bar wraps and the sticky header is about 245px tall.
+  // Going back up the form, fields scrolled into view only 72px from the top,
+  // behind it (#2847).
+  for (const [width, height, path] of [[320, 568, '/node/add/digital_heritage'], [320, 568, '/node/add/page'], [375, 667, '/node/add/digital_heritage']] as const) {
+    test(`Focus not obscured: Shift+Tab up ${path} at ${width} by ${height} keeps fields clear of the sticky header`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto(path);
+      expect(page.url(), 'still on the form, not redirected to login').not.toContain('/user/login');
+      await expect(page.locator('.region-sticky')).toHaveCSS('position', 'sticky');
+
+      // Start a dozen stops below the title, then go back up.
+      await page.locator('#edit-title-0-value').focus();
+      for (let i = 0; i < 12; i++) {
+        await page.keyboard.press('Tab');
+      }
+      const hidden: string[] = [];
+      let checked = 0;
+      for (let i = 0; i < 30; i++) {
+        await page.keyboard.press('Shift+Tab');
+        const result = await shareClearOfHeader(page);
+        if (!result) {
+          continue;
+        }
+        checked++;
+        if (result.share === 0) {
+          hidden.push(result.name);
+        }
+      }
+      expect(checked, 'Shift+Tab reached fields outside the sticky header').toBeGreaterThan(5);
+      expect(hidden, 'focused fields entirely hidden').toEqual([]);
+    });
+  }
+
   test('Focus not obscured: the header scrolls with the page in a short window', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 256 });
     await page.goto('/node/add/digital_heritage');
@@ -81,4 +142,43 @@ test.describe('Focus not obscured (admin)', () => {
       await expect(page.locator('.region-sticky')).toHaveCSS('position', 'sticky');
     });
   }
+
+  // Klaro's consent button floats over the bottom right corner. While the
+  // sticky header stuck at 320 by 256 pixels, the button covered part of the
+  // Save bar's controls (#2844). With the header scrolling with the page
+  // (#2759), it covers none of them. A large focusable wrapper can still
+  // touch it at its edge, so a sliver is allowed.
+  test('Focus not obscured: Klaro\'s consent button covers no focused control at 400% zoom', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 256 });
+    await page.goto('/node/add/digital_heritage');
+    expect(page.url(), 'still on the form, not redirected to login').not.toContain('/user/login');
+    await expect(page.locator('#klaro_toggle_dialog')).toBeVisible();
+
+    const covered: string[] = [];
+    for (let i = 0; i < 60; i++) {
+      await page.keyboard.press('Tab');
+      const result = await page.evaluate(() => {
+        const active = document.activeElement as HTMLElement;
+        const toggle = document.querySelector('#klaro_toggle_dialog') as HTMLElement;
+        if (active === document.body || active === toggle) {
+          return null;
+        }
+        const a = active.getBoundingClientRect();
+        const t = toggle.getBoundingClientRect();
+        const width = Math.max(0, Math.min(a.right, t.right) - Math.max(a.left, t.left));
+        const height = Math.max(0, Math.min(a.bottom, t.bottom) - Math.max(a.top, t.top));
+        if (!width || !height || !a.width || !a.height) {
+          return null;
+        }
+        return {
+          name: active.id || active.textContent?.trim().slice(0, 30) || active.tagName,
+          share: (width * height) / (a.width * a.height),
+        };
+      });
+      if (result && result.share > 0.1) {
+        covered.push(`${result.name} (${Math.round(result.share * 100)}%)`);
+      }
+    }
+    expect(covered, 'focused controls covered by the consent button').toEqual([]);
+  });
 });

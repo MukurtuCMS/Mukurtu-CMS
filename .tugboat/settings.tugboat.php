@@ -41,5 +41,8 @@ $settings['skip_permissions_hardening'] = TRUE;
 // Specify a private files path.
 $settings['file_private_path'] = '../private_files';
 
+// Show Drupal's form errors instead of the browser's, as Mukurtu sites do (#2468).
+$settings['enable_html5_validation'] = FALSE;
+
 // Specify a config directory.
 $settings['config_sync_directory'] = 'sites/default/files/sync';

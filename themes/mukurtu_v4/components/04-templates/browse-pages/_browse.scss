@@ -111,7 +111,7 @@
       @include layout.layout--full-width-grid-no-padding;
     }
 
-    #block-mukurtu-v4-content {
+    .block-system-main-block {
       @include layout.layout--full-width-grid-item;
     }
 

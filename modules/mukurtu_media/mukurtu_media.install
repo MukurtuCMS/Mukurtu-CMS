@@ -5,6 +5,7 @@
  * Install, update and uninstall functions for the mukurtu_media module.
  */
 
+use Drupal\Core\Cache\Cache;
 use Drupal\Core\Entity\Entity\EntityFormDisplay;
 use Drupal\Core\Entity\Entity\EntityViewDisplay;
 use Drupal\Core\File\FileSystemInterface;
@@ -136,4 +137,100 @@ function mukurtu_media_update_40025(): string {
   $new->setData($new->getRawData() + $data)->save();
   $old->delete();
   return (string) t('Moved the default media thumbnail settings to mukurtu_media.thumbnail_settings.');
+}
+
+/**
+ * Give existing media thumbnails alt text (#2860).
+ */
+function mukurtu_media_update_40026(array &$sandbox): string {
+  // Audio, Video, Document, External Embed, Remote Video and SoundCloud media
+  // copied only the file ID of their thumbnail image into the thumbnail, so
+  // it lost the editor's alt text, and some thumbnails had no alt at all.
+  // Fill in the alt the bundle classes now set on save: the thumbnail
+  // image's alt text or the media name for an uploaded thumbnail, and an
+  // empty alt for a default or generic one. Only empty or missing alt text
+  // is changed. The database is written directly, without saving the media,
+  // since Document's preSave() runs pdftotext on every save.
+  $bundles = ['audio', 'document', 'external_embed', 'remote_video', 'soundcloud', 'video'];
+  $database = \Drupal::database();
+  $storage = \Drupal::entityTypeManager()->getStorage('media');
+  /** @var \Drupal\Core\Entity\Sql\DefaultTableMapping $mapping */
+  $mapping = $storage->getTableMapping();
+  $data_table = $mapping->getDataTable();
+  $revision_table = $mapping->getRevisionDataTable();
+  $definitions = \Drupal::service('entity_field.manager')->getFieldStorageDefinitions('media');
+  $thumbnail_alt = $mapping->getFieldColumnName($definitions['thumbnail'], 'alt');
+  $thumbnail_target = $mapping->getFieldColumnName($definitions['thumbnail'], 'target_id');
+  // The image uploaded as the thumbnail, stored in the same table.
+  $upload_alt = $upload_target = NULL;
+  if (isset($definitions['field_thumbnail']) && !$mapping->requiresDedicatedTableStorage($definitions['field_thumbnail'])) {
+    $upload_alt = $mapping->getFieldColumnName($definitions['field_thumbnail'], 'alt');
+    $upload_target = $mapping->getFieldColumnName($definitions['field_thumbnail'], 'target_id');
+  }
+
+  if (!isset($sandbox['last'])) {
+    $sandbox['last'] = 0;
+    $sandbox['changed'] = 0;
+  }
+
+  // The next media items, with all their translations.
+  $ids = $database->select($data_table, 'm')
+    ->fields('m', ['mid'])
+    ->condition('m.bundle', $bundles, 'IN')
+    ->condition('m.mid', $sandbox['last'], '>')
+    ->distinct()
+    ->orderBy('m.mid')
+    ->range(0, 100)
+    ->execute()->fetchCol();
+  $query = $database->select($data_table, 'm')
+    ->fields('m', ['mid', 'vid', 'langcode', 'name'])
+    ->condition('m.mid', $ids ?: [0], 'IN')
+    ->isNotNull("m.$thumbnail_target");
+  $query->addField('m', $thumbnail_target, 'thumbnail_target');
+  $query->addField('m', $thumbnail_alt, 'thumbnail_alt');
+  if ($upload_target) {
+    $query->addField('m', $upload_target, 'upload_target');
+    $query->addField('m', $upload_alt, 'upload_alt');
+  }
+  $rows = $query->execute()->fetchAll();
+
+  $changed = [];
+  foreach ($rows as $row) {
+    if (trim((string) $row->thumbnail_alt) !== '') {
+      continue;
+    }
+    $uploaded = isset($row->upload_target) && (string) $row->upload_target === (string) $row->thumbnail_target;
+    $alt = $uploaded ? Video::thumbnailAlt($row->upload_alt, (string) $row->name) : '';
+    if ($alt === $row->thumbnail_alt) {
+      continue;
+    }
+    foreach ([$data_table => NULL, $revision_table => $row->vid] as $table => $vid) {
+      $update = $database->update($table)
+        ->fields([$thumbnail_alt => $alt])
+        ->condition('mid', $row->mid)
+        ->condition('langcode', $row->langcode);
+      if ($vid !== NULL) {
+        $update->condition('vid', $vid);
+      }
+      $update->execute();
+    }
+    $changed[$row->mid] = (int) $row->mid;
+  }
+
+  if ($changed) {
+    $storage->resetCache(array_values($changed));
+    Cache::invalidateTags(array_map(fn ($mid) => "media:$mid", array_values($changed)));
+    $sandbox['changed'] += count($changed);
+  }
+
+  $sandbox['last'] = $ids ? (int) end($ids) : $sandbox['last'];
+  $sandbox['#finished'] = count($ids) < 100 ? 1 : 0;
+  if (!$sandbox['#finished']) {
+    return '';
+  }
+  return (string) \Drupal::translation()->formatPlural(
+    $sandbox['changed'],
+    'Gave 1 media thumbnail alt text.',
+    'Gave @count media thumbnails alt text.',
+  );
 }

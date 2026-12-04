@@ -16,12 +16,10 @@
       `messages-list__item messages messages--${type}`,
     );
     wrapper.setAttribute('data-drupal-selector', 'messages');
-    wrapper.setAttribute('role', 'contentinfo');
-    wrapper.setAttribute('aria-label', messageTypes[type]);
     wrapper.setAttribute('data-drupal-message-id', id);
 
-    // WCAG 4.1.3: role="contentinfo" above is a landmark, not a live region,
-    // so screen readers won't announce this without its own role here.
+    // WCAG 4.1.3: screen readers announce a message added after the page
+    // loads only if it is in a live region, so the container gets one.
     const liveRegionRole = type === 'status' ? 'status' : 'alert';
     wrapper.innerHTML = `
       <div class="messages__container" data-drupal-selector="messages-container" role="${liveRegionRole}">
