@@ -637,6 +637,38 @@ test('Dragging a model in a carousel of media assets turns it, and stays on its 
   expect(await active()).toBe(slide);
 });
 
+test('Tab skips the viewer on a hidden slide of a carousel of media assets', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await serve(page);
+  await load(page, '.splide__slide.is-active .media-asset--content model-viewer', '/splide');
+
+  // Each stop on the way through the page: which slide's viewer it is, if
+  // any, and whether it's on a slide hidden from screen readers.
+  const tabThrough = async () => {
+    await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
+    const stops: { viewer: string | null, hidden: boolean }[] = [];
+    for (let i = 0; i < 40; i++) {
+      await page.keyboard.press('Tab');
+      stops.push(await page.evaluate(() => {
+        const focused = document.activeElement!;
+        return {
+          viewer: focused.localName === 'model-viewer' ? focused.closest('.splide__slide')!.id : null,
+          hidden: !!focused.closest('[aria-hidden="true"]'),
+        };
+      }));
+    }
+    expect(stops.filter((stop) => stop.hidden)).toEqual([]);
+    return [...new Set(stops.map((stop) => stop.viewer).filter(Boolean))];
+  };
+  const slides = await page.locator('.media-carousel .splide__slide').evaluateAll((all) => all.map((slide) => slide.id));
+  expect(await tabThrough()).toEqual([slides[0]]);
+
+  // On the second slide, its viewer is the one Tab reaches.
+  await page.locator('.thumbnail-carousel__slide-button').nth(1).click();
+  await expect(page.locator('.media-carousel .splide__slide.is-active')).toHaveId(slides[1]);
+  expect(await tabThrough()).toEqual([slides[1]]);
+});
+
 test('Without WebGL, a message replaces the viewer and its controls', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.addInitScript(() => {
