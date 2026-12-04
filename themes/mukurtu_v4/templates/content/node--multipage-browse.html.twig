@@ -73,7 +73,7 @@
     {% if content|without('community_protocol_list')|render %}
       {{ content|without('community_protocol_list') }}
     {% else %}
-      <img alt="" src="/{{ active_theme_path() }}/images/no-thumbnail.png" />
+      <img alt="" src="{{ no_thumbnail_src }}" />
     {% endif %}
   </div>
 

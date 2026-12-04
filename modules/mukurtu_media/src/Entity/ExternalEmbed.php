@@ -17,6 +17,7 @@ use Drupal\Core\Entity\EntityStorageInterface;
 class ExternalEmbed extends Media implements ExternalEmbedInterface, CulturalProtocolControlledInterface, PeopleInterface {
   use CulturalProtocolControlledTrait;
   use PeopleTrait;
+  use MediaThumbnailTrait;
 
   /**
    * {@inheritdoc}
@@ -139,12 +140,6 @@ class ExternalEmbed extends Media implements ExternalEmbedInterface, CulturalPro
    * {@inheritdoc}
    */
   public function preSave(EntityStorageInterface $storage) {
-    // Set the 'thumbnail' field to the user-uploaded thumbnail.
-    $thumb = $this->get('field_thumbnail')->getValue()[0]['target_id'] ?? NULL;
-    if ($thumb) {
-      $this->thumbnail->target_id = $thumb;
-    }
-
     // Auto-fill thumbnail alt text from the media name when it is empty.
     $thumbValue = $this->get('field_thumbnail')->getValue();
     if (!empty($thumbValue[0]['target_id']) && empty($thumbValue[0]['alt'])) {
@@ -154,7 +149,10 @@ class ExternalEmbed extends Media implements ExternalEmbedInterface, CulturalPro
       ]);
     }
 
+    // Use the uploaded thumbnail, with its alt text.
+    $this->setThumbnailFromUpload();
     parent::preSave($storage);
+    $this->ensureThumbnailAlt();
   }
 
 }

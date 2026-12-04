@@ -23,6 +23,7 @@ use Drupal\Core\File\FileSystemInterface;
 class Video extends Media implements VideoInterface, CulturalProtocolControlledInterface, MukurtuThumbnailGenerationInterface, MukurtuFilenameGenerationInterface, PeopleInterface {
   use CulturalProtocolControlledTrait;
   use PeopleTrait;
+  use MediaThumbnailTrait;
 
   /**
    * {@inheritdoc}
@@ -210,16 +211,10 @@ class Video extends Media implements VideoInterface, CulturalProtocolControlledI
    */
   public function preSave(EntityStorageInterface $storage)
   {
-    // Set the 'thumbnail' field to our generated thumbnail, falling back to
-    // the configured default when no user-uploaded thumbnail exists.
-    $thumbFid = $this->get('field_thumbnail')->getValue()[0]['target_id'] ?? NULL;
-    if (!$thumbFid) {
-      $thumbFid = $this->getDefaultThumbnail();
-    }
-    if ($thumbFid) {
-      $this->set('thumbnail', ['target_id' => $thumbFid]);
-    }
+    // Use the uploaded thumbnail, falling back to the configured default.
+    $this->setThumbnailFromUpload($this->getDefaultThumbnail());
     parent::preSave($storage);
+    $this->ensureThumbnailAlt();
   }
 
   /**
