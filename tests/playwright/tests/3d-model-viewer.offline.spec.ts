@@ -756,7 +756,8 @@ test('A model that can\'t be converted shows the message, and screen readers are
   const message = inline.locator('.media-3d-model__unsupported');
   await expect(message).toBeVisible({ timeout: 20000 });
   await expect(inline.locator('.media-3d-model__controls')).toBeHidden();
-  expect(await page.evaluate(() => (window as any).announced)).toContain("This 3D model can't be displayed in your browser.");
+  // Once, though the lightbox has a hidden copy of the viewer.
+  expect(await page.evaluate(() => (window as any).announced)).toEqual(["This 3D model can't be displayed in your browser."]);
 });
 
 test('Focus on the controls of a model that fails to load moves to the message (WCAG 2.4.3, #2811)', async ({ page }) => {
