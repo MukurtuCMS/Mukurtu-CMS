@@ -478,4 +478,5 @@ class DashboardLinkCleanupTest extends KernelTestBase {
     }
     $this->assertGreaterThan(0, $checked);
   }
+
 }
