@@ -59,6 +59,22 @@ $settings['file_private_path'] = '../../private_files';
 * Clear your site cache by visiting `admin/config/development/performance` within your Mukurtu site and clicking "Clear all caches".
 * Confirm the private files directory is found by visiting `admin/config/media/file-system` within your Mukurtu site.
 
+### Turn off browser form validation
+
+By default, web browsers check some form fields before a form is sent and show their own pop-up messages. These pop-ups show one error at a time, disappear on their own, aren't announced consistently by screen readers, and use the browser's language instead of your site's. Mukurtu checks every form on the server and shows all errors together, in your site's language.
+
+To use Mukurtu's messages only, add the following line to `web/sites/default/settings.php`:
+
+```php
+// Use Drupal's form error messages instead of the browser's.
+$settings['enable_html5_validation'] = FALSE;
+```
+
+* Clear your site cache.
+* Confirm the **HTML5 validation** warning no longer appears on the Status report at `admin/reports/status`.
+
+Drupal 12 turns browser validation off by default, and Drupal 13 removes this setting.
+
 ### Install pdftotext
 
 The ability to parse PDFs is dependent on the `pdftotext` command line tool. This can be installed in ddev with:

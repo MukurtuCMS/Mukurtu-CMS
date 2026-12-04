@@ -59,10 +59,14 @@ export class Login {
     // Confirm the form still holds what was typed into it, immediately
     // before submitting. #2267 recorded this login failing intermittently
     // in CI with both fields empty by the time the button was clicked --
-    // same DOM nodes, marker attribute intact, values gone -- which native
-    // HTML5 validation then blocks, so the click fired zero HTTP requests
-    // and the wait below timed out with nothing to show for it. Whatever
-    // empties them was never identified (#2281 carries the leads).
+    // same DOM nodes, marker attribute intact, values gone. Native HTML5
+    // validation then blocked the submit, so the click fired zero HTTP
+    // requests and the wait below timed out with nothing to show for it.
+    // Mukurtu now turns browser validation off (enable_html5_validation is
+    // FALSE, #2468), so an empty form is sent and Drupal returns it to
+    // /user/login with errors instead. The wait below still times out.
+    // Whatever empties the fields was never identified (#2281 carries the
+    // leads).
     //
     // Re-filling is both the recovery and the evidence: a login that would
     // have failed now succeeds, and the log says it happened, which is more
@@ -78,8 +82,8 @@ export class Login {
       if (await usernameField.inputValue() !== username) {
         throw new Error(
           `The login form for "${username}" would not keep the values filled `
-          + `into it, so submitting it can only be blocked by the browser's `
-          + `own validation. See issue #2281.`,
+          + `into it, so submitting it can only fail validation. See issue `
+          + `#2281.`,
         );
       }
     }

@@ -153,4 +153,33 @@ class PublicSubmissionFormUnmoderatedSaveTest extends EntityKernelTestBase {
     $this->assertFalse($node->hasField('submitter_email'));
   }
 
+  /**
+   * Tests that an empty required field is reported once, not twice.
+   *
+   * With browser validation off (#2468), an empty title reaches the server.
+   * Form API flags the title widget, and the entity's own "not null"
+   * violation for the same field must not add a second, vaguer message.
+   */
+  public function testEmptyRequiredFieldIsReportedOnce(): void {
+    $form_object = \Drupal::classResolver(PublicSubmissionForm::class);
+    $values = [
+      'title' => [['value' => '']],
+      'submitter_name' => 'Jane Visitor',
+      'submitter_email' => 'jane@example.com',
+    ];
+
+    // Form API's required check runs before validateForm(), on the widget.
+    $form_state = (new FormState())->setValues($values);
+    $form = $form_object->buildForm([], $form_state, 'node', $this->bundle);
+    $form_state->setErrorByName('title][0][value', 'Title field is required.');
+    $form_object->validateForm($form, $form_state);
+    $this->assertSame(['title][0][value'], array_keys($form_state->getErrors()));
+
+    // Without that error, the entity's violation is still reported.
+    $form_state = (new FormState())->setValues($values);
+    $form = $form_object->buildForm([], $form_state, 'node', $this->bundle);
+    $form_object->validateForm($form, $form_state);
+    $this->assertSame(['title'], array_keys($form_state->getErrors()));
+  }
+
 }

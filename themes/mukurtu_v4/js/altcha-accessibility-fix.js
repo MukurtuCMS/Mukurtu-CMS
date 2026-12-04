@@ -12,6 +12,11 @@
  *   spec it already toggles on Space, satisfying WCAG's keyboard
  *   requirement. We add Enter as well, purely as a UX nicety many users
  *   expect from checkbox-like controls, beyond what WCAG requires.
+ * - It draws its own checkbox, so the server can't mark that checkbox
+ *   invalid when the form comes back with an error for it (#2468). The
+ *   server marks the widget with data-mukurtu-invalid instead (see
+ *   AltchaUnansweredError in mukurtu_bot_protection), and this copies it to
+ *   the checkbox as aria-invalid until the checkbox is verified.
  */
 
 ((Drupal, once) => {
@@ -26,6 +31,15 @@
           widget.querySelectorAll('.altcha-logo[aria-hidden="true"]').forEach((logo) => {
             logo.tabIndex = -1;
           });
+          const checkbox = widget.querySelector('.altcha-checkbox input[type="checkbox"]');
+          if (checkbox) {
+            if (widget.dataset.mukurtuInvalid === 'true') {
+              checkbox.setAttribute('aria-invalid', 'true');
+            }
+            else {
+              checkbox.removeAttribute('aria-invalid');
+            }
+          }
         };
         fix();
         // attributes/attributeFilter as a defensive measure: the current
@@ -38,6 +52,13 @@
           subtree: true,
           attributes: true,
           attributeFilter: ['aria-hidden'],
+        });
+
+        widget.addEventListener('statechange', (event) => {
+          if (event.detail?.state === 'verified') {
+            delete widget.dataset.mukurtuInvalid;
+            fix();
+          }
         });
 
         // Delegate rather than bind directly to the checkbox: ALTCHA
