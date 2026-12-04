@@ -23,10 +23,13 @@ class ThreeDModel extends Media implements ThreeDModelInterface, CulturalProtoco
   /**
    * File extensions accepted for the model itself.
    *
-   * The viewer (model-viewer) reads glTF binary only. Adding a format here
-   * also needs a viewer that can display it.
+   * The viewer (model-viewer) reads glTF binary only. Other formats are
+   * converted to it in the browser, so adding one here also needs it in
+   * ModelViewer::CONVERTED_EXTENSIONS, with a loader in the converter.
+   *
+   * @see \Drupal\mukurtu_media\ModelViewer::CONVERTED_EXTENSIONS
    */
-  public const MODEL_EXTENSIONS = 'glb';
+  public const MODEL_EXTENSIONS = 'glb ply stl';
 
   /**
    * {@inheritdoc}
@@ -47,7 +50,7 @@ class ThreeDModel extends Media implements ThreeDModelInterface, CulturalProtoco
 
     $definitions['field_media_3d_model'] = BaseFieldDefinition::create('file')
       ->setLabel(t('3D Model'))
-      ->setDescription(t('Supported file format: glb. <br />Maximum file size: @size.<br />Select "Choose File" to upload a 3D model.', ['@size' => ByteSizeMarkup::create(Environment::getUploadMaxSize())]))
+      ->setDescription(t('Supported file formats: glb, ply, stl. <br />Maximum file size: @size.<br />Select "Choose File" to upload a 3D model.', ['@size' => ByteSizeMarkup::create(Environment::getUploadMaxSize())]))
       ->setSettings(['file_extensions' => self::MODEL_EXTENSIONS] + $file_settings)
       ->setCardinality(1)
       ->setRequired(TRUE)

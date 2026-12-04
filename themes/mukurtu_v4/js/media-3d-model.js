@@ -15,6 +15,11 @@
   if (paths.ktx2TranscoderLocation) {
     self.ModelViewerElement.ktx2TranscoderLocation = paths.ktx2TranscoderLocation;
   }
+  // Without this, model-viewer can't open GLB files compressed with meshopt,
+  // such as gltfpack makes.
+  if (paths.meshoptDecoderLocation) {
+    self.ModelViewerElement.meshoptDecoderLocation = paths.meshoptDecoderLocation;
+  }
 
   // Each rotate button does what an arrow key does with the viewer focused,
   // so a press turns by the same step, quick presses add up, and the
@@ -41,11 +46,30 @@
     }
   }
 
-  function showUnsupported(wrapper) {
+  /**
+   * Shows the message for a model that can't be shown, in place of the viewer.
+   *
+   * When it replaces a viewer already on the page, such as when a model fails
+   * to load or convert, focus on the viewer or its buttons moves to the
+   * message, and otherwise screen readers are told (WCAG 2.4.3, 4.1.3).
+   */
+  function showUnsupported(wrapper, replacesViewer = false) {
+    const hadFocus = wrapper.contains(document.activeElement);
     wrapper.classList.add('media-3d-model--unsupported');
     const message = wrapper.querySelector('.media-3d-model__unsupported');
-    if (message) {
-      message.hidden = false;
+    if (!message) {
+      return;
+    }
+    message.hidden = false;
+    if (!replacesViewer) {
+      return;
+    }
+    if (hadFocus) {
+      message.tabIndex = -1;
+      message.focus();
+    }
+    else if (Drupal.announce) {
+      Drupal.announce(message.textContent.trim());
     }
   }
 
@@ -141,6 +165,63 @@
     });
   }
 
+  // A model model-viewer can't read, such as a PLY or STL file, has its URL
+  // in data-model-src, not src. It's converted to GLB in the browser when it
+  // is about to be seen, once for all copies of it on the page.
+  const conversions = new Map();
+  const watched = new WeakSet();
+
+  function convert(viewer) {
+    const url = viewer.dataset.modelSrc;
+    if (!conversions.has(url)) {
+      conversions.set(url, import(paths.converter)
+        .then((converter) => converter.toGlb(url, viewer.dataset.modelFormat))
+        .then((glb) => URL.createObjectURL(glb)));
+    }
+    const copies = () => [...document.querySelectorAll('model-viewer[data-model-src]')].filter((copy) => copy.dataset.modelSrc === url);
+    conversions.get(url).then(
+      // The page's copies, and the lightbox's hidden one, so a lightbox
+      // opened later starts with the model. As an attribute, which GLightbox
+      // copies to its clone, as it doesn't the property.
+      (src) => copies().forEach((copy) => {
+        copy.setAttribute('src', src);
+      }),
+      () => copies().forEach((copy) => {
+        const wrapper = copy.closest('.media-3d-model');
+        if (wrapper) {
+          showUnsupported(wrapper, true);
+        }
+      }),
+    );
+  }
+
+  const visible = 'IntersectionObserver' in window ? new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (entry.isIntersecting) {
+        visible.unobserve(entry.target);
+        convert(entry.target);
+      }
+    });
+  }, { rootMargin: '200px' }) : null;
+
+  function watchConversions(root) {
+    if (!paths.converter || !root.querySelectorAll) {
+      return;
+    }
+    root.querySelectorAll('model-viewer[data-model-src]:not([src])').forEach((viewer) => {
+      if (watched.has(viewer)) {
+        return;
+      }
+      watched.add(viewer);
+      if (visible) {
+        visible.observe(viewer);
+      }
+      else {
+        convert(viewer);
+      }
+    });
+  }
+
   // Delegated, because GLightbox shows a clone of the hidden copy of the
   // viewer, made after behaviors have run.
   if (once('media-3d-model-controls', 'html').length) {
@@ -187,12 +268,33 @@
       }
     }, { capture: true, passive: true });
 
+    // GLightbox's clone of a viewer whose model wasn't converted yet.
+    new MutationObserver((mutations) => {
+      mutations.forEach((mutation) => mutation.addedNodes.forEach((node) => {
+        if (node instanceof Element && node.closest('.glightbox-container')) {
+          watchConversions(node);
+        }
+      }));
+    }).observe(document.body, { childList: true, subtree: true });
+
     // model-viewer's load errors don't bubble.
     document.addEventListener('error', (event) => {
       if (event.target instanceof Element && event.target.matches('model-viewer')) {
         const wrapper = event.target.closest('.media-3d-model');
         if (wrapper) {
-          showUnsupported(wrapper);
+          showUnsupported(wrapper, true);
+        }
+      }
+    }, true);
+
+    // A converted model's controls show once it has loaded, as they do
+    // nothing before. Delegated, as its load event doesn't bubble, and
+    // GLightbox's clone has no listeners of its own.
+    document.addEventListener('load', (event) => {
+      if (event.target instanceof Element && event.target.matches('model-viewer[data-model-src]')) {
+        const controls = event.target.closest('.media-3d-model')?.querySelector('.media-3d-model__controls');
+        if (controls) {
+          controls.hidden = false;
         }
       }
     }, true);
@@ -210,9 +312,10 @@
           return;
         }
         const controls = wrapper.querySelector('.media-3d-model__controls');
-        if (controls) {
+        if (controls && !wrapper.querySelector('model-viewer[data-model-src]')) {
           controls.hidden = false;
         }
+        watchConversions(wrapper);
       });
     },
   };
