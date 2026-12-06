@@ -25,7 +25,7 @@ class CommunityOrganizationForm extends FormBase {
 
     $form['description'] = [
       '#type' => 'item',
-      '#description' => $this->t('Drag and indent the communities in the order you would like them to be shown on the site. To choose a parent without dragging, select Show row weights. This only changes site structure and does not impact community or cultural protocol memberships.'),
+      '#description' => $this->t('Drag and indent the communities in the order you would like them to be shown on the site. To choose a parent without dragging, select Show row weights. This only changes site structure and does not impact community or cultural protocol memberships.') . ' ' . $this->t("Clear Show in listings to hide a community from the Browse by Community block and the Communities page. The community's own page stays available."),
     ];
 
     $form['communities'] = [
@@ -33,6 +33,7 @@ class CommunityOrganizationForm extends FormBase {
       '#caption' => $this->t('Site Community Organization'),
       '#header' => [
         $this->t('Community'),
+        $this->t('Show in listings'),
         $this->t('Weight'),
         $this->t('Parent'),
       ],
@@ -79,6 +80,13 @@ class CommunityOrganizationForm extends FormBase {
             '#value' => $community->id(),
             '#attributes' => ['class' => ['community-id']],
           ],
+        ];
+
+        $form['communities'][$id]['listed'] = [
+          '#type' => 'checkbox',
+          '#title' => $this->t('Show @title in community listings', ['@title' => $names[$id]]),
+          '#title_display' => 'invisible',
+          '#default_value' => $communityOrg['listed'],
         ];
 
         $form['communities'][$id]['weight'] = [
@@ -139,7 +147,8 @@ class CommunityOrganizationForm extends FormBase {
    *   All communities on the site, keyed by ID.
    *
    * @return array
-   *   The organization, keyed by community ID, with 'parent' and 'weight'.
+   *   The organization, keyed by community ID, with 'parent', 'weight' and
+   *   'listed'.
    */
   protected function reconcileOrganization(array $org, array $communities): array {
     $org = array_intersect_key($org, $communities);
@@ -153,6 +162,7 @@ class CommunityOrganizationForm extends FormBase {
       $org[$id] = [
         'parent' => $parent,
         'weight' => intval($settings['weight'] ?? 0),
+        'listed' => (bool) ($settings['listed'] ?? TRUE),
       ];
       if ($parent === 0) {
         $maxWeight = max($maxWeight, $org[$id]['weight']);
@@ -161,7 +171,7 @@ class CommunityOrganizationForm extends FormBase {
 
     foreach (array_keys($communities) as $id) {
       if (!isset($org[$id])) {
-        $org[$id] = ['parent' => 0, 'weight' => ++$maxWeight];
+        $org[$id] = ['parent' => 0, 'weight' => ++$maxWeight, 'listed' => TRUE];
       }
     }
 
@@ -256,6 +266,7 @@ class CommunityOrganizationForm extends FormBase {
     foreach ($communities as &$community) {
       $community['parent'] = intval($community['parent']);
       $community['weight'] = intval($community['weight']);
+      $community['listed'] = !empty($community['listed']);
       if (isset($community['label'])) {
         unset($community['label']);
       }
