@@ -8,6 +8,10 @@ export default [
     languageOptions: {sourceType: "commonjs"}
   },
   {
+    files: ["**/*.mjs"],
+    languageOptions: {sourceType: "module"}
+  },
+  {
     languageOptions: {
       globals: {
         ...globals.browser,

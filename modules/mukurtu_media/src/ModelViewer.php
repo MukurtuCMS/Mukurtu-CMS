@@ -16,6 +16,32 @@ namespace Drupal\mukurtu_media;
 final class ModelViewer {
 
   /**
+   * File extensions of the 3D models converted to GLB before they're shown.
+   *
+   * The viewer, model-viewer, reads only glTF. These are converted in the
+   * browser, by mukurtu_v4's model-3d-convert.mjs, which needs to know each
+   * one.
+   *
+   * @see \Drupal\mukurtu_media\Entity\ThreeDModel::MODEL_EXTENSIONS
+   */
+  public const CONVERTED_EXTENSIONS = ['ply', 'stl'];
+
+  /**
+   * Returns the format a 3D model is converted from, if it is converted.
+   *
+   * @param string $uri
+   *   The model file's URI or name.
+   *
+   * @return string|null
+   *   Its extension, in lowercase, when the viewer can't read the file as it
+   *   is. NULL for a GLB file.
+   */
+  public static function convertedFormat(string $uri): ?string {
+    $extension = strtolower(pathinfo($uri, PATHINFO_EXTENSION));
+    return in_array($extension, self::CONVERTED_EXTENSIONS, TRUE) ? $extension : NULL;
+  }
+
+  /**
    * Returns the translated text for the viewer's screen reader announcements.
    *
    * Its keys name the camera position: front, right, back and left,
@@ -46,8 +72,10 @@ final class ModelViewer {
   /**
    * Attaches the viewer, its controls and its decoder locations.
    *
-   * Without the decoder locations, model-viewer downloads its decoders from
-   * gstatic.com, a third-party request.
+   * Without the Draco and Basis locations, model-viewer downloads those
+   * decoders from gstatic.com, a third-party request. Without the meshopt
+   * one, it can't open GLB files compressed with meshopt. The converter is
+   * loaded only for a model in one of the CONVERTED_EXTENSIONS formats.
    *
    * @param array|null $attached
    *   A render array's #attached, which may not be set yet.
@@ -59,6 +87,8 @@ final class ModelViewer {
     $attached['drupalSettings']['mukurtuModelViewer'] = [
       'dracoDecoderLocation' => $base . '/draco/',
       'ktx2TranscoderLocation' => $base . '/basis/',
+      'meshoptDecoderLocation' => $base . '/meshopt/meshopt_decoder.js',
+      'converter' => $base . '/model-3d-convert.min.js',
     ];
   }
 
