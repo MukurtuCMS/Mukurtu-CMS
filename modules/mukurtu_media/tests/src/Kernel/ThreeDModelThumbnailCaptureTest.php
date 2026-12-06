@@ -207,6 +207,32 @@ class ThreeDModelThumbnailCaptureTest extends ProtocolAwareEntityTestBase {
     };
     $this->assertSame('ply', $format('scan.ply'));
     $this->assertNull($format('canoe.glb'));
+
+    // The saved model, once the server has converted it, is shown as the GLB
+    // (#2885).
+    $model = File::create(['uri' => 'private://uploads/scan.ply', 'filename' => 'scan.ply', 'status' => 1]);
+    $model->save();
+    $glb = File::create(['uri' => 'private://uploads/scan.glb', 'filename' => 'scan.glb', 'status' => 1]);
+    $glb->save();
+    $media = Media::create([
+      'bundle' => '3d_model',
+      'field_media_3d_model' => $model->id(),
+      ThreeDModel::CONVERTED_FIELD => $glb->id(),
+    ]);
+    $form_state = (new FormState())->setFormObject(\Drupal::entityTypeManager()->getFormObject('media', 'edit')->setEntity($media));
+    $form = [];
+    $element = ['#files' => [$model]];
+    $viewer = mukurtu_media_3d_model_capture_process($element, $form_state, $form)['thumbnail_capture'];
+    $this->assertNull($viewer['#model_format']);
+    $this->assertStringEndsWith('/scan.glb', $viewer['#media_url']);
+
+    // Another model uploaded on the form isn't converted yet.
+    $other = File::create(['uri' => 'private://uploads/rescan.ply', 'filename' => 'rescan.ply', 'status' => 1]);
+    $other->save();
+    $element = ['#files' => [$other]];
+    $viewer = mukurtu_media_3d_model_capture_process($element, $form_state, $form)['thumbnail_capture'];
+    $this->assertSame('ply', $viewer['#model_format']);
+    $this->assertStringEndsWith('/rescan.ply', $viewer['#media_url']);
   }
 
   /**
