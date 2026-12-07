@@ -40,6 +40,9 @@ mukurtu_protocol.community_organization:
           weight:
             type: integer
             label: 'Weight'
+          listed:
+            type: boolean
+            label: 'Show in listings'
 
 field.field_settings.cultural_protocol:
   type: mapping

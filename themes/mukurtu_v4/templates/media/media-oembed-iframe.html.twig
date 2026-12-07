@@ -1,0 +1,28 @@
+{#
+/**
+ * @file
+ * Theme override to display an oEmbed resource in an iframe.
+ *
+ * Core's template gives the iframe page no language and no title (#2833).
+ *
+ * Available variables:
+ * - media: The resource's HTML.
+ * - placeholder_token: The token for the page's styles.
+ * - html_attributes: The page's lang and dir, from mukurtu_media.
+ * - document_title: The resource's title, or its provider's name.
+ *
+ * @see \Drupal\mukurtu_media\Hook\OEmbedIframeHooks::addDocumentLanguageAndTitle()
+ */
+#}
+<!DOCTYPE html>
+<html{{ html_attributes }}>
+  <head>
+    {% if document_title %}
+      <title>{{ document_title }}</title>
+    {% endif %}
+    <css-placeholder token="{{ placeholder_token }}">
+  </head>
+  <body style="margin: 0">
+    {{ media|raw }}
+  </body>
+</html>

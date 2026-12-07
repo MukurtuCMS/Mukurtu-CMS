@@ -64,7 +64,9 @@ class BrowseByCommunityBlock extends BlockBase implements ContainerFactoryPlugin
     $communityIds = [];
     if (!empty($org)) {
       foreach ($org as $id => $settings) {
-        if (intval($settings['parent']) === 0) {
+        // Site managers can hide a community from listings on the
+        // community organization page.
+        if (intval($settings['parent']) === 0 && ($settings['listed'] ?? TRUE)) {
           $communityIds[$settings['weight']] = $id;
         }
       }

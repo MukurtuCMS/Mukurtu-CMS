@@ -56,7 +56,7 @@ class OEmbedIframeHooksTest extends UnitTestCase {
   public function testPreprocessMediaOembedIframe(string $media, string $expected): void {
     $variables = ['media' => IFrameMarkup::create($media)];
 
-    (new OEmbedIframeHooks())->preprocessMediaOembedIframe($variables);
+    (new OEmbedIframeHooks())->moveParametersBeforeStartTime($variables);
 
     $this->assertSame($expected, (string) $variables['media']);
   }
@@ -67,7 +67,7 @@ class OEmbedIframeHooksTest extends UnitTestCase {
   public function testEmptyMediaIsLeftAlone(): void {
     $variables = ['media' => ''];
 
-    (new OEmbedIframeHooks())->preprocessMediaOembedIframe($variables);
+    (new OEmbedIframeHooks())->moveParametersBeforeStartTime($variables);
 
     $this->assertSame('', $variables['media']);
   }

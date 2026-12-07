@@ -54,7 +54,7 @@ settings:
         - '<h4 id>'
         - '<h5 id>'
         - '<h6 id>'
-        - '<drupal-media title data-entity-type data-entity-uuid alt data-view-mode data-caption data-align>'
+        - '<drupal-media title>'
     ckeditor5_list:
       properties:
         reversed: false
