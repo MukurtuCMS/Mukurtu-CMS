@@ -1,0 +1,6 @@
+services:
+  mukurtu_media.commands:
+    class: Drupal\mukurtu_media\Commands\ThreeDModelCommands
+    arguments: ['@entity_type.manager', '@mukurtu_media.3d_model_conversion']
+    tags:
+      - { name: drush.command }

@@ -14,7 +14,9 @@ const sourcemaps = require("gulp-sourcemaps");
 const dartSass = require("sass");
 const gulpSass = require("gulp-sass");
 const { ESLint } = require("eslint");
+const esbuild = require("esbuild");
 const fs = require("fs");
+const { Transform } = require("stream");
 
 const sassCompiler = gulpSass(dartSass);
 
@@ -77,7 +79,8 @@ async function lintScripts() {
     }),
     [
       "./components/**/*.js",
-      "./js/**/*.js"
+      "./js/**/*.js",
+      "./js/**/*.mjs"
     ]
   );
   return outputJSLintingResults(results);
@@ -91,14 +94,54 @@ function copyLibraries() {
   }
 
   // Copy GLightbox files.
-  const result1 = src([
+  src([
     "./node_modules/glightbox/dist/css/glightbox.min.css",
     "./node_modules/glightbox/dist/js/glightbox.min.js"
   ])
   .pipe(dest("./libraries/glightbox"));
 
-  // Return any non-zero exit codes.
-  return result1 || result2 || 0;
+  // Copy model-viewer (three.js bundled in) and the decoders it would
+  // otherwise download from gstatic.com. encoding: false keeps gulp 5 from
+  // reading the .wasm files as text, which corrupts them.
+  src([
+    "./node_modules/@google/model-viewer/dist/model-viewer.min.js",
+    "./node_modules/@google/model-viewer/LICENSE",
+  ])
+  .pipe(dest("./libraries/model-viewer"));
+  src([
+    "./node_modules/three/examples/jsm/libs/draco/gltf/draco_decoder.js",
+    "./node_modules/three/examples/jsm/libs/draco/gltf/draco_decoder.wasm",
+    "./node_modules/three/examples/jsm/libs/draco/gltf/draco_wasm_wrapper.js",
+  ], { encoding: false })
+  .pipe(dest("./libraries/model-viewer/draco"));
+  src([
+    "./node_modules/three/examples/jsm/libs/basis/basis_transcoder.js",
+    "./node_modules/three/examples/jsm/libs/basis/basis_transcoder.wasm",
+  ], { encoding: false })
+  .pipe(dest("./libraries/model-viewer/basis"));
+
+  // model-viewer has its own copy of the meshopt decoder, but only uses it
+  // once this script has loaded. It's loaded as a classic script, which the
+  // .cjs build works as, and served as JavaScript only with a .js name.
+  src("./node_modules/meshoptimizer/meshopt_decoder.cjs")
+  .pipe(new Transform({
+    objectMode: true,
+    transform(file, encoding, callback) {
+      file.extname = ".js";
+      callback(null, file);
+    },
+  }))
+  .pipe(dest("./libraries/model-viewer/meshopt"));
+
+  // Converts PLY and STL models to GLB, with the parts of three.js it uses.
+  // The copies above finish on their own.
+  return esbuild.build({
+    entryPoints: ["./js/model-3d-convert.mjs"],
+    bundle: true,
+    minify: true,
+    format: "esm",
+    outfile: "./libraries/model-viewer/model-3d-convert.min.js",
+  });
 }
 
 function watchFiles() {
