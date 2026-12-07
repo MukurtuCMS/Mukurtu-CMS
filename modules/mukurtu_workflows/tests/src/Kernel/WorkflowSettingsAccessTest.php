@@ -50,7 +50,7 @@ class WorkflowSettingsAccessTest extends KernelTestBase {
   protected User $manager;
 
   /**
-   * A user with Administrator-level site configuration access.
+   * A user with the Administrator role.
    */
   protected User $administrator;
 
@@ -88,35 +88,32 @@ class WorkflowSettingsAccessTest extends KernelTestBase {
     User::create(['name' => 'uid_one'])->save();
 
     Role::create(['id' => 'authenticated', 'label' => 'Authenticated'])->save();
+    // Real manager roles also get "administer site configuration" from
+    // mukurtu_install(), so the shipped-workflow lock can't rely on it.
     $manager_role = Role::create(['id' => 'mukurtu_manager', 'label' => 'Mukurtu Manager']);
-    $manager_role->grantPermission('administer mukurtu publishing workflows');
+    $manager_role->grantPermission('administer site configuration');
     $manager_role->grantPermission('administer workflows');
     $manager_role->save();
-    $admin_role = Role::create(['id' => 'site_admin', 'label' => 'Site admin']);
-    $admin_role->grantPermission('administer mukurtu publishing workflows');
-    $admin_role->grantPermission('administer workflows');
-    $admin_role->grantPermission('administer site configuration');
-    $admin_role->save();
+    Role::create(['id' => 'administrator', 'label' => 'Administrator', 'is_admin' => TRUE])->save();
 
     $this->manager = User::create(['name' => 'manager', 'status' => 1, 'roles' => ['mukurtu_manager']]);
     $this->manager->save();
-    $this->administrator = User::create(['name' => 'administrator', 'status' => 1, 'roles' => ['site_admin']]);
+    $this->administrator = User::create(['name' => 'administrator', 'status' => 1, 'roles' => ['administrator']]);
     $this->administrator->save();
     $this->member = User::create(['name' => 'member', 'status' => 1]);
     $this->member->save();
   }
 
   /**
-   * The shipped manager role grants both workflow permissions.
+   * The shipped manager role grants "administer workflows".
    */
   public function testShippedManagerRoleHasWorkflowPermissions(): void {
     // The profile isn't installed in kernel tests; its root is two levels up
     // from the module.
     $module_path = \Drupal::service('extension.list.module')->getPath('mukurtu_workflows');
     $role = (new FileStorage(dirname($module_path, 2) . '/config/install'))->read('user.role.mukurtu_manager');
-    $this->assertContains('administer mukurtu publishing workflows', $role['permissions']);
     $this->assertContains('administer workflows', $role['permissions']);
-    $this->assertContains('mukurtu_workflows', $role['dependencies']['module']);
+    $this->assertContains('workflows', $role['dependencies']['module']);
   }
 
   /**
@@ -171,11 +168,10 @@ class WorkflowSettingsAccessTest extends KernelTestBase {
   }
 
   /**
-   * The update hook grants both permissions to an existing manager role.
+   * The update hook grants "administer workflows" to an existing manager role.
    */
   public function testUpdateHookGrantsManagerPermissions(): void {
     $role = Role::load('mukurtu_manager');
-    $role->revokePermission('administer mukurtu publishing workflows');
     $role->revokePermission('administer workflows');
     $role->save();
 
@@ -183,7 +179,6 @@ class WorkflowSettingsAccessTest extends KernelTestBase {
     mukurtu_workflows_update_40009();
 
     $role = Role::load('mukurtu_manager');
-    $this->assertTrue($role->hasPermission('administer mukurtu publishing workflows'));
     $this->assertTrue($role->hasPermission('administer workflows'));
   }
 

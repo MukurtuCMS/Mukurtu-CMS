@@ -1,4 +1,0 @@
-administer mukurtu publishing workflows:
-  title: 'Administer publishing workflows'
-  description: 'Choose the active publishing workflow and duplicate workflows. To create, edit, or delete custom workflows, a role also needs Administer workflows.'
-  restrict access: true

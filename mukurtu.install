@@ -460,6 +460,7 @@ function mukurtu_install() {
     'administer user fields',
     'administer user form display',
     'administer users',
+    'administer workflows',
     'configure leaflet',
     'create any message template',
     'create landing_page content',
