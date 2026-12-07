@@ -56,12 +56,12 @@ function mukurtu_workflows_is_shipped_workflow(string $workflow_id): bool {
  * "administer site configuration", so this checks for an administrator role
  * (or user 1) rather than a permission.
  *
- * Also blocks deleting the archived state from the active workflow.
+ * Also blocks deleting the active workflow, or its archived state.
  */
 function mukurtu_workflows_workflow_access(EntityInterface $workflow, string $operation, AccountInterface $account): AccessResultInterface {
-  // Every active workflow needs an archived state, so nobody can delete it
-  // from the active one. Core already protects draft and published.
-  if ($operation === 'delete-state:archived') {
+  // Nobody can delete the active workflow, or the archived state every active
+  // workflow needs. Core already protects draft and published.
+  if ($operation === 'delete' || $operation === 'delete-state:archived') {
     $settings = \Drupal::config('mukurtu_workflows.settings');
     if ($settings->get('active_workflow') === $workflow->id()) {
       return AccessResult::forbidden()->addCacheableDependency($settings);

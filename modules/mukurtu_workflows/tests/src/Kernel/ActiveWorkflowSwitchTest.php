@@ -295,9 +295,9 @@ class ActiveWorkflowSwitchTest extends KernelTestBase {
   }
 
   /**
-   * Nobody can delete the archived state from the active workflow.
+   * Nobody can delete the active workflow or its archived state.
    */
-  public function testArchivedStateLockedOnActiveWorkflow(): void {
+  public function testActiveWorkflowDeletionLocked(): void {
     $this->createCustomWorkflow('custom');
     $role = Role::create(['id' => 'administrator', 'label' => 'Administrator', 'is_admin' => TRUE]);
     $role->save();
@@ -305,6 +305,7 @@ class ActiveWorkflowSwitchTest extends KernelTestBase {
     $administrator->save();
 
     $this->assertTrue(Workflow::load('custom')->access('delete-state:archived', $administrator));
+    $this->assertTrue(Workflow::load('custom')->access('delete', $administrator));
 
     ActiveWorkflowSwitcher::activate('custom');
     \Drupal::entityTypeManager()->getAccessControlHandler('workflow')->resetCache();
@@ -312,6 +313,7 @@ class ActiveWorkflowSwitchTest extends KernelTestBase {
     $custom = Workflow::load('custom');
     $this->assertFalse($custom->access('delete-state:archived', $administrator));
     $this->assertTrue($custom->access('delete-state:needs_review', $administrator));
+    $this->assertFalse($custom->access('delete', $administrator));
   }
 
   /**

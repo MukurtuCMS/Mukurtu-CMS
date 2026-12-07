@@ -146,7 +146,9 @@ class WorkflowSettingsAccessTest extends KernelTestBase {
       $workflow = Workflow::load($id);
       foreach ($operations as $operation) {
         $this->assertFalse($workflow->access($operation, $this->manager), "Manager can't $operation $id.");
-        $this->assertTrue($workflow->access($operation, $this->administrator), "Administrator can $operation $id.");
+        // Nobody can delete the active workflow, which here is the default.
+        $expected = !($operation === 'delete' && $id === 'mukurtu_default_content_workflow');
+        $this->assertSame($expected, $workflow->access($operation, $this->administrator), "Administrator access to $operation $id.");
       }
     }
 
