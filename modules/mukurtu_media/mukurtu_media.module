@@ -33,6 +33,7 @@ use Drupal\mukurtu_media\ThreeDModelThumbnailCapture;
 use Drupal\mukurtu_media\Form\SoundCloudAddForm;
 use Drupal\mukurtu_media\Entity\SoundCloud;
 use Drupal\mukurtu_media\Entity\ThreeDModel;
+use Drupal\mukurtu_media\ModelConversion\ModelConversionException;
 use Drupal\taxonomy\Entity\Term;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -288,6 +289,35 @@ function mukurtu_media_form_media_3d_model_edit_form_alter(&$form, FormStateInte
 }
 
 /**
+ * Says when the server couldn't convert the model in the file widget (#2885).
+ *
+ * Part of the widget, so uploading another file takes it away.
+ *
+ * @see \Drupal\mukurtu_media\ModelConversion\ThreeDModelConversion
+ */
+function mukurtu_media_3d_model_conversion_note_process(array &$element, FormStateInterface $form_state, array &$complete_form): array {
+  $fid = $element['#value']['fids'][0] ?? NULL;
+  $reason = $fid ? (\Drupal::service('mukurtu_media.3d_model_conversion')->status((int) $fid)['reason'] ?? NULL) : NULL;
+  // Only a model that took too long can still be shown: the browser can't
+  // read a damaged file or a splat either.
+  $notes = [
+    ModelConversionException::DAMAGED => t("This 3D model couldn't be converted for faster viewing. The file may be damaged or incomplete."),
+    ModelConversionException::UNSUPPORTED => t("This 3D model couldn't be converted for faster viewing. Gaussian splat files aren't supported."),
+    ModelConversionException::TIME => t("This 3D model couldn't be converted for faster viewing. Converting it took too long. Each visitor's browser converts it instead, which can be slow for large files."),
+  ];
+  if (isset($notes[$reason])) {
+    $element['conversion_note'] = [
+      '#type' => 'html_tag',
+      '#tag' => 'p',
+      '#value' => $notes[$reason],
+      '#attributes' => ['class' => ['form-item__description', 'media-3d-model-conversion-note']],
+      '#weight' => 100,
+    ];
+  }
+  return $element;
+}
+
+/**
  * Shared alterations for the 3D Model add and edit forms.
  *
  * Greys out other file types in the OS file picker, fills in the name from
@@ -302,6 +332,7 @@ function mukurtu_media_3d_model_form_alter(array &$form): void {
       $widget['#accept'] = '.' . implode(',.', array_filter(explode(' ', $ext)));
     }
     $widget['#process'][] = 'mukurtu_media_refresh_media_process';
+    $widget['#process'][] = 'mukurtu_media_3d_model_conversion_note_process';
     unset($widget);
   }
   if (isset($form['field_thumbnail']['widget'][0])) {
@@ -340,10 +371,16 @@ function mukurtu_media_3d_model_capture_process(array &$element, FormStateInterf
     return $element;
   }
   $media = $form_state->getFormObject()->getEntity();
+  // The saved model, as the server converted it (#2885), so the browser
+  // needn't. A model just uploaded isn't converted yet.
+  $converted = $media instanceof ThreeDModel && $media->get('field_media_3d_model')->target_id == $file->id()
+    ? $media->get(ThreeDModel::CONVERTED_FIELD)->entity
+    : NULL;
+  $model = $converted instanceof FileInterface ? $converted : $file;
   $element['thumbnail_capture'] = [
     '#theme' => 'mukurtu_3d_model_capture',
-    '#media_url' => \Drupal::service('file_url_generator')->generateString($file->getFileUri()),
-    '#model_format' => ModelViewer::convertedFormat($file->getFileUri()),
+    '#media_url' => \Drupal::service('file_url_generator')->generateString($model->getFileUri()),
+    '#model_format' => ModelViewer::convertedFormat($model->getFileUri()),
     // Not label(), which is a machine string for media without a name yet.
     '#name' => $media->get('name')->value ?: $file->getFilename(),
     '#model_a11y' => ModelViewer::a11y(),

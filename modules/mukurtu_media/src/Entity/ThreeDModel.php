@@ -24,12 +24,21 @@ class ThreeDModel extends Media implements ThreeDModelInterface, CulturalProtoco
    * File extensions accepted for the model itself.
    *
    * The viewer (model-viewer) reads glTF binary only. Other formats are
-   * converted to it in the browser, so adding one here also needs it in
-   * ModelViewer::CONVERTED_EXTENSIONS, with a loader in the converter.
+   * converted to it, on the server after the media is saved, and in the
+   * browser until then. Adding one here also needs it in
+   * ModelViewer::CONVERTED_EXTENSIONS, with a reader in both converters.
    *
    * @see \Drupal\mukurtu_media\ModelViewer::CONVERTED_EXTENSIONS
+   * @see \Drupal\mukurtu_media\ModelConversion\GlbConverter
    */
   public const MODEL_EXTENSIONS = 'glb ply stl';
+
+  /**
+   * The field holding the model converted for the viewer.
+   *
+   * @see \Drupal\mukurtu_media\ModelConversion\ThreeDModelConversion
+   */
+  public const CONVERTED_FIELD = 'field_media_3d_model_converted';
 
   /**
    * {@inheritdoc}
@@ -58,6 +67,20 @@ class ThreeDModel extends Media implements ThreeDModelInterface, CulturalProtoco
       ->setTranslatable(TRUE)
       ->setDisplayConfigurable('view', TRUE)
       ->setDisplayConfigurable('form', TRUE);
+
+    // The model converted for the viewer, when it's in a format the viewer
+    // can't read. Set by ThreeDModelConversion, never on a form. A file
+    // field, so the converted file has the same protocols as the media.
+    $definitions[self::CONVERTED_FIELD] = BaseFieldDefinition::create('file')
+      ->setLabel(t('Converted 3D model'))
+      ->setDescription(t('The 3D model converted for viewing. Set automatically.'))
+      ->setSettings(['file_extensions' => 'glb'] + $file_settings)
+      ->setCardinality(1)
+      ->setRequired(FALSE)
+      ->setRevisionable(TRUE)
+      ->setTranslatable(TRUE)
+      ->setDisplayConfigurable('view', FALSE)
+      ->setDisplayConfigurable('form', FALSE);
 
     $definitions['field_media_tags'] = BaseFieldDefinition::create('entity_reference')
       ->setLabel(t('Media Tags'))
@@ -215,7 +238,28 @@ class ThreeDModel extends Media implements ThreeDModelInterface, CulturalProtoco
       ]);
     }
 
+    // A converted model belongs to the file it came from. When the editor
+    // uploads another, it is dropped, and the new one converted after save.
+    $original = $this->getOriginal();
+    if ($original) {
+      foreach ($this->getTranslationLanguages() as $langcode => $language) {
+        $translation = $this->getTranslation($langcode);
+        $before = $original->hasTranslation($langcode) ? $original->getTranslation($langcode)->get('field_media_3d_model')->target_id : NULL;
+        if ($translation->get('field_media_3d_model')->target_id != $before) {
+          $translation->set(self::CONVERTED_FIELD, NULL);
+        }
+      }
+    }
+
     parent::preSave($storage);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function postSave(EntityStorageInterface $storage, $update = TRUE) {
+    parent::postSave($storage, $update);
+    \Drupal::service('mukurtu_media.3d_model_conversion')->schedule($this);
   }
 
 }
