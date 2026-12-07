@@ -170,6 +170,31 @@ class CommunityListingAccessTest extends ProtocolAwareEntityTestBase {
   }
 
   /**
+   * Communities cleared from Show in listings are left out of both listings.
+   */
+  public function testUnlistedCommunityIsHidden(): void {
+    $hidden = $this->createCommunity('Hidden Community', TRUE, 'public');
+    $config = $this->config('mukurtu_protocol.community_organization');
+    $organization = $config->get('organization');
+    $organization[$hidden->id()] = ['parent' => 0, 'weight' => 10, 'listed' => FALSE];
+    // Explicitly listed communities stay, as do ones saved without the
+    // setting.
+    $organization[$this->publicCommunity->id()]['listed'] = TRUE;
+    $config->set('organization', $organization)->save();
+
+    foreach ($this->listedIdsForBoth() as $listing => $ids) {
+      $this->assertSame([$this->publicCommunity->id()], $ids, "$listing listing");
+    }
+
+    unset($organization[$hidden->id()]['listed']);
+    $config->set('organization', $organization)->save();
+
+    foreach ($this->listedIdsForBoth() as $listing => $ids) {
+      $this->assertSame([$this->publicCommunity->id(), $hidden->id()], $ids, "$listing listing");
+    }
+  }
+
+  /**
    * The listings vary by user, so one user's list is never served to another.
    */
   public function testListingsCarryAccessCacheability(): void {

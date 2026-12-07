@@ -10,8 +10,9 @@
  * be .visually-hidden, which left a sighted reader with nothing but the box
  * colour to tell an error from a confirmation.
  *
- * Add an ARIA label to the contentinfo area so that assistive technology
- * user agents will better describe this landmark.
+ * Message boxes have no landmark role. They used to have role="contentinfo",
+ * which marks the page footer, so each one became an extra footer landmark
+ * (#2805). Screen reader users reach each message by its heading.
  *
  * Available variables:
  * - message_list: List of messages to be displayed, grouped by type.
@@ -35,8 +36,6 @@
       <div{{ attributes
         .addClass(classes)
         .setAttribute('data-drupal-selector', 'messages')
-        .setAttribute('role', 'contentinfo')
-        .setAttribute('aria-label', status_headings[type])
         }}>
         <div class="messages__container" data-drupal-selector="messages-container"{% if type == 'error' %} role="alert"{% endif %}>
           {% if status_headings[type] %}

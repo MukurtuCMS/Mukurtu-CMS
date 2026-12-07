@@ -8,6 +8,8 @@ use Drupal\Core\Url;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\facets\Entity\Facet;
 use Drupal\mukurtu_browse\Service\BrowseLinkBuilder;
+use Drupal\mukurtu_protocol\Entity\CommunityInterface;
+use Drupal\taxonomy\TermInterface;
 use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\Yaml\Yaml;
 
@@ -93,16 +95,66 @@ class BrowseLinkBuilderTest extends KernelTestBase {
     $this->assertSame(['browse_solr_community:California City'], $this->getQuery($url)['f'] ?? NULL);
   }
 
+  /**
+   * Builds a community with the given ID and name.
+   */
+  protected function community(int $id, string $name): CommunityInterface {
+    $community = $this->createMock(CommunityInterface::class);
+    $community->method('id')->willReturn($id);
+    $community->method('label')->willReturn($name);
+    return $community;
+  }
+
+  /**
+   * The database facet is on community IDs, so Osage names aren't mangled.
+   */
+  public function testCommunityEntityUrlOnDbBackend(): void {
+    $this->setBackend('db');
+    $url = $this->builder->getCommunityBrowseUrl($this->community(7, '𐓏𐓘𐓻𐓘𐓻𐓟 𐒻𐓟 / Osage Nation'));
+    $this->assertSame(['7' => '7'], $this->getQuery($url)['community_title'] ?? NULL);
+  }
+
+  /**
+   * The Solr facet is still on names.
+   */
+  public function testCommunityEntityUrlOnSolrBackend(): void {
+    $this->setBackend('solr');
+    $url = $this->builder->getCommunityBrowseUrl($this->community(7, '𐓏𐓘𐓻𐓘𐓻𐓟 𐒻𐓟 / Osage Nation'));
+    $this->assertSame(['browse_solr_community:𐓏𐓘𐓻𐓘𐓻𐓟 𐒻𐓟 / Osage Nation'], $this->getQuery($url)['f'] ?? NULL);
+  }
+
+  /**
+   * Builds a category term with the given ID and name.
+   */
+  protected function category(int $id, string $name): TermInterface {
+    $term = $this->createMock(TermInterface::class);
+    $term->method('id')->willReturn($id);
+    $term->method('label')->willReturn($name);
+    return $term;
+  }
+
+  /**
+   * The database facet is on term IDs, so same-named categories differ.
+   */
   public function testCategoryUrlOnDbBackend(): void {
     $this->setBackend('db');
-    $url = $this->builder->getCategoryBrowseUrl('Places');
+    $url = $this->builder->getCategoryBrowseUrl($this->category(12, 'Places'));
     $this->assertStringContainsString('/digital-heritage', $url->toString());
+    $this->assertSame(['12' => '12'], $this->getQuery($url)['category'] ?? NULL);
+  }
+
+  /**
+   * A category name from older callers still builds a link.
+   */
+  public function testCategoryUrlFromName(): void {
+    $this->setBackend('db');
+    $url = $this->builder->getCategoryBrowseUrl('Places');
     $this->assertSame(['Places' => 'Places'], $this->getQuery($url)['category'] ?? NULL);
   }
 
   public function testCategoryUrlOnSolrBackend(): void {
     $this->setBackend('solr');
-    $url = $this->builder->getCategoryBrowseUrl('Places');
+    $url = $this->builder->getCategoryBrowseUrl($this->category(12, 'Places'));
     $this->assertStringContainsString('/digital-heritage', $url->toString());
     $this->assertSame(['digital_heritage_browse_solr_category:Places'], $this->getQuery($url)['f'] ?? NULL);
   }

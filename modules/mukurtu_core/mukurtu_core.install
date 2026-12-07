@@ -1760,3 +1760,30 @@ function _mukurtu_core_reindex_3d_embeds(): int {
   }
   return count($node_ids);
 }
+
+/**
+ * Let the Basic HTML editor accept the Alignment button.
+ */
+function mukurtu_core_update_40235(): string {
+  // Keep the docblock above to one line; see mukurtu_core_update_40201() for
+  // why.
+  //
+  // The shipped Source editing list allowed <drupal-media> attributes that the
+  // Media, Media caption and Media align plugins already provide. CKEditor 5
+  // rejects that whenever the form re-validates the list, such as after adding
+  // the Alignment button, with "already supported by enabled plugins ... : ."
+  // (core leaves the plugin names out). Only the exact shipped entry is
+  // replaced, so a site that edited it keeps its own value.
+  $config = \Drupal::configFactory()->getEditable('editor.editor.basic_html');
+  $tags = $config->get('settings.plugins.ckeditor5_sourceEditing.allowed_tags');
+  $shipped = '<drupal-media title data-entity-type data-entity-uuid alt data-view-mode data-caption data-align>';
+
+  $key = is_array($tags) ? array_search($shipped, $tags, TRUE) : FALSE;
+  if ($key === FALSE) {
+    return 'The Basic HTML Source editing list had no repeated <drupal-media> attributes; nothing to change.';
+  }
+
+  $tags[$key] = '<drupal-media title>';
+  $config->set('settings.plugins.ckeditor5_sourceEditing.allowed_tags', $tags)->save();
+  return 'Trimmed the Basic HTML Source editing entry for <drupal-media> to <drupal-media title>, so the Alignment button can be added.';
+}

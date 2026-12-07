@@ -89,7 +89,7 @@ class CommunityOrganizationFormTest extends ProtocolAwareEntityTestBase {
     $rows = $form['communities'];
 
     $this->assertArrayNotHasKey(static::MISSING_ID, $rows);
-    $this->assertCount(3, $rows['#header']);
+    $this->assertCount(4, $rows['#header']);
 
     // A parent select offers top level and every community that isn't the
     // row itself or nested inside it.
@@ -114,6 +114,48 @@ class CommunityOrganizationFormTest extends ProtocolAwareEntityTestBase {
     $this->assertArrayHasKey($this->unlisted->id(), $rows);
     $this->assertSame(0, $rows[$this->unlisted->id()]['parent']['#default_value']);
     $this->assertSame(3, $rows[$this->unlisted->id()]['weight']['#default_value']);
+  }
+
+  /**
+   * Tests that the Show in listings checkbox reflects the saved setting.
+   */
+  public function testBuildFormListedDefaults(): void {
+    $org = $this->getOrganization();
+    $org[$this->orphan->id()]['listed'] = FALSE;
+    $this->config('mukurtu_protocol.community_organization')
+      ->set('organization', $org)
+      ->save();
+
+    $rows = $this->container->get('form_builder')->getForm(CommunityOrganizationForm::class)['communities'];
+
+    // Saved without the setting, or missing from the organization: shown.
+    $this->assertTrue($rows[$this->parent->id()]['listed']['#default_value']);
+    $this->assertTrue($rows[$this->unlisted->id()]['listed']['#default_value']);
+    $this->assertFalse($rows[$this->orphan->id()]['listed']['#default_value']);
+  }
+
+  /**
+   * Tests that saving the form stores the Show in listings setting.
+   */
+  public function testSubmitSavesListed(): void {
+    $rows = [];
+    foreach (array_keys(Community::loadMultiple()) as $weight => $id) {
+      $rows[$id] = ['weight' => $weight, 'parent' => 0, 'listed' => 1];
+    }
+    // A cleared checkbox submits no value.
+    $rows[$this->orphan->id()]['listed'] = NULL;
+    $form_state = (new FormState())->setValues(['communities' => $rows, 'op' => 'Save']);
+    $this->container->get('form_builder')->submitForm(CommunityOrganizationForm::class, $form_state);
+    $this->assertSame([], $form_state->getErrors());
+
+    $org = $this->getOrganization();
+    $this->assertFalse($org[$this->orphan->id()]['listed']);
+    $this->assertTrue($org[$this->parent->id()]['listed']);
+
+    // Saving again without changing anything keeps the setting.
+    $form_state = (new FormState())->setValues(['op' => 'Save']);
+    $this->container->get('form_builder')->submitForm(CommunityOrganizationForm::class, $form_state);
+    $this->assertFalse($this->getOrganization()[$this->orphan->id()]['listed']);
   }
 
   /**

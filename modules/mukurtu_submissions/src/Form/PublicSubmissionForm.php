@@ -739,6 +739,13 @@ class PublicSubmissionForm extends FormBase {
       // wires up aria-describedby, instead of dumping every error at the top
       // of the form with no indication of which field it belongs to.
       $field_name = explode('.', $property_path)[0];
+      // Form API's own checks (an empty required field, say) may already
+      // have flagged this field's widget, as "field][0][value". Adding the
+      // entity's violation too would show a second, vaguer message, such as
+      // "This value should not be null.", for the same mistake (#2468).
+      if ($this->fieldHasFormError($form_state, $field_name)) {
+        continue;
+      }
       $form_state->setErrorByName($field_name, $violation->getMessage());
 
       // A required field's error must never be left hidden behind a
@@ -750,6 +757,18 @@ class PublicSubmissionForm extends FormBase {
         $this->openGroupChain($form, $group_id);
       }
     }
+  }
+
+  /**
+   * Whether the form already has an error on a field or any element in it.
+   */
+  protected function fieldHasFormError(FormStateInterface $form_state, string $field_name): bool {
+    foreach (array_keys($form_state->getErrors()) as $name) {
+      if ($name === $field_name || str_starts_with((string) $name, $field_name . '][')) {
+        return TRUE;
+      }
+    }
+    return FALSE;
   }
 
   /**
