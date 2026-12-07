@@ -14,6 +14,7 @@ use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Url;
 use Drupal\mukurtu_workflows\TransitionPermissions;
+use Drupal\mukurtu_workflows\WorkflowStates;
 use Drupal\node\NodeInterface;
 use Drupal\user\Entity\Role;
 use Drupal\user\UserInterface;
@@ -264,7 +265,10 @@ function mukurtu_workflows_preprocess_node(array &$variables): void {
   $state = $node->get('moderation_state')->value;
 
   // No panel needed on published content; state changes go through edit.
-  if ($state === 'published') {
+  /** @var \Drupal\content_moderation\ModerationInformationInterface $mod_info */
+  $mod_info = \Drupal::service('content_moderation.moderation_information');
+  $workflow = $mod_info->getWorkflowForEntity($node);
+  if ($state === 'published' || ($workflow && $workflow->getTypePlugin()->hasState($state) && $workflow->getTypePlugin()->getState($state)->isPublishedState())) {
     return;
   }
 
@@ -290,9 +294,6 @@ function mukurtu_workflows_preprocess_node(array &$variables): void {
 
   // Build human-readable state labels from the node's workflow.
   $state_labels = [];
-  /** @var \Drupal\content_moderation\ModerationInformationInterface $mod_info */
-  $mod_info = \Drupal::service('content_moderation.moderation_information');
-  $workflow = $mod_info->getWorkflowForEntity($node);
   if ($workflow) {
     foreach ($workflow->getTypePlugin()->getStates() as $sid => $wf_state) {
       $state_labels[$sid] = $wf_state->label();
@@ -475,7 +476,7 @@ function mukurtu_workflows_views_query_alter(ViewExecutable $view, QueryPluginBa
   // non-published, non-archived workflow state. The UID contextual argument in
   // the view already scopes this to the current user's content.
   if ($is_in_progress) {
-    $nids = _mukurtu_workflows_nids_by_latest_state(['draft', 'needs_review', 'revision_requested']);
+    $nids = _mukurtu_workflows_nids_by_latest_state(WorkflowStates::inProgressStates());
     if (empty($nids)) {
       $query->addWhereExpression(0, '1 = 0');
       return;
@@ -485,8 +486,10 @@ function mukurtu_workflows_views_query_alter(ViewExecutable $view, QueryPluginBa
   }
 
   // For the review queue, filter by the LATEST revision's moderation state so
-  // that content re-drafted from a published state is included.
-  $latest_review_nids = _mukurtu_workflows_nids_by_latest_state(['needs_review', 'revision_requested']);
+  // that content re-drafted from a published state is included. The queue
+  // lists the active workflow's review states.
+  $review_states = WorkflowStates::activeReviewStates();
+  $latest_review_nids = $review_states ? _mukurtu_workflows_nids_by_latest_state($review_states) : [];
 
   if (empty($latest_review_nids)) {
     $query->addWhereExpression(0, '1 = 0');
