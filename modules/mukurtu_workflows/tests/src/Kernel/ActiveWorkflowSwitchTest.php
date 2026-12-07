@@ -314,4 +314,31 @@ class ActiveWorkflowSwitchTest extends KernelTestBase {
     $this->assertTrue($custom->access('delete-state:needs_review', $administrator));
   }
 
+  /**
+   * The update hook points a stale custom setting at the shipped workflow.
+   *
+   * Before #2893, selecting a custom workflow saved the setting but left
+   * content on the shipped workflow that already controlled it.
+   */
+  public function testUpdateHookResetsStaleCustomSetting(): void {
+    \Drupal::moduleHandler()->loadInclude('mukurtu_workflows', 'install');
+    $settings = fn () => \Drupal::config('mukurtu_workflows.settings')->get('active_workflow');
+    $this->createCustomWorkflow('custom');
+
+    $this->assertSame('No change needed.', mukurtu_workflows_update_40010());
+    $this->assertSame('mukurtu_editorial_workflow', $settings());
+
+    // Editorial controls the content.
+    \Drupal::configFactory()->getEditable('mukurtu_workflows.settings')->set('active_workflow', 'custom')->save();
+    $this->assertSame("The active publishing workflow was Custom custom, which didn't control any content. It's now Mukurtu Editorial Workflow. To use Custom custom, select it on the Publishing workflow page.", mukurtu_workflows_update_40010());
+    $this->assertSame('mukurtu_editorial_workflow', $settings());
+
+    // Default controls the content.
+    ActiveWorkflowSwitcher::activate('mukurtu_default_content_workflow');
+    \Drupal::configFactory()->getEditable('mukurtu_workflows.settings')->set('active_workflow', 'custom')->save();
+    mukurtu_workflows_update_40010();
+    $this->assertSame('mukurtu_default_content_workflow', $settings());
+    $this->assertSame([], $this->bundles('custom'));
+  }
+
 }
