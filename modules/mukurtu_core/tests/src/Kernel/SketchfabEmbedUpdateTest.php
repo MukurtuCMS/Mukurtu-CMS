@@ -9,13 +9,13 @@ use Drupal\KernelTests\KernelTestBase;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
- * Tests Sketchfab embeds in Full HTML, and mukurtu_core_update_40232().
+ * Tests Sketchfab embeds in Full HTML, and mukurtu_core_update_40236().
  *
  * Sketchfab's embed code puts allow and allowfullscreen on its iframe. Full
  * HTML used to strip both, so External Embed media lost fullscreen and AR
  * (#336).
  *
- * @see mukurtu_core_update_40232()
+ * @see mukurtu_core_update_40236()
  */
 #[Group('mukurtu_core')]
 class SketchfabEmbedUpdateTest extends KernelTestBase {
@@ -133,14 +133,14 @@ class SketchfabEmbedUpdateTest extends KernelTestBase {
   public function testUpdateAddsAttributes(): void {
     $this->seedOldConfig();
 
-    $this->assertNotNull(mukurtu_core_update_40232());
+    $this->assertNotNull(mukurtu_core_update_40236());
 
     $allowed = \Drupal::config('filter.format.full_html')->get('filters.filter_html.settings.allowed_html');
     $this->assertSame('<p> ' . self::NEW . ' <a href>', $allowed);
     $tags = \Drupal::config('editor.editor.full_html')->get('settings.plugins.ckeditor5_sourceEditing.allowed_tags');
     $this->assertSame(['<div>', self::NEW, '<embed type src height width>'], $tags);
 
-    $this->assertNull(mukurtu_core_update_40232(), 'A second run should change nothing.');
+    $this->assertNull(mukurtu_core_update_40236(), 'A second run should change nothing.');
     $this->assertSame($allowed, \Drupal::config('filter.format.full_html')->get('filters.filter_html.settings.allowed_html'));
   }
 
@@ -157,7 +157,7 @@ class SketchfabEmbedUpdateTest extends KernelTestBase {
       ->set('settings.plugins.ckeditor5_sourceEditing.allowed_tags', ['<iframe src width height>'])
       ->save();
 
-    $this->assertNull(mukurtu_core_update_40232());
+    $this->assertNull(mukurtu_core_update_40236());
     $this->assertSame($custom, \Drupal::config('filter.format.full_html')->get('filters.filter_html.settings.allowed_html'));
     $this->assertSame(['<iframe src width height>'], \Drupal::config('editor.editor.full_html')->get('settings.plugins.ckeditor5_sourceEditing.allowed_tags'));
   }
@@ -170,7 +170,7 @@ class SketchfabEmbedUpdateTest extends KernelTestBase {
     $storage = \Drupal::entityTypeManager()->getStorage('klaro_app');
     $this->assertNull($storage->load('sketchfab'), 'Precondition: klaro does not ship a Sketchfab service.');
 
-    $this->assertNotNull(mukurtu_core_update_40232());
+    $this->assertNotNull(mukurtu_core_update_40236());
 
     $app = $storage->load('sketchfab');
     $this->assertNotNull($app);
@@ -178,7 +178,7 @@ class SketchfabEmbedUpdateTest extends KernelTestBase {
     $this->assertSame(['sketchfab.com'], $app->get('javascripts'));
     $this->assertSame(['external_content'], $app->get('purposes'));
 
-    $this->assertNull(mukurtu_core_update_40232(), 'A second run should change nothing.');
+    $this->assertNull(mukurtu_core_update_40236(), 'A second run should change nothing.');
   }
 
   /**
@@ -186,7 +186,7 @@ class SketchfabEmbedUpdateTest extends KernelTestBase {
    */
   public function testNoOpWithoutConfigOrKlaro(): void {
     $this->assertFalse(\Drupal::entityTypeManager()->hasDefinition('klaro_app'), 'Precondition: klaro is not installed.');
-    $this->assertNull(mukurtu_core_update_40232());
+    $this->assertNull(mukurtu_core_update_40236());
   }
 
 }

@@ -235,14 +235,14 @@ class ThreeDModelSubmissionTest extends MukurtuSubmissionsKernelTestBase {
     require_once $this->root . '/' . $core_path . '/mukurtu_core.install';
     $this->container->get('module_handler')->loadInclude('mukurtu_submissions', 'install');
     $registry = \Drupal::service('update.update_hook_registry');
-    $registry->setInstalledVersion('mukurtu_core', 40232);
+    $registry->setInstalledVersion('mukurtu_core', 40236);
     $registry->setInstalledVersion('mukurtu_submissions', 40201);
 
     $graph = update_build_dependency_graph(update_get_update_function_list([
-      'mukurtu_core' => 40233,
+      'mukurtu_core' => 40237,
       'mukurtu_submissions' => 40202,
     ]));
-    $this->assertArrayHasKey('mukurtu_submissions_update_40202', $graph['mukurtu_core_update_40233']['edges'] ?? []);
+    $this->assertArrayHasKey('mukurtu_submissions_update_40202', $graph['mukurtu_core_update_40237']['edges'] ?? []);
   }
 
 }

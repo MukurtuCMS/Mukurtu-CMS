@@ -18,12 +18,12 @@ use Drupal\Tests\mukurtu_protocol\Kernel\ProtocolAwareEntityTestBase;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
- * Tests mukurtu_core_update_40233(), which adds the 3D Model media type.
+ * Tests mukurtu_core_update_40237(), which adds the 3D Model media type.
  *
- * Also mukurtu_core_update_40234(), which lets text formats embed it (#2810).
+ * Also mukurtu_core_update_40238(), which lets text formats embed it (#2810).
  *
- * @see mukurtu_core_update_40233()
- * @see mukurtu_core_update_40234()
+ * @see mukurtu_core_update_40237()
+ * @see mukurtu_core_update_40238()
  */
 #[Group('mukurtu_core')]
 class ThreeDModelUpdateTest extends ProtocolAwareEntityTestBase {
@@ -145,7 +145,7 @@ class ThreeDModelUpdateTest extends ProtocolAwareEntityTestBase {
    * The update adds the type, its storage, displays, tabs and permissions.
    */
   public function testUpdate(): void {
-    $this->assertSame('Added the 3D Model media type.', mukurtu_core_update_40233());
+    $this->assertSame('Added the 3D Model media type.', mukurtu_core_update_40237());
 
     $manager = \Drupal::entityDefinitionUpdateManager();
     $this->assertNotNull($manager->getFieldStorageDefinition('field_media_3d_model', 'media'));
@@ -184,7 +184,7 @@ class ThreeDModelUpdateTest extends ProtocolAwareEntityTestBase {
     $this->assertEmpty(array_filter($steward->getPermissions(), fn($p) => str_contains($p, '3d_model')));
 
     // Running it again changes nothing.
-    $this->assertNull(mukurtu_core_update_40233());
+    $this->assertNull(mukurtu_core_update_40237());
   }
 
   /**
@@ -193,7 +193,7 @@ class ThreeDModelUpdateTest extends ProtocolAwareEntityTestBase {
   public function testMissingFormModeIsSkipped(): void {
     EntityFormMode::load('media.bulk_edit')->delete();
 
-    $this->assertSame('Added the 3D Model media type.', mukurtu_core_update_40233());
+    $this->assertSame('Added the 3D Model media type.', mukurtu_core_update_40237());
 
     $this->assertNotNull(EntityFormDisplay::load('media.3d_model.default'));
     $this->assertNull(EntityFormDisplay::load('media.3d_model.bulk_edit'));
@@ -205,7 +205,7 @@ class ThreeDModelUpdateTest extends ProtocolAwareEntityTestBase {
   public function testRemovedWidgetIsLeftAlone(): void {
     EntityFormDisplay::load('node.page.default')->removeComponent('field_page_media_assets')->save();
 
-    mukurtu_core_update_40233();
+    mukurtu_core_update_40237();
 
     $this->assertNull(EntityFormDisplay::load('node.page.default')->getComponent('field_page_media_assets'));
   }
@@ -216,9 +216,9 @@ class ThreeDModelUpdateTest extends ProtocolAwareEntityTestBase {
    * A format a site narrowed, or left empty (every type), is left alone.
    */
   public function testEmbedFormats(): void {
-    // Before 40233 there is no media type to allow.
-    $this->assertNull(mukurtu_core_update_40234());
-    mukurtu_core_update_40233();
+    // Before 40237 there is no media type to allow.
+    $this->assertNull(mukurtu_core_update_40238());
+    mukurtu_core_update_40237();
 
     $formats = [
       'basic_html' => ['audio' => 'audio', 'document' => 'document', 'image' => 'image'],
@@ -242,14 +242,14 @@ class ThreeDModelUpdateTest extends ProtocolAwareEntityTestBase {
       ])->save();
     }
 
-    $this->assertSame('Allowed 3D models in editor media embeds.', mukurtu_core_update_40234());
+    $this->assertSame('Allowed 3D models in editor media embeds.', mukurtu_core_update_40238());
 
     $allowed = fn(string $id) => FilterFormat::load($id)->filters('media_embed')->getConfiguration()['settings']['allowed_media_types'];
     $this->assertSame(['3d_model' => '3d_model', 'audio' => 'audio', 'document' => 'document', 'image' => 'image'], $allowed('basic_html'));
     $this->assertSame(['image' => 'image'], $allowed('full_html'));
     $this->assertSame([], $allowed('restricted_html'));
 
-    $this->assertNull(mukurtu_core_update_40234(), 'A second run changed something.');
+    $this->assertNull(mukurtu_core_update_40238(), 'A second run changed something.');
   }
 
 }

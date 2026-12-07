@@ -44,7 +44,7 @@ class ThreeDModelImportExportUpdateTest extends MukurtuImportTestBase {
     require_once \Drupal::root() . '/' . $module_path . '/mukurtu_import.install';
 
     // The site as it was before the update: the media type exists (from
-    // mukurtu_core_update_40233()), the template and export maps don't.
+    // mukurtu_core_update_40237()), the template and export maps don't.
     MediaType::create([
       'id' => '3d_model',
       'label' => '3D Model',
@@ -137,14 +137,14 @@ class ThreeDModelImportExportUpdateTest extends MukurtuImportTestBase {
     $core_path = \Drupal::service('extension.list.module')->getPath('mukurtu_core');
     require_once $this->root . '/' . $core_path . '/mukurtu_core.install';
     $registry = \Drupal::service('update.update_hook_registry');
-    $registry->setInstalledVersion('mukurtu_core', 40232);
+    $registry->setInstalledVersion('mukurtu_core', 40236);
     $registry->setInstalledVersion('mukurtu_import', 40406);
 
     $graph = update_build_dependency_graph(update_get_update_function_list([
-      'mukurtu_core' => 40233,
+      'mukurtu_core' => 40237,
       'mukurtu_import' => 40408,
     ]));
-    $this->assertArrayHasKey('mukurtu_import_update_40408', $graph['mukurtu_core_update_40233']['edges'] ?? []);
+    $this->assertArrayHasKey('mukurtu_import_update_40408', $graph['mukurtu_core_update_40237']['edges'] ?? []);
   }
 
 }
