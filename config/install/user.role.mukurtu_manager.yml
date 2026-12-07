@@ -53,6 +53,7 @@ dependencies:
     - mukurtu_multipage_items
     - mukurtu_protocol
     - mukurtu_submissions
+    - mukurtu_workflows
     - node
     - og
     - paragraphs
@@ -87,7 +88,9 @@ permissions:
   - 'administer mukurtu_media configuration'
   - 'administer mukurtu media download settings'
   - 'administer mukurtu person role settings'
+  - 'administer mukurtu publishing workflows'
   - 'administer mukurtu submissions'
+  - 'administer workflows'
   - 'configure editable landing_page node layout overrides'
   - 'configure editable page node layout overrides'
   - 'create and edit custom blocks'

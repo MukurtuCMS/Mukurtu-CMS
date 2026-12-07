@@ -5,6 +5,8 @@
  * Install, update and uninstall functions for the mukurtu_workflows module.
  */
 
+use Drupal\user\Entity\Role;
+
 /**
  * Implements hook_schema().
  */
@@ -79,4 +81,18 @@ function mukurtu_workflows_schema(): array {
  */
 function mukurtu_workflows_update_last_removed(): int {
   return 40008;
+}
+
+/**
+ * Let Mukurtu managers manage publishing workflows.
+ */
+function mukurtu_workflows_update_40009(): string {
+  $role = Role::load('mukurtu_manager');
+  if (!$role) {
+    return 'No Mukurtu manager role found; no permissions changed.';
+  }
+  $role->grantPermission('administer mukurtu publishing workflows');
+  $role->grantPermission('administer workflows');
+  $role->save();
+  return 'Mukurtu managers can now open the Publishing workflow page and manage custom workflows.';
 }
