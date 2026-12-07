@@ -4784,7 +4784,7 @@ figure:has(> .media--3d-model-embed) > figcaption {
 .primary-nav__menu-link--level-2 {
   font-size: 16px;
   font-weight: normal;
-  line-height: var(--v-space-6xs);
+  line-height: 1.3;
 }
 
 html:not(.js) .primary-nav__menu--level-2 {
@@ -5118,7 +5118,8 @@ html:not(.js) .primary-nav__menu--level-2 {
     inset-block-start: 50%;
     inset-inline-start: 50%;
     inline-size: calc(100% + var(--v-space-4xxs));
-    block-size: var(--v-space-s);
+    /* Grow with labels that wrap to two lines. */
+    block-size: max(var(--v-space-s), 100% - 2 * var(--v-space-5xs));
     content: "";
     -webkit-transform: translate(-50%, -50%);
             transform: translate(-50%, -50%);
@@ -5177,6 +5178,10 @@ html:not(.js) .primary-nav__menu--level-2 {
     -webkit-box-align: stretch;
         -ms-flex-align: stretch;
             align-items: stretch;
+  }
+  body:not(.is-always-mobile-nav) .primary-nav__menu-link--level-1 {
+    /* Keep long labels that wrap to two lines reading as one block. */
+    line-height: 1.2;
   }
   body:not(.is-always-mobile-nav) .primary-nav__menu-item--level-1 {
     position: relative; /* Anchor secondary menu */
@@ -5274,7 +5279,7 @@ html:not(.js) .primary-nav__menu--level-2 {
             transform: none;
   }
   body:not(.is-always-mobile-nav) .primary-nav__menu-link--level-2 .primary-nav__menu-link-inner {
-    padding-block: var(--v-space-5xs);
+    padding-block: 0;
     padding-inline: 0;
   }
   body:not(.is-always-mobile-nav) {
