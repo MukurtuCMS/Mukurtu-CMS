@@ -1,5 +1,46 @@
 # Migrating from Mukurtu CMS version 3
 
+## Running the migration with Drush
+
+You can run the migration from the command line instead of the migration pages. The command runs the same steps, as user 1.
+
+1. Add the Mukurtu 3 database to `settings.php` as the `migrate` connection:
+
+   ```php
+   $databases['migrate']['default'] = [
+     'driver' => 'mysql',
+     'host' => 'localhost',
+     'database' => 'mukurtu3',
+     'username' => 'mukurtu3_user',
+     'password' => 'mukurtu3_password',
+     'prefix' => '',
+     'port' => 3306,
+   ];
+   ```
+
+2. Run the migration:
+
+   ```bash
+   drush mukurtu:migrate --public-files=/var/www/mukurtu3 --private-files=/var/www/mukurtu3-private
+   ```
+
+   - `--public-files`: the folder that contains the Mukurtu 3 public files folder. Usually the Mukurtu 3 Drupal root.
+   - `--private-files`: the Mukurtu 3 private files folder.
+   - `--no-landing-page`: don't create a landing page. By default, the migration creates a default landing page and sets it as the homepage when it succeeds, as the migration wizard does.
+   - `-y`: skip the confirmation when the site already has content.
+
+A large migration can run for hours, so run it inside `tmux` or `screen`. Then a dropped SSH connection doesn't stop it or leave it running out of sight.
+
+Only one run can happen at a time. If you start a second run, it stops with an error that names the process that's still running.
+
+If you start over by dropping and recreating the database, first make sure the earlier run has stopped:
+
+```bash
+pgrep -af drush
+```
+
+A run that's still going keeps writing into the new database. That causes errors like "Base table or view already exists" and "Duplicate entry", and migrations that depend on the failed ones are skipped.
+
 ## What will be migrated?
 - [Taxonomy Vocabularies](#taxonomy-vocabulary-mapping)
 - Communities

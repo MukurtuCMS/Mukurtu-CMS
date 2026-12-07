@@ -23,6 +23,7 @@ use Drupal\Core\File\FileSystemInterface;
 class Document extends Media implements DocumentInterface, CulturalProtocolControlledInterface, MukurtuThumbnailGenerationInterface, MukurtuFilenameGenerationInterface, PeopleInterface {
   use CulturalProtocolControlledTrait;
   use PeopleTrait;
+  use MediaThumbnailTrait;
 
   /**
    * {@inheritdoc}
@@ -225,19 +226,17 @@ class Document extends Media implements DocumentInterface, CulturalProtocolContr
           // Check if pdftotext exists.
           exec($cmd . ' 2>/dev/null', $output, $resultCode);
 
-          if ($resultCode == 127) {
-            // If pdftotext has not been installed, exit.
-            return;
+          // Skip extraction if pdftotext isn't installed, but not the rest
+          // of preSave().
+          if ($resultCode != 127) {
+            $cmd = 'pdftotext ' . escapeshellarg($full_path) . ' -';
+
+            exec($cmd, $output, $resultCode);
+
+            $extractedText = implode("\n", $output);
+
+            $this->field_extracted_text = $extractedText;
           }
-
-          // If pdftotext is installed, run exec() with it.
-          $cmd = 'pdftotext ' . escapeshellarg($full_path) . ' -';
-
-          exec($cmd, $output, $resultCode);
-
-          $extractedText = implode("\n", $output);
-
-          $this->field_extracted_text = $extractedText;
         }
       }
     }
@@ -259,12 +258,6 @@ class Document extends Media implements DocumentInterface, CulturalProtocolContr
       }
     }
 
-    // Set the 'thumbnail' field to our generated thumbnail.
-    $defaultThumb = $this->get('field_thumbnail')->getValue()[0]['target_id'] ?? NULL;
-    if ($defaultThumb) {
-      $this->set('thumbnail', ['target_id' => $defaultThumb]);
-    }
-
     // Auto-fill thumbnail alt text from the document name when it is empty.
     // Covers auto-generated thumbnails (add form, migrations) and existing
     // documents that were saved before alt text was required.
@@ -276,7 +269,10 @@ class Document extends Media implements DocumentInterface, CulturalProtocolContr
       ]);
     }
 
+    // Use the generated or uploaded thumbnail, with its alt text.
+    $this->setThumbnailFromUpload();
     parent::preSave($storage);
+    $this->ensureThumbnailAlt();
   }
 
   /**

@@ -43,3 +43,9 @@ bulk_step_focus:
     - core/drupal
     - core/once
     - mukurtu_v4/media-3d-model
+
+media-contextual-title:
+  js:
+    js/media-contextual-title.js: {}
+  dependencies:
+    - core/jquery

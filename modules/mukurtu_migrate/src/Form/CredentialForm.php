@@ -7,6 +7,7 @@ use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Database\Connection;
 use Drupal\Core\Database\Database;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\Render\Element;
 use Drupal\Core\State\StateInterface;
 use Drupal\Core\Site\Settings;
 use Drupal\Core\TempStore\PrivateTempStoreFactory;
@@ -282,6 +283,18 @@ class CredentialForm extends MukurtuMigrateFormBase {
       // Cut the trailing \Install from namespace.
       $database['namespace'] = substr($install_namespace, 0, strrpos($install_namespace, '\\'));
       $database['driver'] = $driver;
+
+      // Some driver fields are required only through #states, which nothing
+      // enforces once HTML5 validation is off (#2468). Without this check an
+      // empty field fails later, with a vague connection error. Fields
+      // without a #type are #states stubs for fields the driver lacks.
+      $settings = $form['database']['settings'][$driver] ?? [];
+      foreach (Element::children($settings) as $field) {
+        $element = $settings[$field];
+        if (!empty($element['#type']) && !empty($element['#states']['required']) && (string) ($database[$field] ?? '') === '') {
+          $this->errors[$driver . '][' . $field] = $this->t('@name field is required.', ['@name' => $element['#title'] ?? $field]);
+        }
+      }
 
       // Validate the driver settings and just end here if we have any issues.
       $connection = NULL;

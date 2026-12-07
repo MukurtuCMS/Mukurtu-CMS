@@ -1,6 +1,6 @@
 ## Theme Basics
 
-This is the default front-end theme for Mukurtu CMS. It is a standalone theme (`base theme: false`), not a base theme. Sub-theming it is possible but not yet documented.
+This is the default front-end theme for Mukurtu CMS. It is a standalone theme (`base theme: false`), not a base theme. To customize it, make a sub-theme. See [Sub-themes](#sub-themes).
 
 This theme uses a single directory component structure, which is based on how the components (or elements) of the site are organized. Each component receives its own directory, which contains any relevant template, Sass, or JavaScript files the component may utilize.
 
@@ -146,3 +146,36 @@ The form sets:
 - **Header background:** an optional header image, with light or dark text.
 
 The shipped palettes are `components/00-base/palettes/red-bone.scss` and `blue-gold.scss`. They set the `--brand-*` custom properties that the rest of the theme reads. The Custom palette writes the same properties to `public://mukurtu-design/custom-palette.css`.
+
+## Sub-themes
+
+You can make a sub-theme of this theme to add your own templates and styles. Mukurtu updates replace this theme's files, so make your changes in a sub-theme instead of editing this theme.
+
+To make a sub-theme:
+
+1. In `web/themes/custom`, create a folder named after your theme's machine name, such as `my_theme`.
+2. In that folder, create `my_theme.info.yml`:
+
+   ```yaml
+   name: 'My theme'
+   type: theme
+   base theme: mukurtu_v4
+   core_version_requirement: ^11
+   regions:
+     user_menu: 'User menu'
+     header: 'Header'
+     breadcrumb: 'Breadcrumb'
+     highlighted: 'Highlighted'
+     help: 'Help'
+     page_title: 'Page Title'
+     sidebar_first: 'Left sidebar'
+     content: 'Content'
+     sidebar_second: 'Right sidebar'
+     footer: 'Footer'
+   ```
+
+   Copy the `regions` list from `mukurtu_v4.info.yml`. Sub-themes don't inherit regions, so if you leave them out, blocks placed in those regions don't appear.
+3. Go to **Appearance**, find your theme, and click **Install and set as default**.
+4. In your theme's settings, upload your logo again. Each theme has its own logo and favicon, so your sub-theme doesn't use the ones set for Mukurtu's theme. The palette and backgrounds in **Design settings** apply to your sub-theme too.
+
+When you install your sub-theme, Drupal copies Mukurtu's blocks to it, and the copies use Mukurtu's block templates. To change one, copy the template to your theme's `templates` folder and rename it to match your block. For example, rename `block--mukurtu-v4-main-menu.html.twig` to `block--my-theme-main-menu.html.twig`.
