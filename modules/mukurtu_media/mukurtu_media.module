@@ -28,8 +28,12 @@ use Drupal\mukurtu_media\Entity\Video;
 use Drupal\mukurtu_media\Entity\ExternalEmbed;
 use Drupal\mukurtu_media\Form\ExternalEmbedForm;
 use Drupal\mukurtu_media\Form\MukurtuFileUploadForm;
+use Drupal\mukurtu_media\ModelViewer;
+use Drupal\mukurtu_media\ThreeDModelThumbnailCapture;
 use Drupal\mukurtu_media\Form\SoundCloudAddForm;
 use Drupal\mukurtu_media\Entity\SoundCloud;
+use Drupal\mukurtu_media\Entity\ThreeDModel;
+use Drupal\mukurtu_media\ModelConversion\ModelConversionException;
 use Drupal\taxonomy\Entity\Term;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -58,6 +62,9 @@ function mukurtu_media_entity_bundle_info_alter(array &$bundles): void
   }
   if (isset($bundles['media']['soundcloud'])) {
     $bundles['media']['soundcloud']['class'] = SoundCloud::class;
+  }
+  if (isset($bundles['media']['3d_model'])) {
+    $bundles['media']['3d_model']['class'] = ThreeDModel::class;
   }
 }
 
@@ -97,6 +104,14 @@ function mukurtu_media_theme(): array {
         'tracks' => [],
       ],
     ],
+    'mukurtu_3d_model_capture' => [
+      'variables' => [
+        'media_url' => NULL,
+        'model_format' => NULL,
+        'name' => '',
+        'model_a11y' => '',
+      ],
+    ],
   ];
 }
 
@@ -112,6 +127,7 @@ function mukurtu_media_entity_field_storage_info(EntityTypeInterface $entity_typ
     $fields += RemoteVideo::bundleFieldDefinitions($entity_type, 'remote_video', []);
     $fields += SoundCloud::bundleFieldDefinitions($entity_type, 'soundcloud', []);
     $fields += Video::bundleFieldDefinitions($entity_type, 'video', []);
+    $fields += ThreeDModel::bundleFieldDefinitions($entity_type, '3d_model', []);
     return $fields;
   }
 }
@@ -171,6 +187,13 @@ function mukurtu_media_preprocess_entity_add_list(&$variables) {
       'label' => t('Bulk upload videos'),
       'description' => t('Upload multiple video files at once.'),
     ],
+    'bulk_upload_3d_model' => [
+      'bundle' => '3d_model',
+      'route' => 'mukurtu_media.bulk_upload',
+      'params' => ['media_type' => '3d_model'],
+      'label' => t('Bulk upload 3D models'),
+      'description' => t('Upload multiple 3D models at once.'),
+    ],
     'bulk_create_remote_video' => [
       'bundle' => 'remote_video',
       'route' => 'mukurtu_media.bulk_create',
@@ -209,6 +232,7 @@ function mukurtu_media_preprocess_entity_add_list(&$variables) {
     'remote_video' => 'bulk_create_remote_video',
     'soundcloud'   => 'bulk_create_soundcloud',
     'video'        => 'bulk_upload_video',
+    '3d_model'     => 'bulk_upload_3d_model',
   ];
 
   $ordered = [];
@@ -248,6 +272,159 @@ function mukurtu_media_form_media_external_embed_add_form_alter(&$form, FormStat
  */
 function mukurtu_media_form_media_external_embed_edit_form_alter(&$form, FormStateInterface $form_state, $form_id) {
   $form['field_thumbnail']['widget'][0]['#process'][] = 'mukurtu_media_thumbnail_alt_process';
+}
+
+/**
+ * Implements hook_form_FORM_ID_alter().
+ */
+function mukurtu_media_form_media_3d_model_add_form_alter(&$form, FormStateInterface $form_state, $form_id) {
+  mukurtu_media_3d_model_form_alter($form);
+}
+
+/**
+ * Implements hook_form_FORM_ID_alter().
+ */
+function mukurtu_media_form_media_3d_model_edit_form_alter(&$form, FormStateInterface $form_state, $form_id) {
+  mukurtu_media_3d_model_form_alter($form);
+}
+
+/**
+ * Says when the server couldn't convert the model in the file widget (#2885).
+ *
+ * Part of the widget, so uploading another file takes it away.
+ *
+ * @see \Drupal\mukurtu_media\ModelConversion\ThreeDModelConversion
+ */
+function mukurtu_media_3d_model_conversion_note_process(array &$element, FormStateInterface $form_state, array &$complete_form): array {
+  $fid = $element['#value']['fids'][0] ?? NULL;
+  $reason = $fid ? (\Drupal::service('mukurtu_media.3d_model_conversion')->status((int) $fid)['reason'] ?? NULL) : NULL;
+  // Only a model that took too long can still be shown: the browser can't
+  // read a damaged file or a splat either.
+  $notes = [
+    ModelConversionException::DAMAGED => t("This 3D model couldn't be converted for faster viewing. The file may be damaged or incomplete."),
+    ModelConversionException::UNSUPPORTED => t("This 3D model couldn't be converted for faster viewing. Gaussian splat files aren't supported."),
+    ModelConversionException::TIME => t("This 3D model couldn't be converted for faster viewing. Converting it took too long. Each visitor's browser converts it instead, which can be slow for large files."),
+  ];
+  if (isset($notes[$reason])) {
+    $element['conversion_note'] = [
+      '#type' => 'html_tag',
+      '#tag' => 'p',
+      '#value' => $notes[$reason],
+      '#attributes' => ['class' => ['form-item__description', 'media-3d-model-conversion-note']],
+      '#weight' => 100,
+    ];
+  }
+  return $element;
+}
+
+/**
+ * Shared alterations for the 3D Model add and edit forms.
+ *
+ * Greys out other file types in the OS file picker, fills in the name from
+ * the model's file name, and fills in the thumbnail's alt text on upload.
+ * There is no thumbnail to generate.
+ */
+function mukurtu_media_3d_model_form_alter(array &$form): void {
+  if (isset($form['field_media_3d_model']['widget'][0])) {
+    $widget = &$form['field_media_3d_model']['widget'][0];
+    if (!empty($widget['#upload_validators']['FileExtension']['extensions'])) {
+      $ext = $widget['#upload_validators']['FileExtension']['extensions'];
+      $widget['#accept'] = '.' . implode(',.', array_filter(explode(' ', $ext)));
+    }
+    $widget['#process'][] = 'mukurtu_media_refresh_media_process';
+    $widget['#process'][] = 'mukurtu_media_3d_model_conversion_note_process';
+    unset($widget);
+  }
+  if (isset($form['field_thumbnail']['widget'][0])) {
+    $form['field_thumbnail']['widget'][0]['#process'][] = 'mukurtu_media_thumbnail_alt_process';
+  }
+
+  // Capturing the thumbnail from the viewer (#2809). The viewer is part of
+  // the model's file widget, so it changes when the model is uploaded or
+  // removed. The capture goes in a hidden field outside that widget. The
+  // viewer's template is mukurtu_v4's, which Twig only finds when that theme
+  // is installed.
+  if (isset($form['field_media_3d_model']['widget'][0], $form['field_thumbnail']['widget'][0]) && isset($form['actions']['submit']['#submit']) && \Drupal::service('theme_handler')->themeExists('mukurtu_v4')) {
+    $form['field_media_3d_model']['widget'][0]['#process'][] = 'mukurtu_media_3d_model_capture_process';
+    $form['thumbnail_capture'] = [
+      '#type' => 'hidden',
+      '#default_value' => '',
+      '#attributes' => ['data-mukurtu-3d-capture-value' => ''],
+    ];
+    $form['#validate'][] = 'mukurtu_media_3d_model_capture_validate';
+    $submit = &$form['actions']['submit']['#submit'];
+    $save = array_search('::save', $submit, TRUE);
+    array_splice($submit, $save === FALSE ? count($submit) : $save, 0, ['mukurtu_media_3d_model_capture_submit']);
+    unset($submit);
+  }
+}
+
+/**
+ * Process callback: shows the 3D model's viewer, for capturing a thumbnail.
+ *
+ * Shown once a model is uploaded, including before the media is saved: core
+ * lets the person who uploaded a file view it.
+ */
+function mukurtu_media_3d_model_capture_process(array &$element, FormStateInterface $form_state, array &$complete_form): array {
+  $file = reset($element['#files']);
+  if (!$file instanceof FileInterface) {
+    return $element;
+  }
+  $media = $form_state->getFormObject()->getEntity();
+  // The saved model, as the server converted it (#2885), so the browser
+  // needn't. A model just uploaded isn't converted yet.
+  $converted = $media instanceof ThreeDModel && $media->get('field_media_3d_model')->target_id == $file->id()
+    ? $media->get(ThreeDModel::CONVERTED_FIELD)->entity
+    : NULL;
+  $model = $converted instanceof FileInterface ? $converted : $file;
+  $element['thumbnail_capture'] = [
+    '#theme' => 'mukurtu_3d_model_capture',
+    '#media_url' => \Drupal::service('file_url_generator')->generateString($model->getFileUri()),
+    '#model_format' => ModelViewer::convertedFormat($model->getFileUri()),
+    // Not label(), which is a machine string for media without a name yet.
+    '#name' => $media->get('name')->value ?: $file->getFilename(),
+    '#model_a11y' => ModelViewer::a11y(),
+    '#weight' => 100,
+    '#attached' => ['library' => ['mukurtu_media/3d-model-thumbnail-capture']],
+  ];
+  ModelViewer::attach($element['thumbnail_capture']['#attached']);
+  return $element;
+}
+
+/**
+ * Form validation handler: checks a thumbnail captured from the viewer.
+ */
+function mukurtu_media_3d_model_capture_validate(array &$form, FormStateInterface $form_state): void {
+  // Validation also runs on the form's uploads and Remove buttons, and form
+  // state is kept between those requests, so a capture checked then would
+  // otherwise still be saved after the editor dropped it.
+  $form_state->set('mukurtu_3d_model_capture', NULL);
+  $value = (string) $form_state->getValue('thumbnail_capture');
+  if ($value === '') {
+    return;
+  }
+  $png = ThreeDModelThumbnailCapture::decode($value);
+  if ($png === NULL) {
+    $form_state->setErrorByName('thumbnail_capture', t("The captured thumbnail couldn't be saved. Try again, or upload a thumbnail."));
+    return;
+  }
+  $form_state->set('mukurtu_3d_model_capture', $png);
+}
+
+/**
+ * Form submission handler: makes a captured view the 3D model's thumbnail.
+ *
+ * Runs before the media is saved, so ThreeDModel::preSave() uses it.
+ */
+function mukurtu_media_3d_model_capture_submit(array &$form, FormStateInterface $form_state): void {
+  $png = $form_state->get('mukurtu_3d_model_capture');
+  $media = $form_state->getFormObject()->getEntity();
+  if ($png === NULL || !$media instanceof ThreeDModel) {
+    return;
+  }
+  if (!ThreeDModelThumbnailCapture::save($png, $media)) {
+    \Drupal::messenger()->addError(t("The captured thumbnail couldn't be saved. Try again, or upload a thumbnail."));
+  }
 }
 
 /**
@@ -1009,7 +1186,7 @@ function mukurtu_media_form_alter(array &$form, FormStateInterface $form_state, 
   // The edit button URL includes ?mukurtu_modal=1. This parameter persists
   // when Drupal's AJAX JS swaps _wrapper_format from drupal_modal to
   // drupal_ajax on form submit, giving a stable signal across both requests.
-  $mukurtu_bundles = ['video', 'audio', 'image', 'document', 'remote_video', 'external_embed', 'soundcloud'];
+  $mukurtu_bundles = ['video', 'audio', 'image', 'document', 'remote_video', 'external_embed', 'soundcloud', '3d_model'];
   $pattern = '/^media_(' . implode('|', $mukurtu_bundles) . ')_edit_form$/';
   if (preg_match($pattern, $form_id) && \Drupal::request()->query->get('mukurtu_modal')) {
     unset($form['actions']['delete']);
