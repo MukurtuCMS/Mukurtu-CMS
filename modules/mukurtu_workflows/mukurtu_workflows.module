@@ -153,6 +153,7 @@ function mukurtu_workflows_transition_permissions_element(WorkflowInterface $wor
     foreach ($transitions as $transition_id => $transition) {
       $element[$key][$transition_id]['transition'] = [
         '#plain_text' => $transition->label(),
+        '#wrapper_attributes' => ['header' => TRUE, 'scope' => 'row'],
       ];
       $permission = TransitionPermissions::permission((string) $workflow->id(), (string) $transition_id);
       foreach ($roles as $role_id => $role) {

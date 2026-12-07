@@ -158,6 +158,9 @@ class TransitionPermissionsTest extends KernelTestBase {
     $this->assertSame('Protocol Steward: Publish', (string) $grid['protocol']['publish']['protocol-protocol-protocol_steward']['#title']);
     $this->assertTrue($grid['protocol']['publish']['protocol-protocol-protocol_steward']['#default_value']);
     $this->assertFalse($grid['site']['publish']['authenticated']['#default_value']);
+    $html = (string) \Drupal::service('renderer')->renderInIsolation($grid['protocol']);
+    $this->assertStringContainsString('<caption>Protocol roles</caption>', $html);
+    $this->assertMatchesRegularExpression('#<th[^>]*scope="row"[^>]*>\s*Publish\s*</th>#', $html);
     $this->assertArrayNotHasKey('anonymous', $grid['site']['publish']);
     $this->assertArrayNotHasKey('administrator', $grid['site']['publish']);
 
