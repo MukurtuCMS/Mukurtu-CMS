@@ -179,7 +179,7 @@ class WorkflowSettingsForm extends FormBase {
     ];
 
     $form['actions']['#type'] = 'actions';
-    $form['actions']['confirm'] = [
+    $form['actions']['submit'] = [
       '#type' => 'submit',
       '#value' => $this->t('Switch workflow'),
       '#button_type' => 'primary',
