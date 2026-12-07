@@ -13,6 +13,7 @@ use Drupal\media\Entity\Media;
 use Drupal\media\Entity\MediaType;
 use Drupal\mukurtu_media\Entity\ThreeDModel;
 use Drupal\mukurtu_media\MediaTypeExtensions;
+use Drupal\mukurtu_media\ModelViewer;
 use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Route;
@@ -87,7 +88,7 @@ class ThreeDModelTest extends ProtocolAwareEntityTestBase {
   }
 
   /**
-   * The bundle gets its class and a GLB source field, with no USDZ field.
+   * The bundle gets its class and a source field for GLB, PLY and STL.
    */
   public function testBundleClassAndFields(): void {
     $media = Media::create(['bundle' => '3d_model', 'name' => 'Basket']);
@@ -96,7 +97,7 @@ class ThreeDModelTest extends ProtocolAwareEntityTestBase {
 
     $model = $media->getFieldDefinition('field_media_3d_model');
     $this->assertSame('file', $model->getType());
-    $this->assertSame('glb', $model->getSetting('file_extensions'));
+    $this->assertSame('glb ply stl', $model->getSetting('file_extensions'));
     $this->assertSame('private', $model->getSetting('uri_scheme'));
     $this->assertTrue($model->isRequired());
 
@@ -109,21 +110,54 @@ class ThreeDModelTest extends ProtocolAwareEntityTestBase {
   }
 
   /**
-   * Bulk upload and submissions recognize a GLB file as a 3D model (#2810).
+   * Bulk upload and submissions recognize each 3D model format (#2810).
    */
   public function testBulkUploadType(): void {
     $this->assertSame('3d_model', MediaTypeExtensions::bundleForFilename('Basket.GLB'));
+    $this->assertSame('3d_model', MediaTypeExtensions::bundleForFilename('scan.ply'));
+    $this->assertSame('3d_model', MediaTypeExtensions::bundleForFilename('print.stl'));
     $this->assertSame('field_media_3d_model', MediaTypeExtensions::SUPPORTED_TYPES['3d_model']['field']);
     $this->assertSame('private', MediaTypeExtensions::SUPPORTED_TYPES['3d_model']['uri_scheme']);
     $this->assertNull(MediaTypeExtensions::bundleForFilename('basket.usdz'));
   }
 
   /**
-   * GLB files get a real MIME type, which core doesn't know.
+   * GLB and STL files get their real MIME types.
+   *
+   * Core doesn't know GLB, and gives STL a certificate trust list's type.
    */
   public function testMimeTypes(): void {
     $guesser = \Drupal::service('file.mime_type.guesser');
     $this->assertSame('model/gltf-binary', $guesser->guessMimeType('basket.glb'));
+    $this->assertSame('model/stl', $guesser->guessMimeType('print.STL'));
+  }
+
+  /**
+   * Only formats the viewer can't read are converted (#2811).
+   */
+  public function testConvertedFormat(): void {
+    $this->assertSame('ply', ModelViewer::convertedFormat('private://2026-12/scan.PLY'));
+    $this->assertSame('stl', ModelViewer::convertedFormat('print.stl'));
+    $this->assertNull(ModelViewer::convertedFormat('private://2026-12/basket.glb'));
+    $this->assertNull(ModelViewer::convertedFormat('no-extension'));
+
+    // Every converted format is one a 3D model can be uploaded in.
+    $this->assertSame([], array_diff(ModelViewer::CONVERTED_EXTENSIONS, explode(' ', ThreeDModel::MODEL_EXTENSIONS)));
+
+    // The viewer gets the format of a model it can't read, and none for GLB.
+    foreach (['scan.ply' => 'ply', 'print.stl' => 'stl', 'basket.glb' => NULL] as $filename => $format) {
+      $file = File::create(['uri' => 'public://' . $filename, 'filename' => $filename, 'status' => 1]);
+      $file->save();
+      $media = Media::create([
+        'bundle' => '3d_model',
+        'name' => $filename,
+        'field_media_3d_model' => ['target_id' => $file->id()],
+      ]);
+      $media->save();
+      $variables = ['media' => $media];
+      mukurtu_v4_model_3d_viewer_variables($variables);
+      $this->assertSame($format, $variables['model_format'], $filename);
+    }
   }
 
   /**
@@ -222,7 +256,13 @@ class ThreeDModelTest extends ProtocolAwareEntityTestBase {
     $settings = $variables['#attached']['drupalSettings']['mukurtuModelViewer'];
     $this->assertStringEndsWith('/libraries/model-viewer/draco/', $settings['dracoDecoderLocation']);
     $this->assertStringEndsWith('/libraries/model-viewer/basis/', $settings['ktx2TranscoderLocation']);
+    $this->assertStringEndsWith('/libraries/model-viewer/meshopt/meshopt_decoder.js', $settings['meshoptDecoderLocation']);
+    $this->assertStringEndsWith('/libraries/model-viewer/model-3d-convert.min.js', $settings['converter']);
     $this->assertStringNotContainsString('gstatic', $settings['dracoDecoderLocation'] . $settings['ktx2TranscoderLocation']);
+    // The theme's build makes the files these point to.
+    $theme = \Drupal::service('extension.list.theme')->getPath('mukurtu_v4');
+    $this->assertFileExists("$theme/libraries/model-viewer/meshopt/meshopt_decoder.js");
+    $this->assertFileExists("$theme/libraries/model-viewer/model-3d-convert.min.js");
   }
 
   /**

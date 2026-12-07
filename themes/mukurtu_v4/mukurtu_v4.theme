@@ -860,6 +860,11 @@ function mukurtu_v4_model_3d_viewer_variables(array &$variables): void {
   $is_icon = $thumbnail && $thumbnail->getFileUri() === $media->getSource()->getMetadata($media, 'thumbnail_uri');
   $variables['model_poster_url'] = ($thumbnail && !$is_icon) ? MukurtuV4FileUrl::fromFile($thumbnail) : NULL;
 
+  // A model the viewer can't read is converted when it's shown.
+  $fid = $media->getSource()->getSourceFieldValue($media);
+  $file = $fid ? File::load($fid) : NULL;
+  $variables['model_format'] = $file ? ModelViewer::convertedFormat($file->getFileUri()) : NULL;
+
   $variables['model_a11y'] = ModelViewer::a11y();
   ModelViewer::attach($variables['#attached']);
 }

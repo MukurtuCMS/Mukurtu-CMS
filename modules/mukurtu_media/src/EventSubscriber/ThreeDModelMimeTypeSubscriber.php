@@ -8,7 +8,7 @@ use Drupal\Core\File\Event\MimeTypeMapLoadedEvent;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 /**
- * Adds MIME types for 3D model files, which core doesn't know.
+ * Adds MIME types for 3D model files, which core doesn't know or gets wrong.
  *
  * Without them, uploaded models are stored and served as
  * application/octet-stream.
@@ -17,9 +17,13 @@ final class ThreeDModelMimeTypeSubscriber implements EventSubscriberInterface {
 
   /**
    * MIME types keyed by file extension.
+   *
+   * Core maps stl to a certificate trust list's type. PLY has no registered
+   * type, so it stays application/octet-stream.
    */
   public const MIME_TYPES = [
     'glb' => 'model/gltf-binary',
+    'stl' => 'model/stl',
   ];
 
   /**
