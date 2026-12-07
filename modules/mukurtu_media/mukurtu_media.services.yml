@@ -12,6 +12,10 @@ services:
     arguments: ['@mukurtu_media.create_notice', '@current_user', '@current_route_match', '@messenger']
     tags:
       - { name: event_subscriber }
+  mukurtu_media.3d_model_mime_type_subscriber:
+    class: Drupal\mukurtu_media\EventSubscriber\ThreeDModelMimeTypeSubscriber
+    tags:
+      - { name: event_subscriber }
   mukurtu_media.route_subscriber:
     class: Drupal\mukurtu_media\Routing\RouteSubscriber
     tags:
@@ -23,3 +27,8 @@ services:
   logger.channel.mukurtu_media:
     parent: logger.channel_base
     arguments: ['mukurtu_media']
+  mukurtu_media.3d_model_conversion:
+    class: Drupal\mukurtu_media\ModelConversion\ThreeDModelConversion
+    arguments: ['@entity_type.manager', '@file_system', '@queue', '@keyvalue', '@lock', '@logger.channel.mukurtu_media']
+    tags:
+      - { name: needs_destruction }
