@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mukurtu_notifications\Kernel;
 
+use Drupal\Component\Serialization\Yaml;
 use Drupal\comment\CommentInterface;
 use Drupal\comment\Entity\Comment;
 use Drupal\comment\Tests\CommentTestTrait;
@@ -37,8 +38,12 @@ class CommentPendingManagerRecipientsTest extends KernelTestBase {
   use CommentTestTrait;
 
   /**
-   * Disabled for the same pre-existing message_ui '#group' schema issue
-   * described in NewAccountCreatedRecipientsTest.
+   * Disabled because contrib config fails strict schema checks.
+   *
+   * Installing og's flag.flag.email_og fails on a missing
+   * flagTypeConfig.i18n schema, and message_ui writes a '#group' key with no
+   * schema (see NewAccountCreatedRecipientsTest). Neither is caused by this
+   * test.
    *
    * {@inheritdoc}
    */
@@ -76,7 +81,6 @@ class CommentPendingManagerRecipientsTest extends KernelTestBase {
     'user',
     'views',
     'workflows',
-    'mukurtu_collection',
     'mukurtu_core',
     'mukurtu_notifications',
     'mukurtu_protocol',
@@ -126,31 +130,24 @@ class CommentPendingManagerRecipientsTest extends KernelTestBase {
 
     \Drupal::service(NodeAccessRebuild::class)->rebuild();
 
-    // Only the two templates and fields mukurtu_notifications_comment_insert()
-    // uses; see NewAccountCreatedRecipientsTest for why the module's own
-    // config isn't installed.
-    foreach (['mukurtu_protocol_comment', 'mukurtu_protocol_comment_pending'] as $template) {
-      MessageTemplate::create(['template' => $template, 'label' => $template])->save();
-    }
-    $fields = [
-      'field_item' => ['type' => 'entity_reference', 'settings' => ['target_type' => 'node']],
-      'field_user' => ['type' => 'entity_reference', 'settings' => ['target_type' => 'user']],
-      'field_title' => ['type' => 'string', 'settings' => []],
-      'field_content_type' => ['type' => 'string', 'settings' => []],
+    // Saving nodes, memberships, and comments all fire notifications, so every
+    // message template and message field is needed. Load them straight from
+    // the module's config/install, skipping its entity form and view displays;
+    // see NewAccountCreatedRecipientsTest for why installConfig() can't be
+    // used for this module.
+    $config_dir = $module_path . '/config/install';
+    $prefixes = [
+      'message.template.' => MessageTemplate::class,
+      'field.storage.message.' => FieldStorageConfig::class,
+      'field.field.message.' => FieldConfig::class,
     ];
-    foreach ($fields as $name => $definition) {
-      FieldStorageConfig::create([
-        'field_name' => $name,
-        'entity_type' => 'message',
-      ] + $definition)->save();
-      foreach (['mukurtu_protocol_comment', 'mukurtu_protocol_comment_pending'] as $template) {
-        FieldConfig::create([
-          'field_name' => $name,
-          'entity_type' => 'message',
-          'bundle' => $template,
-        ])->save();
+    foreach ($prefixes as $prefix => $class) {
+      foreach (glob($config_dir . '/' . $prefix . '*.yml') as $file) {
+        $class::create(Yaml::decode(file_get_contents($file)))->save();
       }
     }
+    mukurtu_notifications_create_field_protocol();
+    mukurtu_notifications_create_field_community_ref();
 
     Og::addGroup('community', 'community');
     Og::addGroup('protocol', 'protocol');
@@ -175,7 +172,7 @@ class CommentPendingManagerRecipientsTest extends KernelTestBase {
     $stewardRole->setGroupBundle('protocol');
     $stewardRole->save();
 
-    // uid 1, which CulturalProtocolItem::preSave() exempts from its "can the
+    // The owner is uid 1, which CulturalProtocolItem::preSave() exempts from its "can the
     // saving user apply this protocol" check. Also returned by
     // mukurtu_core_get_manager_role_uids(), so it's expected among the
     // recipients of pending notices below.
@@ -253,8 +250,9 @@ class CommentPendingManagerRecipientsTest extends KernelTestBase {
   }
 
   /**
-   * A pending comment notifies managers and Administrators who can view the
-   * content, and no one else beyond the commenter and stewards.
+   * A pending comment notifies managers and Administrators who can view it.
+   *
+   * No one else is notified beyond the commenter and protocol stewards.
    */
   public function testPendingCommentNotifiesManagersWhoCanView(): void {
     $memberManager = $this->createUser('member_manager', ['mukurtu_manager']);
