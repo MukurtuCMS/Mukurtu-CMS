@@ -84,7 +84,7 @@ class WorkflowSettingsAccessTest extends KernelTestBase {
       'type' => 'content_moderation',
     ])->save();
 
-    // uid 1 bypasses every access check, so use it up first.
+    // The first user is uid 1, which bypasses every access check.
     User::create(['name' => 'uid_one'])->save();
 
     Role::create(['id' => 'authenticated', 'label' => 'Authenticated'])->save();
