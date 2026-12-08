@@ -5,6 +5,7 @@
  * Install functions for the Mukurtu Bot Protection module.
  */
 
+use Drupal\captcha\Constants\CaptchaConstants;
 use Drupal\captcha\Entity\CaptchaPoint;
 
 /**
@@ -30,10 +31,14 @@ function mukurtu_bot_protection_install($is_syncing) {
   // module's own shipped default. reCAPTCHA and Turnstile require an admin
   // to supply external credentials, so they must never be active out of
   // the box. Likewise assert that CAPTCHA is not added to every form; only
-  // the CAPTCHA points enabled above should show a challenge.
+  // the CAPTCHA points enabled above should show a challenge. Persistence
+  // must be "always": with "skip once solved per form instance", a solved
+  // challenge disappears when the form fails for another reason (such as a
+  // wrong password), and the next submission fails with no challenge shown.
   \Drupal::configFactory()->getEditable('captcha.settings')
     ->set('default_challenge', 'altcha/ALTCHA')
     ->set('enable_globally', 0)
+    ->set('persistence', CaptchaConstants::CAPTCHA_PERSISTENCE_SHOW_ALWAYS)
     ->save();
 
   // Honeypot needs no external credentials either, so protect the same
@@ -79,4 +84,19 @@ function mukurtu_bot_protection_update_40002() {
   }
   $config->set('enable_globally', 0)->save();
   return t('Turned off "Add CAPTCHA challenges on all forms." CAPTCHA still protects the login, registration, and password reset forms.');
+}
+
+/**
+ * Show the CAPTCHA again after a failed login attempt.
+ */
+function mukurtu_bot_protection_update_40003() {
+  $config = \Drupal::configFactory()->getEditable('captcha.settings');
+  // Only "skip once solved per form instance" hides the challenge after a
+  // failed attempt and then rejects the next submission. Any other value is
+  // either already "always" or an admin's deliberate choice.
+  if ((int) $config->get('persistence') !== CaptchaConstants::CAPTCHA_PERSISTENCE_SKIP_ONCE_SUCCESSFUL_PER_FORM_INSTANCE) {
+    return NULL;
+  }
+  $config->set('persistence', CaptchaConstants::CAPTCHA_PERSISTENCE_SHOW_ALWAYS)->save();
+  return t('Set CAPTCHA to show a challenge on every attempt, so the login, registration, and password reset forms show it again after a failed attempt.');
 }
