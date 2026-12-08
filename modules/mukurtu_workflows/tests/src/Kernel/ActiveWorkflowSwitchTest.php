@@ -13,6 +13,8 @@ use Drupal\mukurtu_workflows\Form\WorkflowSettingsForm;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\node\NodeInterface;
+use Drupal\og\Entity\OgRole;
+use Drupal\og\Og;
 use Drupal\user\Entity\Role;
 use Drupal\user\Entity\User;
 use Drupal\workflows\Entity\Workflow;
@@ -35,9 +37,12 @@ class ActiveWorkflowSwitchTest extends KernelTestBase {
     'content_moderation',
     'field',
     'file',
+    'geofield',
     'image',
     'language',
+    'leaflet',
     'media',
+    'mukurtu_core',
     'mukurtu_protocol',
     'mukurtu_workflows',
     'mukurtu_workflows_test',
@@ -189,6 +194,66 @@ class ActiveWorkflowSwitchTest extends KernelTestBase {
 
     $this->assertEqualsCanonicalizing(['article', 'thing'], $this->bundles('mukurtu_default_content_workflow'));
     $this->assertSame([], $this->bundles('custom'));
+  }
+
+  /**
+   * Switching gives the new workflow's unused transitions the old grants.
+   *
+   * A workflow made with "Create new workflow" has no transition grants, so
+   * without this only Administrators could save content once it's active.
+   */
+  public function testSwitchCopiesGrantsToUngrantedTransitions(): void {
+    // What "Create new workflow" makes (draft, published, create_new_draft,
+    // publish), plus the Archived state an active workflow needs.
+    $workflow = Workflow::create(['id' => 'custom', 'label' => 'Custom', 'type' => 'content_moderation']);
+    $type_settings = $workflow->getTypePlugin()->getConfiguration();
+    $type_settings['states']['archived'] = [
+      'label' => 'Archived',
+      'weight' => 5,
+      'published' => FALSE,
+      'default_revision' => TRUE,
+    ];
+    $type_settings['transitions']['archive'] = [
+      'label' => 'Archive',
+      'from' => ['published'],
+      'to' => 'archived',
+      'weight' => 5,
+    ];
+    $workflow->set('type_settings', $type_settings);
+    $workflow->save();
+
+    Og::addGroup('protocol', 'protocol');
+    $steward = OgRole::create([
+      'name' => 'protocol_steward',
+      'label' => 'Protocol Steward',
+      'permissions' => ['use mukurtu_editorial_workflow transition publish'],
+    ]);
+    $steward->setGroupType('protocol');
+    $steward->setGroupBundle('protocol');
+    $steward->save();
+    $authenticated = Role::load('authenticated');
+    $authenticated->grantPermission('use mukurtu_editorial_workflow transition save_draft');
+    $authenticated->grantPermission('use mukurtu_editorial_workflow transition restore');
+    $authenticated->grantPermission('use mukurtu_editorial_workflow transition archive');
+    $authenticated->save();
+    // In the new workflow, someone can already archive.
+    Role::create(['id' => 'editor', 'label' => 'Editor'])
+      ->grantPermission('use custom transition archive')
+      ->save();
+
+    $this->submitSettings('custom');
+
+    $role = fn (string $id, string $type = 'user_role') => \Drupal::entityTypeManager()->getStorage($type)->loadUnchanged($id);
+    // Matched by states: both go to Draft and can start from Draft.
+    $this->assertTrue($role('authenticated')->hasPermission('use custom transition create_new_draft'));
+    // Matched by machine name, for a protocol role.
+    $this->assertTrue($role('protocol-protocol-protocol_steward', 'og_role')->hasPermission('use custom transition publish'));
+    $this->assertFalse($role('authenticated')->hasPermission('use custom transition publish'));
+    // Archive already had a grant, so it isn't copied.
+    $this->assertFalse($role('authenticated')->hasPermission('use custom transition archive'));
+    $this->assertSame(['use custom transition archive'], $role('editor')->getPermissions());
+    // The outgoing workflow keeps its grants.
+    $this->assertTrue($role('authenticated')->hasPermission('use mukurtu_editorial_workflow transition save_draft'));
   }
 
   /**

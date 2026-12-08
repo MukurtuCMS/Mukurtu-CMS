@@ -95,11 +95,24 @@ function mukurtu_workflows_account_is_administrator(AccountInterface $account): 
 /**
  * Implements hook_form_workflow_edit_form_alter().
  *
+ * - Replaces core's "This workflow applies to" table with a pointer to
+ *   Publishing workflow, which assigns content types (#2906); see
+ *   \Drupal\mukurtu_workflows\Routing\RouteSubscriber for its "Select" pages.
  * - Adds the Transition permissions grid, for users who can change role
  *   permissions.
  * - Redirects back to the Mukurtu workflow settings page after saving.
  */
 function mukurtu_workflows_form_workflow_edit_form_alter(array &$form, FormStateInterface $form_state, string $form_id): void {
+  if (isset($form['type_settings']['entity_types_container']['entity_types'])) {
+    $form['type_settings']['entity_types_container']['entity_types']['#access'] = FALSE;
+    $form['type_settings']['entity_types_container']['publishing_workflow'] = [
+      '#type' => 'html_tag',
+      '#tag' => 'p',
+      '#value' => t('Content types are assigned on the <a href=":url">Publishing workflow</a> page.', [
+        ':url' => Url::fromRoute('mukurtu_workflows.settings')->toString(),
+      ]),
+    ];
+  }
   /** @var \Drupal\workflows\WorkflowInterface $workflow */
   $workflow = $form_state->getFormObject()->getEntity();
   if ($workflow->get('type') === 'content_moderation' && \Drupal::currentUser()->hasPermission('administer permissions')) {

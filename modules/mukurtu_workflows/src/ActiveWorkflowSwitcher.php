@@ -254,8 +254,19 @@ final class ActiveWorkflowSwitcher {
    * The Default Content Workflow always gets articles and pages, and the
    * active workflow gets the protocol-controlled content types. Any other
    * workflow gets none.
+   *
+   * Each of the new workflow's transitions that no role can use yet gets
+   * the outgoing workflow's grants for the transition with the same machine
+   * name; see TransitionPermissions::copyGrantsToUngranted().
    */
   public static function activate(string $workflow_id): void {
+    $previous_id = \Drupal::config('mukurtu_workflows.settings')->get('active_workflow');
+    $previous = $previous_id && $previous_id !== $workflow_id ? Workflow::load($previous_id) : NULL;
+    $target = Workflow::load($workflow_id);
+    if ($previous && $target) {
+      TransitionPermissions::copyGrantsToUngranted($previous, $target);
+    }
+
     \Drupal::configFactory()->getEditable('mukurtu_workflows.settings')
       ->set('active_workflow', $workflow_id)
       ->save();
