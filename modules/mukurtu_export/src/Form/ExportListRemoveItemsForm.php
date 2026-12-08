@@ -6,6 +6,7 @@ use Drupal\Core\Form\FormBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\TempStore\PrivateTempStoreFactory;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\mukurtu_export\VboSelectionResolver;
 use Drupal\views_bulk_operations\Service\ViewsBulkOperationsActionProcessorInterface;
 use Drupal\views_bulk_operations\Traits\ViewsBulkOperationsFormTrait;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -26,6 +27,7 @@ class ExportListRemoveItemsForm extends FormBase {
     protected readonly EntityTypeManagerInterface $entityTypeManager,
     protected readonly PrivateTempStoreFactory $tempStoreFactory,
     protected readonly ViewsBulkOperationsActionProcessorInterface $actionProcessor,
+    protected readonly VboSelectionResolver $selectionResolver,
   ) {}
 
   /**
@@ -36,6 +38,7 @@ class ExportListRemoveItemsForm extends FormBase {
       $container->get('entity_type.manager'),
       $container->get('tempstore.private'),
       $container->get('views_bulk_operations.processor'),
+      new VboSelectionResolver($container->get('views_bulk_operations.processor')),
     );
   }
 
@@ -58,13 +61,15 @@ class ExportListRemoveItemsForm extends FormBase {
       return $form;
     }
 
+    // With "Select all results", VBO's list holds the unchecked rows.
+    $form_data['selected_rows'] = $this->selectionResolver->resolve($form_data);
     $form_state->set('views_bulk_operations', $form_data);
 
     $form['list'] = $this->getListRenderable($form_data);
 
     // Show only export lists that contain at least one of the selected entities.
     $ids_by_type = [];
-    foreach ($form_data['list'] as $item) {
+    foreach ($form_data['selected_rows'] as $item) {
       $ids_by_type[$item[2]][] = $item[3];
     }
 
@@ -113,7 +118,8 @@ class ExportListRemoveItemsForm extends FormBase {
     // Parse selected entity IDs from VBO bulk form keys.
     // Each list item is [base_field_value, langcode, entity_type_id, entity_id].
     $by_type = [];
-    foreach ($form_data['list'] as $item) {
+    $rows = $form_data['selected_rows'] ?? $this->selectionResolver->resolve($form_data);
+    foreach ($rows as $item) {
       $entity_type = $item[2];
       $entity_id = $item[3];
       $by_type[$entity_type][$entity_id] = $entity_id;

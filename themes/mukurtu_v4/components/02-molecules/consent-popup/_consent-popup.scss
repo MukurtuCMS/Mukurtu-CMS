@@ -57,6 +57,13 @@
   block-size: 100dvh;
 }
 
+// GLightbox's overlay is at z-index 999999, so Klaro's dialog, opened from a
+// consent notice in the lightbox (see media-asset-glightbox.js), opened
+// behind it. It goes above the lightbox while one is open.
+body.glightbox-open .klaro .cookie-modal {
+  z-index: 1000000;
+}
+
 // Neither module hides the other from the accessibility tree while its own
 // overlay is open, so raising the z-index above would leave Klaro's toggle
 // button (and any open Klaro dialog) visually hidden behind the opaque
@@ -137,6 +144,14 @@ html:has(> body > .klaro_toggle_dialog) {
   .cookie-modal .cm-modal .hide:focus-visible {
     outline: 2px solid var(--brand-primary-dark);
     outline-offset: 2px;
+  }
+
+  // Klaro colours its "Powered by Klaro!" link with --dark2 (#777), 4.29:1
+  // on the window's #fafafa background at 11.2px, under WCAG 1.4.3's 4.5:1
+  // (#2835). Set only on the link's container, so --dark2's other uses keep
+  // Klaro's value.
+  .cm-powered-by {
+    --dark2: var(--color-text-secondary);
   }
 
   .context-notice p.cm-buttons {

@@ -54,8 +54,6 @@ composer create-project mukurtu/mukurtu-template:^4.0 .
 * Set your web server to serve the "web" folder (e.g. `mukurtu4/web`)
 * Install Drupal as normal by opening the site in your web browser, the Mukurtu profile distribution will automatically be used.
 
-**Expected warning during install:** When you install with Drush, the output shows `The "block_content:00000000-0000-0000-0000-000000000000" block plugin was not found` up to four times. This is expected and you can ignore it. The landing page's welcome block is created at the end of the install, and the warning stops once it exists.
-
 ## Post-installation Steps
 
 ### Set up private files
@@ -70,6 +68,22 @@ $settings['file_private_path'] = '../../private_files';
 ```
 * Clear your site cache by visiting `admin/config/development/performance` within your Mukurtu site and clicking "Clear all caches".
 * Confirm the private files directory is found by visiting `admin/config/media/file-system` within your Mukurtu site.
+
+### Turn off browser form validation
+
+By default, web browsers check some form fields before a form is sent and show their own pop-up messages. These pop-ups show one error at a time, disappear on their own, aren't announced consistently by screen readers, and use the browser's language instead of your site's. Mukurtu checks every form on the server and shows all errors together, in your site's language.
+
+To use Mukurtu's messages only, add the following line to `web/sites/default/settings.php`:
+
+```php
+// Use Drupal's form error messages instead of the browser's.
+$settings['enable_html5_validation'] = FALSE;
+```
+
+* Clear your site cache.
+* Confirm the **HTML5 validation** warning no longer appears on the Status report at `admin/reports/status`.
+
+Drupal 12 turns browser validation off by default, and Drupal 13 removes this setting.
 
 ### Install pdftotext
 

@@ -111,6 +111,13 @@
         rewind: true,
         pagination: false,
         arrows: false,
+        // Dragging a 3D model turns it. Without this, letting go also moved
+        // to the next slide. Splide matches this against the element the
+        // drag starts on, which for anything in the viewer is the viewer.
+        noDrag: 'model-viewer',
+        // Splide takes these out of the tab order on hidden slides. Its
+        // list, plus the 3D viewer, which can take focus.
+        focusableNodes: 'a, button, textarea, input, select, iframe, model-viewer',
       } );
 
       const thumbnails = new Splide(thumbEl, {

@@ -8,6 +8,8 @@ use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\file\Entity\File;
 use Drupal\mukurtu_collection\Entity\Collection;
 use Drupal\mukurtu_local_contexts\LocalContextsSupportedProjectManager;
+use Drupal\mukurtu_media\Entity\ThreeDModel;
+use Drupal\mukurtu_media\ModelViewer;
 use Drupal\mukurtu_v4\MukurtuV4PreRender;
 
 /**
@@ -48,6 +50,12 @@ function mukurtu_v4_preprocess_node(&$variables) {
 
   if ($node instanceof Collection) {
     $variables['collection_count'] = $node->getCount();
+  }
+
+  // Load the fallback image from this theme's folder, not the active theme's,
+  // so sub-themes don't need their own copy (#2718).
+  if (($variables['view_mode'] ?? '') === 'multipage_browse') {
+    $variables['no_thumbnail_src'] = base_path() . \Drupal::service('extension.list.theme')->getPath('mukurtu_v4') . '/images/no-thumbnail.png';
   }
 
   // Expose whether a dictionary word has real (non-empty) additional word
@@ -551,12 +559,47 @@ function mukurtu_v4_theme_suggestions_input_alter(&$suggestions, array $variable
 }
 
 /**
+ * Implements hook_theme_suggestions_block_alter().
+ *
+ * Some block templates are named after the IDs of the blocks this theme
+ * ships, such as block--mukurtu-v4-main-menu.html.twig. When a sub-theme is
+ * installed, Drupal copies those blocks under the sub-theme's name
+ * (my_theme_main_menu), so the templates no longer match. This adds the
+ * mukurtu_v4 suggestion for the copies, ahead of the sub-theme's own
+ * suggestion so a sub-theme can still override it (#2718).
+ */
+function mukurtu_v4_theme_suggestions_block_alter(array &$suggestions, array $variables): void {
+  $id = $variables['elements']['#id'] ?? NULL;
+  $theme = \Drupal::theme()->getActiveTheme()->getName();
+  if (!$id || $theme === 'mukurtu_v4' || !str_starts_with($id, $theme . '_')) {
+    return;
+  }
+  $name = substr($id, strlen($theme) + 1);
+  $shipped = ['main_menu', 'local_tasks', 'local_actions', 'page_title', 'messages'];
+  if (!in_array($name, $shipped, TRUE)) {
+    return;
+  }
+  $position = array_search('block__' . $id, $suggestions, TRUE);
+  if ($position === FALSE) {
+    $suggestions[] = 'block__mukurtu_v4_' . $name;
+    return;
+  }
+  array_splice($suggestions, $position, 0, ['block__mukurtu_v4_' . $name]);
+}
+
+/**
  * Implements template_preprocess_block().
  */
 function mukurtu_v4_preprocess_block(&$variables) {
   // Pass block title to consent popup content template.
   if (isset($variables['plugin_id']) && $variables['plugin_id'] === 'consent_popup') {
     $variables['content']['#items']['title'] = $variables['label'];
+  }
+
+  // Lets styles target the main content block without relying on its ID,
+  // which differs in sub-themes (#2718).
+  if (($variables['base_plugin_id'] ?? NULL) === 'system_main_block') {
+    $variables['attributes']['class'][] = 'block-system-main-block';
   }
 
   // Inject header search config into the main menu block template.
@@ -643,6 +686,15 @@ function mukurtu_v4_preprocess_field__community__name__community(array &$variabl
 }
 
 /**
+ * Media view modes that show a 3D model's interactive viewer.
+ *
+ * media_assets is the media assets field on content. The rest are the view
+ * modes the Basic and Full HTML formats let editors embed media with, less
+ * the card ones (teaser_featured, dictionary_word_thumbnail).
+ */
+const MUKURTU_V4_MODEL_3D_VIEWER_MODES = ['media_assets', 'image_with_description', 'small', 'medium', 'large', 'default', 'full'];
+
+/**
  * Implements template_preprocess_media().
  */
 function mukurtu_v4_preprocess_media(array &$variables) {
@@ -650,6 +702,18 @@ function mukurtu_v4_preprocess_media(array &$variables) {
 
   // Put media type in variable to use in twig.
   $variables['bundle'] = $media->bundle();
+
+  // A 3D model shows its interactive viewer in the media assets field and
+  // where body text embeds it, and its thumbnail on cards and elsewhere.
+  // The text editor's embed preview renders in this theme too, but the
+  // editor doesn't run the viewer's JavaScript, so it gets the thumbnail.
+  if ($media->bundle() === '3d_model') {
+    $variables['model_preview'] = \Drupal::routeMatch()->getRouteName() === 'media.filter.preview';
+    $variables['model_viewer'] = !$variables['model_preview'] && in_array($variables['elements']['#view_mode'] ?? '', MUKURTU_V4_MODEL_3D_VIEWER_MODES, TRUE);
+    if ($variables['model_viewer']) {
+      mukurtu_v4_model_3d_viewer_variables($variables);
+    }
+  }
 
   // Get the media url in variable to use in twig.
   $fid = $media->getSource()->getSourceFieldValue($media);
@@ -743,6 +807,21 @@ function mukurtu_v4_preprocess_media(array &$variables) {
       }
     }
   }
+
+  // Klaro fades its consent notice over a preview of the embed, but only for
+  // oEmbed fields such as YouTube, so pasted embed code such as Sketchfab's
+  // got a plain grey notice. An external embed always has an uploaded
+  // thumbnail, and external-embed-consent-preview.js shows it behind the
+  // notice the same way. It's our own file, so showing it before consent
+  // contacts no one.
+  if ($media->bundle() === 'external_embed' && !$media->get('thumbnail')->isEmpty()) {
+    $preview = MukurtuV4FileUrl::fromFile($media->get('thumbnail')->entity);
+    if ($preview !== NULL) {
+      $variables['consent_preview_url'] = $preview;
+      $variables['attributes']['data-consent-preview'] = $preview;
+      $variables['#attached']['library'][] = 'mukurtu_v4/external-embed-consent-preview';
+    }
+  }
 }
 
 /**
@@ -761,6 +840,44 @@ function mukurtu_v4_preprocess_media__document__carousel_thumbnail(array &$varia
   }
   $translated_media = \Drupal::service('entity.repository')->getTranslationFromContext($variables['media']);
   $variables['content']['thumbnail'][0]['#attributes']['alt'] = $translated_media->label();
+}
+
+/**
+ * Adds what a 3D model's viewer needs beyond the model's own URL.
+ *
+ * Called from mukurtu_v4_preprocess_media() for the view modes that show the
+ * viewer (MUKURTU_V4_MODEL_3D_VIEWER_MODES). media_url, the model's own URL,
+ * is set there. model_url, set here, is the converted model's, when the
+ * server has converted it.
+ *
+ * @see _model-3d-viewer.html.twig
+ */
+function mukurtu_v4_model_3d_viewer_variables(array &$variables): void {
+  $media = $variables['media'];
+
+  // The poster shows until the model loads. The file source's own thumbnail,
+  // a generic file icon used when there is no uploaded or default
+  // thumbnail, makes a poor one.
+  $thumbnail = $media->get('thumbnail')->entity;
+  $is_icon = $thumbnail && $thumbnail->getFileUri() === $media->getSource()->getMetadata($media, 'thumbnail_uri');
+  $variables['model_poster_url'] = ($thumbnail && !$is_icon) ? MukurtuV4FileUrl::fromFile($thumbnail) : NULL;
+
+  // A model the viewer can't read is shown as the server converted it.
+  // Until then, it's converted in the browser when it's shown.
+  $converted = $media instanceof ThreeDModel ? $media->get(ThreeDModel::CONVERTED_FIELD)->entity : NULL;
+  $converted_url = $converted ? MukurtuV4FileUrl::fromFile($converted) : NULL;
+  if ($converted_url !== NULL) {
+    $variables['model_url'] = $converted_url;
+    $variables['model_format'] = NULL;
+  }
+  else {
+    $fid = $media->getSource()->getSourceFieldValue($media);
+    $file = $fid ? File::load($fid) : NULL;
+    $variables['model_format'] = $file ? ModelViewer::convertedFormat($file->getFileUri()) : NULL;
+  }
+
+  $variables['model_a11y'] = ModelViewer::a11y();
+  ModelViewer::attach($variables['#attached']);
 }
 
 /**
@@ -837,7 +954,7 @@ function mukurtu_v4_preprocess_field_group_html_element__group_community_sidebar
   }
   $variables['community_name'] = $community->get('name')->value;
   $variables['community_id'] = $community->get('id')->value;
-  $variables['browse_url'] = \Drupal::service('mukurtu_browse.browse_link_builder')->getCommunityBrowseUrl($variables['community_name']);
+  $variables['browse_url'] = \Drupal::service('mukurtu_browse.browse_link_builder')->getCommunityBrowseUrl($community);
   $community_system_path = '/communities/community/' . $community->id();
   $community_alias = \Drupal::service('path_alias.manager')->getAliasByPath($community_system_path);
   // If the community has no alias yet, getAliasByPath() returns the system
@@ -879,7 +996,7 @@ function mukurtu_v4_preprocess_field_group_html_element__group_protocol_sidebar(
  */
 function mukurtu_v4_preprocess_taxonomy_term__category(array &$variables): void {
   $term = $variables['term'];
-  $variables['browse_url'] = \Drupal::service('mukurtu_browse.browse_link_builder')->getCategoryBrowseUrl($term->label());
+  $variables['browse_url'] = \Drupal::service('mukurtu_browse.browse_link_builder')->getCategoryBrowseUrl($term);
 }
 
 /**

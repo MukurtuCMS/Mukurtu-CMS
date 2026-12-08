@@ -1,0 +1,6 @@
+name: 'Mukurtu v4 sub-theme test'
+type: theme
+description: 'A minimal sub-theme of mukurtu_v4 for testing (#2718).'
+package: Testing
+base theme: mukurtu_v4
+core_version_requirement: ^11

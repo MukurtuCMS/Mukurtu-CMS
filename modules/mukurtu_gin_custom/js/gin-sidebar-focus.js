@@ -19,6 +19,9 @@
  * still be used with a pointer, so it isn't made inert; using it closes the
  * panel instead.
  *
+ * gin_lb's sidebar in Layout Builder has the same ID. Below 1024px it covers
+ * the page too, and gets the same treatment (#2846).
+ *
  * Gin marks the panel's state on <body data-meta-sidebar>, so this watches
  * that instead of hooking into Gin's script.
  */
@@ -26,13 +29,31 @@
   const FOCUSABLE =
     'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
 
+  // Below Gin's 1024px breakpoint.
+  const narrow = window.matchMedia('(max-width: 63.99em)');
+
+  /**
+   * Whether the panel is gin_lb's, in Layout Builder (#2846).
+   *
+   * It has the same ID, but no overlay and no Close button, and it lies over
+   * the page at every width. From 1024px, mukurtu-gin-custom.css makes room
+   * for it beside the page; below that, it's treated as a modal here.
+   */
+  function isLayoutBuilderPanel(panel) {
+    return panel.classList.contains('glb-sidebar');
+  }
+
   /**
    * Whether the panel is open and covering the page.
    */
   function covering(panel) {
-    return document.body.dataset.metaSidebar === 'open'
-      && !!document.querySelector('.meta-sidebar__overlay')?.checkVisibility()
-      && panel.checkVisibility();
+    if (document.body.dataset.metaSidebar !== 'open' || !panel.checkVisibility()) {
+      return false;
+    }
+    if (isLayoutBuilderPanel(panel)) {
+      return narrow.matches;
+    }
+    return !!document.querySelector('.meta-sidebar__overlay')?.checkVisibility();
   }
 
   /**
@@ -75,6 +96,18 @@
       .filter((element) => element.tabIndex >= 0
         && element.checkVisibility({ visibilityProperty: true })
         && tabStopInGroup(element));
+  }
+
+  /**
+   * The controls Tab cycles through while the panel is a modal dialog.
+   *
+   * gin_lb's panel has no Close button. Its toggle in the toolbar above it
+   * closes it, so Tab takes that in too.
+   */
+  function trapControls(panel) {
+    const controls = controlsOf(panel);
+    const toggle = isLayoutBuilderPanel(panel) ? document.querySelector('.meta-sidebar__trigger') : null;
+    return toggle?.checkVisibility() ? [toggle, ...controls] : controls;
   }
 
   /**
@@ -160,6 +193,18 @@
         document.addEventListener('pointerdown', closeFromToolbar, true);
         document.addEventListener('focusin', closeFromToolbar, true);
 
+        // gin_lb's panel has no overlay, and the inert page beside it ignores
+        // clicks. A click there closes the panel, as a tap on Gin's overlay
+        // does.
+        document.addEventListener('pointerdown', (event) => {
+          if (isLayoutBuilderPanel(panel)
+            && covering(panel)
+            && !panel.contains(event.target)
+            && !event.target.closest?.('.meta-sidebar__trigger')) {
+            Drupal.ginSidebar?.collapseSidebar();
+          }
+        }, true);
+
         new MutationObserver(() => {
           const open = document.body.dataset.metaSidebar === 'open';
           if (open === wasOpen) {
@@ -170,12 +215,21 @@
             const active = document.activeElement;
             opener = active && active !== document.body && !panel.contains(active) ? active : trigger();
             // After Gin's own click handler.
-            requestAnimationFrame(() => {
-              setModal();
-              const target = panel.querySelector('.meta-sidebar__close') || panel.querySelector(FOCUSABLE);
+            // gin_lb's panel has no Close button, and its first control can
+            // still count as hidden for a frame or so after it opens, so look
+            // again each frame, for up to a second.
+            const focusFirst = (started = performance.now()) => {
+              const target = panel.querySelector('.meta-sidebar__close') || controlsOf(panel)[0];
               if (target && covering(panel)) {
                 focusWhenShown(panel, target);
               }
+              else if (!target && covering(panel) && performance.now() - started < 1000) {
+                requestAnimationFrame(() => focusFirst(started));
+              }
+            };
+            requestAnimationFrame(() => {
+              setModal();
+              focusFirst();
             });
             return;
           }
@@ -208,7 +262,7 @@
           if (event.key !== 'Tab' || !covering(panel)) {
             return;
           }
-          const controls = controlsOf(panel);
+          const controls = trapControls(panel);
           if (!controls.length) {
             // The panel is still fading in. Keep Tab from moving to the page
             // behind it; focus moves to the Close button once it's shown.
@@ -223,6 +277,14 @@
             // itself, so bring it back in.
             event.preventDefault();
             (event.shiftKey ? last : first).focus();
+          }
+          else if (isLayoutBuilderPanel(panel)) {
+            // The toggle isn't next to the panel in the page's Tab order.
+            // From about 976px, Drupal's Navigation sidebar comes between
+            // them, so move focus here instead of leaving it to the browser.
+            event.preventDefault();
+            const next = index + (event.shiftKey ? -1 : 1);
+            controls[(next + controls.length) % controls.length].focus();
           }
           else if (event.shiftKey && document.activeElement === first) {
             event.preventDefault();

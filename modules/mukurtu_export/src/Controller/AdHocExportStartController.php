@@ -6,6 +6,7 @@ use Drupal\Core\Controller\ControllerBase;
 use Drupal\Core\TempStore\PrivateTempStoreFactory;
 use Drupal\media\MediaInterface;
 use Drupal\mukurtu_export\ExportItemIdentity;
+use Drupal\mukurtu_export\VboSelectionResolver;
 use Drupal\node\NodeInterface;
 use Drupal\views_bulk_operations\Traits\ViewsBulkOperationsFormTrait;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -19,11 +20,13 @@ class AdHocExportStartController extends ControllerBase {
 
   public function __construct(
     protected readonly PrivateTempStoreFactory $tempStoreFactory,
+    protected readonly VboSelectionResolver $selectionResolver,
   ) {}
 
   public static function create(ContainerInterface $container): static {
     return new static(
       $container->get('tempstore.private'),
+      new VboSelectionResolver($container->get('views_bulk_operations.processor')),
     );
   }
 
@@ -53,15 +56,17 @@ class AdHocExportStartController extends ControllerBase {
 
   public function startBulk(string $view_id, string $display_id) {
     $form_data = $this->getTempstoreData($view_id, $display_id);
+    // With "Select all results", VBO's list holds the unchecked rows.
+    $rows = $form_data ? $this->selectionResolver->resolve($form_data) : [];
 
-    if (empty($form_data['list'])) {
+    if (empty($rows)) {
       $this->messenger()->addWarning($this->t('No items selected for export.'));
       return $this->redirect('system.admin_content');
     }
 
     // Each VBO list item is [base_field_value, langcode, entity_type, entity_id, ...].
     $by_type = [];
-    foreach ($form_data['list'] as $item) {
+    foreach ($rows as $item) {
       $langcode = $item[1] ?: NULL;
       $entity_type = $item[2];
       $entity_id = (int) $item[3];

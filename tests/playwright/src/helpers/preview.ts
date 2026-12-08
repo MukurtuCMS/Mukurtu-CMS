@@ -45,6 +45,14 @@ const TUGBOAT_STATE_PREFIX = 'Preview is ';
  * automatically refresh when the preview is ready", plus 'ready' itself,
  * which is the moment before its reload fires.
  *
+ * 'pending' is not on that list, but Tugboat comes back from it too. It is
+ * what a preview shows while Tugboat queues a rebuild, and Tugboat rebuilds
+ * every PR preview when the base preview finishes refreshing, which the
+ * workflow asks for on each push to main (#2864). Treated as terminal, that
+ * rebuild failed every test left in any PR run that happened to be going at
+ * the time: in run 47169905158 the preview showed 'pending' at 18:11:59, as
+ * the base preview finished refreshing, and served the site again by 18:17.
+ *
  * Every other state (absent, cancelled, failed, stopped, unavailable,
  * cancelling, stopping, deleting, and the separate Preview Not Found page)
  * is terminal: waiting it out would burn the whole budget to reach the same
@@ -52,6 +60,7 @@ const TUGBOAT_STATE_PREFIX = 'Preview is ';
  */
 export const TUGBOAT_TRANSIENT_STATES = [
   'building',
+  'pending',
   'ready',
   'refreshing',
   'resuming',
@@ -59,8 +68,14 @@ export const TUGBOAT_TRANSIENT_STATES = [
   'suspended',
 ];
 
-/** How long gotoReady() waits for a transient state to clear. */
-const DEFAULT_WAIT_MS = 180_000;
+/**
+ * How long gotoReady() waits for a transient state to clear.
+ *
+ * Long enough for a full PR preview rebuild: those took 2.5 to 5 minutes
+ * from 'pending' to serving the site again on 2 and 3 December 2026. It was
+ * 180s, which covered a suspended preview resuming but not a rebuild.
+ */
+const DEFAULT_WAIT_MS = 420_000;
 
 /** How long it leaves between attempts. */
 const POLL_INTERVAL_MS = 10_000;
@@ -152,7 +167,7 @@ export async function tugboatPreviewState(page: Page): Promise<string | null> {
  * Gives the running test back the time this wait is about to spend.
  *
  * Without this the wait is self-defeating: a hook or test with a 60s budget
- * is killed long before a 180s wait could finish, and the failure reads as a
+ * is killed long before a 420s wait could finish, and the failure reads as a
  * test timeout rather than as a preview outage. Extending only when a wait
  * actually starts leaves ordinary hang detection at its configured timeout.
  */

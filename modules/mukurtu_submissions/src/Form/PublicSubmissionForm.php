@@ -23,6 +23,8 @@ use Drupal\node\NodeInterface;
 use Drupal\user\EntityOwnerInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\Validator\ConstraintViolationInterface;
+use Drupal\mukurtu_submissions\Entity\SubmissionSettings;
+use Drupal\mukurtu_media\MediaTypeExtensions;
 
 /**
  * Public, bundle-agnostic content submission form.
@@ -305,10 +307,8 @@ class PublicSubmissionForm extends FormBase {
     if (!$this->settings) {
       return;
     }
-    $allowed = $this->settings->getAllowedMediaTypes();
-    if (empty($allowed)) {
-      return;
-    }
+    // Nothing chosen means every type, except those a site has to allow.
+    $allowed = $this->settings->getAllowedMediaTypes() ?: SubmissionSettings::withoutOptInMediaTypes(SubmissionSettingsForm::MEDIA_TYPES);
 
     $this->restrictMediaTypesOnDisplay($this->display, $this->entity->getEntityTypeId(), $this->entity->bundle(), $allowed, []);
   }
@@ -343,13 +343,24 @@ class PublicSubmissionForm extends FormBase {
     foreach ($display->getComponents() as $field_name => $component) {
       switch ($component['type'] ?? NULL) {
         case 'media_library_widget':
+          // An empty list means every type the field takes, not none.
           $current_types = $component['settings']['media_types'] ?? [];
-          $component['settings']['media_types'] = array_values(array_intersect($current_types, $allowed));
+          $component['settings']['media_types'] = $current_types ? array_values(array_intersect($current_types, $allowed)) : $allowed;
           $display->setComponent($field_name, $component);
           break;
 
         case 'mukurtu_simple_media_upload':
-          $current_bundles = $component['settings']['allowed_bundles'] ?? [];
+          // An empty list means the widget's default, not none.
+          $current_bundles = array_filter($component['settings']['allowed_bundles'] ?? [])
+            ?: SubmissionSettings::withoutOptInMediaTypes(array_keys(MediaTypeExtensions::SUPPORTED_TYPES));
+          // The saved widget leaves out the types a site has to allow, such
+          // as 3D models (see applySimpleMediaUploadWidget()), so they're
+          // added back here for a field that takes them. $allowed then
+          // keeps them only where the settings allow them.
+          $definition = $this->entityFieldManager->getFieldDefinitions($entity_type_id, $bundle)[$field_name] ?? NULL;
+          $targets = array_keys(array_filter($definition?->getSetting('handler_settings')['target_bundles'] ?? []));
+          $opt_in = array_intersect(SubmissionSettings::OPT_IN_MEDIA_TYPES, array_keys(MediaTypeExtensions::SUPPORTED_TYPES));
+          $current_bundles = array_unique(array_merge($current_bundles, $targets ? array_intersect($opt_in, $targets) : $opt_in));
           $component['settings']['allowed_bundles'] = array_values(array_intersect($current_bundles, $allowed));
           $display->setComponent($field_name, $component);
           break;
@@ -728,6 +739,13 @@ class PublicSubmissionForm extends FormBase {
       // wires up aria-describedby, instead of dumping every error at the top
       // of the form with no indication of which field it belongs to.
       $field_name = explode('.', $property_path)[0];
+      // Form API's own checks (an empty required field, say) may already
+      // have flagged this field's widget, as "field][0][value". Adding the
+      // entity's violation too would show a second, vaguer message, such as
+      // "This value should not be null.", for the same mistake (#2468).
+      if ($this->fieldHasFormError($form_state, $field_name)) {
+        continue;
+      }
       $form_state->setErrorByName($field_name, $violation->getMessage());
 
       // A required field's error must never be left hidden behind a
@@ -739,6 +757,18 @@ class PublicSubmissionForm extends FormBase {
         $this->openGroupChain($form, $group_id);
       }
     }
+  }
+
+  /**
+   * Whether the form already has an error on a field or any element in it.
+   */
+  protected function fieldHasFormError(FormStateInterface $form_state, string $field_name): bool {
+    foreach (array_keys($form_state->getErrors()) as $name) {
+      if ($name === $field_name || str_starts_with((string) $name, $field_name . '][')) {
+        return TRUE;
+      }
+    }
+    return FALSE;
   }
 
   /**
