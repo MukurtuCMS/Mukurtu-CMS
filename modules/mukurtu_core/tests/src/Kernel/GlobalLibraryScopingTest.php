@@ -109,6 +109,14 @@ class GlobalLibraryScopingTest extends KernelTestBase {
   }
 
   /**
+   * Every Leaflet map, including display maps, gets the focus outlines.
+   */
+  public function testLeafletMapsPullInFocusStyles(): void {
+    $library = $this->container->get('library.discovery')->getLibraryByName('leaflet', 'leaflet-drupal');
+    $this->assertContains('mukurtu_core/mukurtu-leaflet-focus', $library['dependencies']);
+  }
+
+  /**
    * The Mukurtu map widget attaches its own JavaScript.
    */
   public function testMapWidgetAttachesLibrary(): void {
