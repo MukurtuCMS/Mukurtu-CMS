@@ -1224,3 +1224,43 @@ function mukurtu_update_40042(): ?string {
 
   return (string) t('The Category and Keywords filters on Manage content now include nested terms.');
 }
+
+/**
+ * Stop the cookie consent manager from blocking Turnstile and reCAPTCHA.
+ */
+function mukurtu_update_40043(): ?string {
+  // Keep the docblock above to one line: Drupal renders it verbatim as this
+  // update's description on update.php and in `drush updatedb:status`.
+  //
+  // Klaro blocks external scripts that no enabled Klaro service claims, so
+  // the Turnstile and reCAPTCHA widgets never loaded and every submission
+  // failed the CAPTCHA. config/install ships both services as required
+  // Security services for new sites. Here, Turnstile's is added where
+  // missing, and reCAPTCHA's is enabled only if it is still in the disabled
+  // state Klaro ships it in, so a site's own choice is kept.
+  if (!\Drupal::moduleHandler()->moduleExists('klaro')) {
+    return NULL;
+  }
+  $storage = \Drupal::entityTypeManager()->getStorage('klaro_app');
+  $changed = FALSE;
+
+  if (!$storage->load('cloudflare_turnstile')) {
+    $profile_path = \Drupal::service('extension.list.profile')->getPath('mukurtu');
+    $shipped = (new FileStorage($profile_path . '/config/install'))->read('klaro.klaro_app.cloudflare_turnstile');
+    $storage->createFromStorageRecord($shipped)->enforceIsNew()->save();
+    $changed = TRUE;
+  }
+
+  $recaptcha = $storage->load('google_recaptcha');
+  if ($recaptcha && !$recaptcha->status()) {
+    $recaptcha->set('required', TRUE)
+      ->set('default', TRUE)
+      ->setStatus(TRUE)
+      ->save();
+    $changed = TRUE;
+  }
+
+  return $changed
+    ? (string) t('Turnstile and reCAPTCHA can now load on forms that use them, such as the login form.')
+    : NULL;
+}
