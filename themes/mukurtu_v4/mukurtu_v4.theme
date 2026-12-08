@@ -909,17 +909,6 @@ function mukurtu_v4_preprocess_media__soundcloud__carousel_thumbnail(array &$var
 }
 
 /**
- * Implements template_preprocess_media__audio__browse().
- */
-function mukurtu_v4_preprocess_media__audio__browse(array &$variables): void {
-  foreach ($variables['content']['field_media_audio_file'] as $key => $file) {
-    if (is_numeric($key)) {
-      $file['#attributes']['preload'] = 'none';
-    }
-  }
-}
-
-/**
  * Implements template_preprocess_media__audio__teaser_featured().
  */
 function mukurtu_v4_preprocess_media__audio__teaser_featured(array &$variables): void {

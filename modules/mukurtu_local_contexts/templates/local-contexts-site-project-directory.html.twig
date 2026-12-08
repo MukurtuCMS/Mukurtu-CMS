@@ -78,7 +78,7 @@ NOTICE_UUID:notice_type => [
                 {% endif %}
                 {% if label.audio_url %}
                   <div class="local-contexts-dialog__audio">
-                    <audio controls aria-label="{{ label.name }}">
+                    <audio controls preload="none" aria-label="{{ label.name }}">
                       <source src="{{ label.audio_url }}">
                     </audio>
                   </div>
@@ -123,7 +123,7 @@ NOTICE_UUID:notice_type => [
                 {% endif %}
                 {% if label.audio_url %}
                   <div class="local-contexts-dialog__audio">
-                    <audio controls aria-label="{{ label.name }}">
+                    <audio controls preload="none" aria-label="{{ label.name }}">
                       <source src="{{ label.audio_url }}">
                     </audio>
                   </div>

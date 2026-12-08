@@ -10,6 +10,7 @@ use Drupal\Core\Serialization\Yaml;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\file\Entity\File;
+use Drupal\image\Entity\ImageStyle;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\language\Entity\ConfigurableLanguage;
 use Drupal\media\Entity\Media;
@@ -328,6 +329,63 @@ class VideoCaptionTracksTest extends KernelTestBase {
     // The uid 1 account can edit the term, so its name links to the edit form.
     $this->assertStringContainsString('/taxonomy/term/' . $no_code->id() . '/edit', $warning);
     $this->assertStringContainsString('>Lil&#039;wat</a> language term has no language code', $warning);
+  }
+
+  /**
+   * Renders the video file with the track formatter and returns its <video>.
+   */
+  protected function renderVideoElement(MediaInterface $media): \DOMElement {
+    $build = $media->get('field_media_video_file')->view([
+      'type' => 'mukurtu_video_with_tracks',
+      'label' => 'hidden',
+      'settings' => ['controls' => TRUE],
+    ]);
+    $html = (string) \Drupal::service('renderer')->renderInIsolation($build);
+    $document = new \DOMDocument();
+    @$document->loadHTML('<?xml encoding="utf-8"?>' . $html);
+    $video = $document->getElementsByTagName('video')->item(0);
+    $this->assertInstanceOf(\DOMElement::class, $video);
+    return $video;
+  }
+
+  /**
+   * A video with its own thumbnail shows it as a poster and preloads nothing.
+   */
+  public function testPosterFromCustomThumbnail(): void {
+    ImageStyle::create(['name' => 'large_900px', 'label' => 'Large (900px)'])->save();
+    $media = $this->createVideo([]);
+    $media->set('field_thumbnail', ['target_id' => $this->createFile('still.png')->id(), 'alt' => 'Still']);
+    $media->save();
+
+    $video = $this->renderVideoElement(Media::load($media->id()));
+
+    $this->assertSame('none', $video->getAttribute('preload'));
+    $this->assertStringContainsString('/styles/large_900px/public/still.png', $video->getAttribute('poster'));
+  }
+
+  /**
+   * Without a thumbnail, the browser loads only enough to show a frame.
+   */
+  public function testMetadataWithoutThumbnail(): void {
+    ImageStyle::create(['name' => 'large_900px', 'label' => 'Large (900px)'])->save();
+    $video = $this->renderVideoElement($this->createVideo([]));
+
+    $this->assertSame('metadata', $video->getAttribute('preload'));
+    $this->assertFalse($video->hasAttribute('poster'));
+  }
+
+  /**
+   * A site that deleted the poster image style still gets a working player.
+   */
+  public function testMissingImageStyleFallsBackToMetadata(): void {
+    $media = $this->createVideo([]);
+    $media->set('field_thumbnail', ['target_id' => $this->createFile('still.png')->id(), 'alt' => 'Still']);
+    $media->save();
+
+    $video = $this->renderVideoElement(Media::load($media->id()));
+
+    $this->assertSame('metadata', $video->getAttribute('preload'));
+    $this->assertFalse($video->hasAttribute('poster'));
   }
 
 }
