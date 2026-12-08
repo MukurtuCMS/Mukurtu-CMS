@@ -165,3 +165,32 @@ function mukurtu_search_update_40011() {
     }
   }
 }
+
+/**
+ * Split file names with underscores into separate words in search.
+ */
+function mukurtu_search_update_40012() {
+  $index_ids = [
+    'mukurtu_default_content_index',
+    'mukurtu_browse_auto_index',
+    'mukurtu_dictionary_index',
+    'mukurtu_collection_index',
+  ];
+  foreach (Index::loadMultiple($index_ids) as $index) {
+    if (!$index->isValidProcessor('tokenizer')) {
+      continue;
+    }
+    $tokenizer = $index->getProcessor('tokenizer');
+    $configuration = $tokenizer->getConfiguration();
+    // A site that changed the setting keeps its own.
+    if (($configuration['ignored'] ?? NULL) !== '._-') {
+      continue;
+    }
+    // The tokenizer deleted underscores, so "field_notes_part1.pdf" became
+    // one long word. Without it in this list, an underscore breaks words.
+    $configuration['ignored'] = '.-';
+    $tokenizer->setConfiguration($configuration);
+    // Changing a tokenizer setting queues the index for reindexing.
+    $index->save();
+  }
+}

@@ -150,7 +150,7 @@ processor_settings:
       - field_description
       - title
     spaces: ''
-    ignored: ._-
+    ignored: .-
     overlap_cjk: 1
     minimum_word_size: '3'
   transliteration:
