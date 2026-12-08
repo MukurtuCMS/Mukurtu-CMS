@@ -295,9 +295,8 @@ function mukurtu_workflows_preprocess_node(array &$variables): void {
     ->addCacheContexts(['user', 'user.permissions', 'og_role'])
     ->addCacheTags(['node:' . $node->id(), 'config:og_role_list'])
     ->addCacheableDependency($access);
-  $cache_workflow = \Drupal::service('content_moderation.moderation_information')->getWorkflowForEntity($node);
-  if ($cache_workflow) {
-    $cacheability->addCacheableDependency($cache_workflow);
+  if ($workflow) {
+    $cacheability->addCacheableDependency($workflow);
   }
   $variables['title_prefix']['review_panel'] = [];
   $cacheability->applyTo($variables['title_prefix']['review_panel']);
