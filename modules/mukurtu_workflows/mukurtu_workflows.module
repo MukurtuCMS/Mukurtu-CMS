@@ -7,6 +7,7 @@
 
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
+use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\FieldableEntityInterface;
 use Drupal\Core\Entity\Display\EntityViewDisplayInterface;
@@ -281,8 +282,24 @@ function mukurtu_workflows_preprocess_node(array &$variables): void {
     return;
   }
 
+  // Whether the panel shows, and which buttons it offers, depends on the
+  // viewer's site roles, protocol roles and transition grants. Attach that
+  // cacheability even when no panel is shown: otherwise a render cached
+  // before a role or grant change keeps hiding the panel.
+  $access = $node->access('update', NULL, TRUE);
+  $cacheability = (new CacheableMetadata())
+    ->addCacheContexts(['user', 'user.permissions', 'og_role'])
+    ->addCacheTags(['node:' . $node->id(), 'config:og_role_list'])
+    ->addCacheableDependency($access);
+  $cache_workflow = \Drupal::service('content_moderation.moderation_information')->getWorkflowForEntity($node);
+  if ($cache_workflow) {
+    $cacheability->addCacheableDependency($cache_workflow);
+  }
+  $variables['title_prefix']['review_panel'] = [];
+  $cacheability->applyTo($variables['title_prefix']['review_panel']);
+
   // Restrict to users who can edit this node (authors + protocol stewards).
-  if (!$node->access('update')) {
+  if (!$access->isAllowed()) {
     return;
   }
 
@@ -359,11 +376,8 @@ function mukurtu_workflows_preprocess_node(array &$variables): void {
     '#attached' => [
       'library' => ['mukurtu_workflows/review-panel'],
     ],
-    '#cache' => [
-      'contexts' => ['user', 'user.permissions'],
-      'tags' => ['node:' . $nid],
-    ],
   ];
+  $cacheability->applyTo($variables['title_prefix']['review_panel']);
 }
 
 /**
