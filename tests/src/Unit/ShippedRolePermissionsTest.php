@@ -132,6 +132,7 @@ class ShippedRolePermissionsTest extends UnitTestCase {
     yield 'not found page' => ['administer mukurtu not found page'];
     yield 'Turnstile route protection' => ['administer turnstile'];
     yield 'bulk editing' => ['use mukurtu bulk edit'];
+    yield 'custom publishing workflows' => ['administer workflows'];
     yield 'content revision history' => ['view all revisions'];
   }
 
