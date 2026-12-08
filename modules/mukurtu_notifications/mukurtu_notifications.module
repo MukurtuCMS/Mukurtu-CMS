@@ -17,6 +17,7 @@ use Drupal\message\Entity\Message;
 use Drupal\message_subscribe\Subscribers\DeliveryCandidate;
 use Drupal\mukurtu_protocol\CulturalProtocolControlledInterface;
 use Drupal\node\Entity\Node;
+use Drupal\node\NodeInterface;
 use Drupal\og\Entity\OgMembership;
 use Drupal\user\Entity\User;
 use Drupal\views\Plugin\views\query\QueryPluginBase;
@@ -1556,6 +1557,25 @@ function mukurtu_notifications_handle_moderation_change(Node $node, ?string $old
 }
 
 /**
+ * Returns the Mukurtu managers and Administrators who can view a node.
+ *
+ * @param \Drupal\node\NodeInterface $node
+ *   The node to check view access against.
+ *
+ * @return int[]
+ *   User IDs of active managers and Administrators with view access.
+ */
+function _mukurtu_notifications_manager_uids_who_can_view(NodeInterface $node): array {
+  $uids = [];
+  foreach (User::loadMultiple(mukurtu_core_get_manager_role_uids()) as $uid => $account) {
+    if ($node->access('view', $account)) {
+      $uids[] = (int) $uid;
+    }
+  }
+  return $uids;
+}
+
+/**
  * Implements hook_comment_insert().
  */
 function mukurtu_notifications_comment_insert(CommentInterface $comment) {
@@ -1573,13 +1593,21 @@ function mukurtu_notifications_comment_insert(CommentInterface $comment) {
 
   $current_user_id = (int) \Drupal::currentUser()->id();
   $steward_uids = mukurtu_notifications_resolve_notify_groups(FALSE, [], $protocol_ids, _mukurtu_notifications_protocol_steward_roles($node));
-  $notify_uids = array_values(array_unique(array_merge([$current_user_id], $steward_uids)));
+  $notify_uids = array_merge([$current_user_id], $steward_uids);
 
   // A comment that requires approval hasn't actually "been posted" yet from
   // readers' perspective -- use the pending-review wording so stewards know
   // it needs their action, matching mukurtu_comment_approved/_denied's use
   // of publish state as the same signal elsewhere in this file.
   $template = $comment->isPublished() ? 'mukurtu_protocol_comment' : 'mukurtu_protocol_comment_pending';
+
+  // Managers review comments site-wide, so they need to hear about pending
+  // ones too -- but only the actionable pending notice, and only for content
+  // they can view (#2120: view access is the minimum to manage a comment).
+  if ($template === 'mukurtu_protocol_comment_pending') {
+    $notify_uids = array_merge($notify_uids, _mukurtu_notifications_manager_uids_who_can_view($node));
+  }
+  $notify_uids = array_values(array_unique($notify_uids));
 
   _mukurtu_notifications_notify($template, [
     'field_item' => $node,
