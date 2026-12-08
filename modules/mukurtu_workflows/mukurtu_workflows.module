@@ -5,12 +5,16 @@
  * Provides the Mukurtu content moderation workflows.
  */
 
+use Drupal\Core\Access\AccessResult;
+use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\FieldableEntityInterface;
 use Drupal\Core\Entity\Display\EntityViewDisplayInterface;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Url;
 use Drupal\node\NodeInterface;
+use Drupal\user\Entity\Role;
 use Drupal\user\UserInterface;
 use Drupal\views\ViewExecutable;
 use Drupal\views\Plugin\views\query\QueryPluginBase;
@@ -28,6 +32,51 @@ function mukurtu_workflows_theme(): array {
       ],
     ],
   ];
+}
+
+/**
+ * Returns whether a workflow ID is one of the workflows Mukurtu ships.
+ */
+function mukurtu_workflows_is_shipped_workflow(string $workflow_id): bool {
+  return in_array($workflow_id, [
+    'mukurtu_default_content_workflow',
+    'mukurtu_editorial_workflow',
+  ], TRUE);
+}
+
+/**
+ * Implements hook_ENTITY_TYPE_access() for workflow.
+ *
+ * Other Mukurtu features depend on the shipped workflows' states and
+ * transitions, so only Administrators can change them. Everyone else, Mukurtu
+ * managers included, can view and duplicate them. This covers core's edit,
+ * delete, and state and transition routes, which all check workflow access.
+ *
+ * Managers hold nearly every administrative permission, including
+ * "administer site configuration", so this checks for an administrator role
+ * (or user 1) rather than a permission.
+ */
+function mukurtu_workflows_workflow_access(EntityInterface $workflow, string $operation, AccountInterface $account): AccessResultInterface {
+  if ($operation === 'view' || !mukurtu_workflows_is_shipped_workflow((string) $workflow->id())) {
+    return AccessResult::neutral();
+  }
+  return AccessResult::forbiddenIf(!mukurtu_workflows_account_is_administrator($account))
+    ->cachePerUser();
+}
+
+/**
+ * Returns whether an account is user 1 or has an administrator role.
+ */
+function mukurtu_workflows_account_is_administrator(AccountInterface $account): bool {
+  if ((int) $account->id() === 1) {
+    return TRUE;
+  }
+  foreach (Role::loadMultiple($account->getRoles()) as $role) {
+    if ($role->isAdmin()) {
+      return TRUE;
+    }
+  }
+  return FALSE;
 }
 
 /**

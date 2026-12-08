@@ -107,7 +107,6 @@ class WorkflowSettingsForm extends FormBase {
     ];
 
     foreach ($workflows as $id => $workflow) {
-      $is_mukurtu = str_starts_with($id, 'mukurtu_');
       $states = $workflow->getTypePlugin()->getStates();
       $state_labels = array_map(fn($s) => $s->label(), $states);
 
@@ -134,11 +133,17 @@ class WorkflowSettingsForm extends FormBase {
           'url' => Url::fromRoute('mukurtu_workflows.duplicate', ['workflow' => $id]),
         ],
       ];
-      if (!$is_mukurtu) {
+      // Shipped workflows never offer Edit or Delete here, and only
+      // Administrators can reach their edit pages at all; see
+      // mukurtu_workflows_workflow_access(). Copy them with Duplicate instead.
+      $is_shipped = mukurtu_workflows_is_shipped_workflow($id);
+      if (!$is_shipped && $workflow->access('update')) {
         $links['edit'] = [
           'title' => $this->t('Edit'),
           'url' => $workflow->toUrl('edit-form'),
         ];
+      }
+      if (!$is_shipped && $workflow->access('delete')) {
         $links['delete'] = [
           'title' => $this->t('Delete'),
           'url' => $workflow->toUrl('delete-form'),
@@ -151,10 +156,12 @@ class WorkflowSettingsForm extends FormBase {
       ];
     }
 
+    $add_url = Url::fromRoute('entity.workflow.add_form');
     $form['add_workflow'] = [
       '#type' => 'link',
       '#title' => $this->t('Create new workflow'),
-      '#url' => Url::fromRoute('entity.workflow.add_form'),
+      '#url' => $add_url,
+      '#access' => $add_url->access(),
       '#attributes' => ['class' => ['button', 'button--action', 'button--primary']],
     ];
 
