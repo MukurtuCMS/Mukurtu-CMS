@@ -63,22 +63,77 @@ final class TransitionPermissions {
   }
 
   /**
-   * Gives a new workflow the source workflow's transition grants.
+   * Gives a workflow the source workflow's transition grants.
    *
    * A role that can use a transition in the source can use the transition
    * with the same machine name in the target, for site and protocol roles.
    */
   public static function copyGrants(WorkflowInterface $source, WorkflowInterface $target): void {
-    $transition_ids = array_intersect(
-      array_keys($source->getTypePlugin()->getTransitions()),
-      array_keys($target->getTypePlugin()->getTransitions()),
-    );
-    foreach (array_merge(array_values(self::siteRoles()), array_values(self::protocolRoles())) as $role) {
+    $source_ids = array_keys($source->getTypePlugin()->getTransitions());
+    $map = [];
+    foreach (array_intersect($source_ids, array_keys($target->getTypePlugin()->getTransitions())) as $transition_id) {
+      $map[$transition_id] = [$transition_id];
+    }
+    self::grantFromMap($source, $target, $map);
+  }
+
+  /**
+   * Copies grants only to the transitions that no role can use yet.
+   *
+   * Used when a workflow becomes active, so a workflow made with "Create new
+   * workflow" doesn't leave everyone but Administrators unable to save
+   * content. Transitions that already have grants keep them as they are.
+   *
+   * A target transition takes the grants of each source transition with the
+   * same machine name, or with the same "to" state and at least one "from"
+   * state in common. That matches core's "Create new draft" to the editorial
+   * workflow's "Save draft", but not to "Restore", which only leaves
+   * Archived.
+   */
+  public static function copyGrantsToUngranted(WorkflowInterface $source, WorkflowInterface $target): void {
+    $roles = self::roles();
+    $source_transitions = $source->getTypePlugin()->getTransitions();
+    $map = [];
+    foreach ($target->getTypePlugin()->getTransitions() as $transition_id => $transition) {
+      $permission = self::permission((string) $target->id(), $transition_id);
+      if (array_filter($roles, fn ($role) => $role->hasPermission($permission))) {
+        continue;
+      }
+      foreach ($source_transitions as $source_id => $source_transition) {
+        $same_states = $source_transition->to()->id() === $transition->to()->id()
+          && array_intersect_key($source_transition->from(), $transition->from());
+        if ($source_id === $transition_id || $same_states) {
+          $map[$transition_id][] = $source_id;
+        }
+      }
+    }
+    self::grantFromMap($source, $target, $map);
+  }
+
+  /**
+   * Grants target transitions to the roles that can use matching sources.
+   *
+   * @param \Drupal\workflows\WorkflowInterface $source
+   *   The workflow to copy grants from.
+   * @param \Drupal\workflows\WorkflowInterface $target
+   *   The workflow to copy grants to.
+   * @param string[][] $map
+   *   Source transition IDs, keyed by target transition ID. A role that can
+   *   use any of the source transitions can use the target transition.
+   */
+  protected static function grantFromMap(WorkflowInterface $source, WorkflowInterface $target, array $map): void {
+    if (!$map) {
+      return;
+    }
+    foreach (self::roles() as $role) {
       $changed = FALSE;
-      foreach ($transition_ids as $transition_id) {
-        if ($role->hasPermission(self::permission((string) $source->id(), $transition_id))) {
-          $role->grantPermission(self::permission((string) $target->id(), $transition_id));
-          $changed = TRUE;
+      foreach ($map as $target_id => $source_ids) {
+        foreach ($source_ids as $source_id) {
+          if ($role->hasPermission(self::permission((string) $source->id(), $source_id))) {
+            $role->grantPermission(self::permission((string) $target->id(), $target_id));
+            $changed = TRUE;
+            break;
+          }
         }
       }
       if ($changed) {
@@ -117,6 +172,16 @@ final class TransitionPermissions {
         $role->save();
       }
     }
+  }
+
+  /**
+   * Returns the site and protocol roles whose transition grants can be set.
+   *
+   * @return \Drupal\user\RoleInterface[]
+   *   Site roles, then protocol roles.
+   */
+  protected static function roles(): array {
+    return array_merge(array_values(self::siteRoles()), array_values(self::protocolRoles()));
   }
 
 }

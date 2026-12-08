@@ -170,6 +170,26 @@ class WorkflowSettingsAccessTest extends KernelTestBase {
   }
 
   /**
+   * Content types can't be assigned on a workflow's edit page (#2906).
+   */
+  public function testContentTypesNotAssignedOnEditPage(): void {
+    $this->container->get('current_user')->setAccount($this->manager);
+    $form = \Drupal::service('entity.form_builder')->getForm(Workflow::load('custom_review'), 'edit');
+    $container = $form['type_settings']['entity_types_container'];
+    $this->assertFalse($container['entity_types']['#access']);
+    $html = (string) \Drupal::service('renderer')->renderInIsolation($container['publishing_workflow']);
+    $this->assertStringContainsString('<a href="' . Url::fromRoute('mukurtu_workflows.settings')->toString() . '">Publishing workflow</a>', $html);
+
+    // Not even uid 1 can open the page for assigning content types.
+    $select = Url::fromRoute('content_moderation.workflow_type_edit_form', [
+      'workflow' => 'custom_review',
+      'entity_type_id' => 'node',
+    ]);
+    $this->assertFalse($select->access(User::load(1)));
+    $this->assertFalse($select->access($this->administrator));
+  }
+
+  /**
    * The update hook grants "administer workflows" to an existing manager role.
    */
   public function testUpdateHookGrantsManagerPermissions(): void {
