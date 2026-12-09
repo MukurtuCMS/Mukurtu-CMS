@@ -3,10 +3,10 @@ import { ADMIN_STATE } from '~helpers/auth-state';
 
 /**
  * Core's contextual.js gives every contextual (pencil) link a destination of
- * the page it sits on, so saving the menu or block configuration form opened
- * from the homepage went back to the homepage instead of reloading the form.
- * Configuration-form links now point their destination at the form itself;
- * other links keep core's behavior.
+ * the page it sits on, so saving the menu form opened from the homepage went
+ * back to the homepage instead of reloading the form. Configuration-form
+ * links now drop the destination, so each form redirects as it does from the
+ * admin pages. Other links keep core's behavior.
  *
  * Uses the main menu block, which every site ships, so it needs no seeded
  * content.
@@ -15,6 +15,7 @@ test.describe('Contextual configuration links', () => {
   test.use({ storageState: ADMIN_STATE });
 
   const MAIN_MENU = '[data-contextual-id^="block:block=mukurtu_v4_main_menu"]';
+  const BLOCK_FORM = '/admin/structure/block/manage/mukurtu_v4_main_menu';
 
   /**
    * Returns the href of a main menu contextual link, by the path it links to.
@@ -22,7 +23,8 @@ test.describe('Contextual configuration links', () => {
    * The theme drops core's per-link list item classes, so match the href.
    */
   async function contextualHref(page: Page, path: string): Promise<URL> {
-    const link = page.locator(`${MAIN_MENU} .contextual-links a[href*="${path}?"]`);
+    const links = `${MAIN_MENU} .contextual-links a`;
+    const link = page.locator(`${links}[href="${path}"], ${links}[href^="${path}?"]`);
     // Contextual links are rendered by JavaScript after page load.
     await link.waitFor({ state: 'attached' });
     return new URL(await link.getAttribute('href') ?? '', page.url());
@@ -35,23 +37,31 @@ test.describe('Contextual configuration links', () => {
     await page.reload();
   });
 
-  test('Configuration links return to their own form', async ({ page }) => {
+  test('Configuration links have no destination', async ({ page }) => {
     const menu = await contextualHref(page, '/admin/structure/menu/manage/main');
-    expect(menu.pathname).toMatch(/\/admin\/structure\/menu\/manage\/main$/);
-    expect(menu.searchParams.get('destination')).toBe(menu.pathname);
+    expect(menu.searchParams.has('destination')).toBe(false);
 
-    const block = await contextualHref(page, '/admin/structure/block/manage/mukurtu_v4_main_menu');
-    expect(block.pathname).toMatch(/\/admin\/structure\/block\/manage\/mukurtu_v4_main_menu$/);
-    expect(block.searchParams.get('destination')).toBe(block.pathname);
+    const block = await contextualHref(page, BLOCK_FORM);
+    expect(block.searchParams.has('destination')).toBe(false);
   });
 
   test('Other links keep the page as their destination', async ({ page }) => {
-    const remove = await contextualHref(page, '/admin/structure/block/manage/mukurtu_v4_main_menu/delete');
+    const remove = await contextualHref(page, `${BLOCK_FORM}/delete`);
     // Core uses the page's internal path (the front page is /node/N), so
     // only check that it is not the form itself or another admin page.
     const destination = remove.searchParams.get('destination') ?? '';
     expect(destination).not.toBe('');
     expect(destination).not.toContain('/admin/');
+  });
+
+  test('The block form opened from its contextual link has a working Remove link', async ({ page }) => {
+    const block = await contextualHref(page, BLOCK_FORM);
+    await page.goto(block.pathname + block.search);
+    // With a destination, core copied it onto this link, and deleting the
+    // block then redirected to the deleted block's form.
+    const remove = page.locator(`a[href^="${BLOCK_FORM}/delete"]`).first();
+    const href = new URL(await remove.getAttribute('href') ?? '', page.url());
+    expect(href.searchParams.has('destination')).toBe(false);
   });
 
   test('Saving the menu from its contextual link reloads the menu form', async ({ page }) => {

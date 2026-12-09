@@ -9,24 +9,27 @@ use Drupal\Core\Hook\Attribute\Hook;
 use Drupal\Core\Session\AccountInterface;
 
 /**
- * Keeps configuration forms opened from contextual links on the form.
+ * Drops the destination from configuration-form contextual links.
  *
  * Core's contextual.js adds ?destination=<current page> to every contextual
- * (pencil) link, so saving the menu or block configuration form from the
- * front end lands the user back on that page instead of the form. This marks
- * the configuration-form links, and contextual-return-to-form.js points their
- * destination at the form itself. Content edit and delete links keep core's
- * behavior.
+ * (pencil) link, so saving the menu form from the front end lands the user
+ * back on that page instead of the form. This marks the configuration-form
+ * links, and contextual-config-links.js removes their destination, so each
+ * form redirects as it does from the admin pages: the menu and View forms
+ * reload, and the block form goes to Block layout. Removing the destination,
+ * rather than pointing it at the form, also keeps it off the form's own
+ * Delete link and the View form's Cancel button. Content edit and delete
+ * links keep core's behavior.
  */
 class ContextualConfigLinkHooks {
 
   /**
-   * The data attribute that marks a link whose form should return to itself.
+   * The data attribute that marks a link to drop the destination from.
    */
-  public const ATTRIBUTE = 'data-mukurtu-return-to-form';
+  public const ATTRIBUTE = 'data-mukurtu-drop-destination';
 
   /**
-   * Routes of configuration forms that should return to themselves on save.
+   * Routes of configuration forms whose contextual links drop the destination.
    */
   public const ROUTES = [
     'entity.menu.edit_form',
@@ -72,7 +75,7 @@ class ContextualConfigLinkHooks {
   public function pageAttachments(array &$attachments): void {
     $attachments['#cache']['contexts'][] = 'user.permissions';
     if ($this->currentUser->hasPermission('access contextual links')) {
-      $attachments['#attached']['library'][] = 'mukurtu_core/contextual_return_to_form';
+      $attachments['#attached']['library'][] = 'mukurtu_core/contextual_config_links';
     }
   }
 

@@ -12,7 +12,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
- * Tests which contextual links are marked to return to their own form.
+ * Tests which contextual links are marked to drop their destination.
  *
  * Calls the hook class directly, rather than rendering contextual links,
  * because enabling mukurtu_core in a Kernel test pulls in most of the profile.
@@ -86,12 +86,12 @@ class ContextualConfigLinkHooksTest extends KernelTestBase {
   public function testAttachesLibraryByPermission(): void {
     $attachments = [];
     (new ContextualConfigLinkHooks($this->account(FALSE)))->pageAttachments($attachments);
-    $this->assertNotContains('mukurtu_core/contextual_return_to_form', $attachments['#attached']['library'] ?? []);
+    $this->assertNotContains('mukurtu_core/contextual_config_links', $attachments['#attached']['library'] ?? []);
     $this->assertContains('user.permissions', $attachments['#cache']['contexts']);
 
     $attachments = [];
     (new ContextualConfigLinkHooks($this->account(TRUE)))->pageAttachments($attachments);
-    $this->assertContains('mukurtu_core/contextual_return_to_form', $attachments['#attached']['library']);
+    $this->assertContains('mukurtu_core/contextual_config_links', $attachments['#attached']['library']);
     $this->assertContains('user.permissions', $attachments['#cache']['contexts']);
   }
 
