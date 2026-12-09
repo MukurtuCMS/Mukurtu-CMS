@@ -658,7 +658,7 @@ display:
           feature_properties:
             values: ''
           map_lazy_load:
-            lazy_load: false
+            lazy_load: true
       row:
         type: search_api
         options:
