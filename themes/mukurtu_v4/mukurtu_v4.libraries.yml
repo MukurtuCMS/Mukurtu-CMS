@@ -89,6 +89,8 @@ glightbox:
   js:
     libraries/glightbox/glightbox.min.js: {}
 
+# Not attached: media-3d-model.js imports it when a model is shown, from the
+# URL ModelViewer::attach() gives it. Declared for its version and license.
 model-viewer:
   remote: https://github.com/google/model-viewer
   version: 4.4.0
@@ -113,7 +115,6 @@ media-3d-model:
     - core/drupal.announce
     - core/drupalSettings
     - core/once
-    - mukurtu_v4/model-viewer
 
 external-embed-consent-preview:
   js:

@@ -74,6 +74,12 @@ figure:has(> .media--3d-model-embed) {
       aspect-ratio: 1;
     }
 
+    // Until someone presses Load 3D model. display: block above would
+    // otherwise show it.
+    &[hidden] {
+      display: none;
+    }
+
     // The ring model-viewer draws itself is the browser default, 1px and
     // inset. media-3d-model.js sets this class for keyboard focus, which
     // lands inside the viewer's shadow root. Inset, so it can't cover the
@@ -82,6 +88,41 @@ figure:has(> .media--3d-model-embed) {
       outline: var(--focus-color) solid 3px;
       outline-offset: -3px;
     }
+  }
+
+  // The Load 3D model button, over the model's thumbnail when it has one, in
+  // the box the viewer will take, so nothing moves when the viewer replaces
+  // it. See media-3d-model.js.
+  &__load {
+    position: relative;
+    display: grid;
+    place-items: center;
+    inline-size: 100%;
+    aspect-ratio: 16 / 9;
+    max-block-size: 80vh;
+    background-color: var(--color-greys-alpha-background);
+
+    @media (orientation: portrait) {
+      aspect-ratio: 1;
+    }
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  &__poster {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: contain;
+  }
+
+  // Above the thumbnail, which is positioned.
+  &__load-button {
+    position: relative;
+    margin: 0;
   }
 
   // Two rows: the four rotate buttons, then zoom and reset.
@@ -134,6 +175,7 @@ figure:has(> .media--3d-model-embed) {
   // empty box and buttons that do nothing.
   &--unsupported {
     .media-3d-model__viewer,
+    .media-3d-model__load,
     .media-3d-model__controls {
       display: none;
     }
