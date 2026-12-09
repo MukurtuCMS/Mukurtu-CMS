@@ -12,6 +12,15 @@ class MultipageItemConfigForm extends ConfigFormBase
 {
 
   /**
+   * Node bundles that don't support multipage items.
+   *
+   * These are hidden from the options unless already enabled or already used
+   * as pages, so a site that enabled one before they were hidden can still
+   * see it.
+   */
+  protected const EXCLUDED_BUNDLES = ['article', 'page', 'landing_page'];
+
+  /**
    * {@inheritdoc}
    */
   public function getFormId()
@@ -42,13 +51,17 @@ class MultipageItemConfigForm extends ConfigFormBase
 
     // Fetch all bundles.
     foreach ($bundleInfo as $bundleName => $bundleValue) {
-      $options[$bundleName] = $this->t($bundleValue['label']);
-      array_push($bundleNames, $bundleName);
-
       $result = \Drupal::entityQuery('multipage_item')
         ->condition('field_pages.entity:node.type', $bundleName)
         ->accessCheck(FALSE)
         ->execute();
+
+      if (!$result && in_array($bundleName, self::EXCLUDED_BUNDLES, TRUE) && !in_array($bundleName, $checked, TRUE)) {
+        continue;
+      }
+
+      $options[$bundleName] = $this->t($bundleValue['label']);
+      array_push($bundleNames, $bundleName);
 
       if ($result) {
         array_push($preEnabledBundles, $bundleName);
