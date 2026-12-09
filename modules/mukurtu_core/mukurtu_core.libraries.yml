@@ -266,3 +266,12 @@ character_palette:
     - core/drupalSettings
     - core/drupal.announce
     - core/once
+
+contextual_return_to_form:
+  version: 1.x
+  js:
+    js/contextual-return-to-form.js: {}
+  dependencies:
+    - core/drupal
+    - core/jquery
+    - contextual/drupal.contextual-links
