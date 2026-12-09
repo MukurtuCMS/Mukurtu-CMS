@@ -50,8 +50,9 @@ class TurnstileProtectChallengeFormTest extends KernelTestBase {
   public function testOtherFormsUnchanged(): void {
     $form = ['submit' => ['#type' => 'submit', '#attributes' => ['class' => []]]];
     $form_state = new FormState();
+    $form_id = 'user_login_form';
 
-    \Drupal::moduleHandler()->alter(['form', 'form_user_login_form'], $form, $form_state, 'user_login_form');
+    \Drupal::moduleHandler()->alter(['form', "form_$form_id"], $form, $form_state, $form_id);
 
     $this->assertSame([], $form['submit']['#attributes']['class']);
   }
