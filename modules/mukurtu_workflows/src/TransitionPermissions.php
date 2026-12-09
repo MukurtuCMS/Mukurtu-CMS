@@ -143,6 +143,38 @@ final class TransitionPermissions {
   }
 
   /**
+   * Sets which roles can use each of a workflow's transitions.
+   *
+   * @param \Drupal\workflows\WorkflowInterface $workflow
+   *   The workflow.
+   * @param \Drupal\user\RoleInterface[] $roles
+   *   The roles to update, keyed by ID. Site and protocol roles both work.
+   * @param bool[][] $grants
+   *   Whether each role can use each transition, keyed by transition ID and
+   *   then role ID. Roles left out of a transition's list are unchanged.
+   */
+  public static function setGrants(WorkflowInterface $workflow, array $roles, array $grants): void {
+    $transitions = $workflow->getTypePlugin()->getTransitions();
+    foreach ($roles as $role_id => $role) {
+      $changed = FALSE;
+      foreach ($grants as $transition_id => $role_grants) {
+        if (!isset($transitions[$transition_id]) || !array_key_exists($role_id, $role_grants)) {
+          continue;
+        }
+        $permission = self::permission((string) $workflow->id(), (string) $transition_id);
+        $granted = (bool) $role_grants[$role_id];
+        if ($granted !== $role->hasPermission($permission)) {
+          $granted ? $role->grantPermission($permission) : $role->revokePermission($permission);
+          $changed = TRUE;
+        }
+      }
+      if ($changed) {
+        $role->save();
+      }
+    }
+  }
+
+  /**
    * Returns the site and protocol roles whose transition grants can be set.
    *
    * @return \Drupal\user\RoleInterface[]
