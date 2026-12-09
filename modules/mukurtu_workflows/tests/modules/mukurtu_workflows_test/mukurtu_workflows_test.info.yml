@@ -1,0 +1,7 @@
+name: 'Mukurtu Workflows Test'
+type: module
+description: 'Records whether moderation notices are suppressed when nodes save.'
+package: Testing
+core_version_requirement: '^10 || ^11'
+dependencies:
+  - 'drupal:node'

@@ -4,3 +4,7 @@ services:
     arguments: ['@og.membership_manager', '@config.factory']
     tags:
       - { name: access_check, applies_to: _review_queue_access }
+  mukurtu_workflows.route_subscriber:
+    class: Drupal\mukurtu_workflows\Routing\RouteSubscriber
+    tags:
+      - { name: event_subscriber }

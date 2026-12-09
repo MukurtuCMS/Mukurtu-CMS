@@ -1445,7 +1445,9 @@ function _mukurtu_notifications_node_snapshot_fields(Node $node): array {
  *   anyone who already got a moderation-state message for this same save.
  */
 function mukurtu_notifications_handle_moderation_change(Node $node, ?string $old_state, ?string $new_state): array {
-  if ($new_state === NULL) {
+  // Another module can turn off moderation notices for system moves, such as
+  // mukurtu_workflows moving items to Draft when the active workflow changes.
+  if ($new_state === NULL || drupal_static('mukurtu_notifications_suppress_moderation_notices', FALSE)) {
     return [];
   }
 
