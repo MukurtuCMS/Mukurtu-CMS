@@ -6,6 +6,10 @@
   @include layout.layout--full-width-grid;
 
   &:not(.glb-body .local-tasks) {
+    // Keep the tab row off the content below it, such as a Dictionary word
+    // header or Community Record tabs.
+    margin-block-end: var(--v-space-5xs);
+
     a {
       color: var(--brand-primary);
       font-family: var(--font-display-face);

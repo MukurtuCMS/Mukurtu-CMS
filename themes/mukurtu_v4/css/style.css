@@ -3633,6 +3633,10 @@ label.form-required::after,
     grid-template-columns: minmax(0, auto) var(--grid-12col-max-width) minmax(0, auto);
   }
 }
+.local-tasks:not(.glb-body .local-tasks) {
+  -webkit-margin-after: var(--v-space-5xs);
+          margin-block-end: var(--v-space-5xs);
+}
 .local-tasks:not(.glb-body .local-tasks) a {
   color: var(--brand-primary);
   font-family: var(--font-display-face);
