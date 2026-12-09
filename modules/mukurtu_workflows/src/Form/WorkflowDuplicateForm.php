@@ -45,10 +45,11 @@ class WorkflowDuplicateForm extends FormBase {
 
     $form_state->set('source_workflow_id', $workflow->id());
 
+    // Name starts empty: core's machine name JS only follows a source field
+    // that has no value when the page loads (#2905).
     $form['label'] = [
       '#type' => 'textfield',
       '#title' => $this->t('Name'),
-      '#default_value' => $this->t('Copy of @label', ['@label' => $workflow->label()]),
       '#required' => TRUE,
       '#maxlength' => 255,
     ];
