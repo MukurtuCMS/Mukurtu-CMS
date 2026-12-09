@@ -1,0 +1,6 @@
+services:
+  mukurtu_bot_protection.klaro_captcha_service_sync:
+    class: Drupal\mukurtu_bot_protection\EventSubscriber\KlaroCaptchaServiceSync
+    arguments: ['@config.factory', '@entity_type.manager', '@config.installer']
+    tags:
+      - { name: event_subscriber }
