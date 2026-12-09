@@ -7,17 +7,20 @@
 
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
+use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\FieldableEntityInterface;
 use Drupal\Core\Entity\Display\EntityViewDisplayInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Url;
+use Drupal\mukurtu_workflows\TransitionPermissions;
 use Drupal\node\NodeInterface;
 use Drupal\user\Entity\Role;
 use Drupal\user\UserInterface;
 use Drupal\views\ViewExecutable;
 use Drupal\views\Plugin\views\query\QueryPluginBase;
+use Drupal\workflows\WorkflowInterface;
 
 /**
  * Implements hook_theme().
@@ -95,6 +98,8 @@ function mukurtu_workflows_account_is_administrator(AccountInterface $account): 
  * - Replaces core's "This workflow applies to" table with a pointer to
  *   Publishing workflow, which assigns content types (#2906); see
  *   \Drupal\mukurtu_workflows\Routing\RouteSubscriber for its "Select" pages.
+ * - Adds the Transition permissions grid, for users who can change role
+ *   permissions.
  * - Redirects back to the Mukurtu workflow settings page after saving.
  */
 function mukurtu_workflows_form_workflow_edit_form_alter(array &$form, FormStateInterface $form_state, string $form_id): void {
@@ -108,7 +113,95 @@ function mukurtu_workflows_form_workflow_edit_form_alter(array &$form, FormState
       ]),
     ];
   }
+  /** @var \Drupal\workflows\WorkflowInterface $workflow */
+  $workflow = $form_state->getFormObject()->getEntity();
+  if ($workflow->get('type') === 'content_moderation' && \Drupal::currentUser()->hasPermission('administer permissions')) {
+    $form['transition_permissions'] = mukurtu_workflows_transition_permissions_element($workflow);
+    $form['actions']['submit']['#submit'][] = 'mukurtu_workflows_transition_permissions_submit';
+  }
   $form['actions']['submit']['#submit'][] = 'mukurtu_workflows_redirect_to_settings';
+}
+
+/**
+ * Builds the Transition permissions grid for a workflow's edit form.
+ *
+ * One table for site roles and one for protocol roles, with a row per
+ * transition and a checkbox per role, like core's Permissions page.
+ */
+function mukurtu_workflows_transition_permissions_element(WorkflowInterface $workflow): array {
+  $element = [
+    '#type' => 'details',
+    '#title' => t('Transition permissions'),
+    '#description' => t('Choose which roles can use each transition. A protocol role applies only in protocols where the user has that role. Administrators can use every transition.'),
+    '#open' => TRUE,
+    '#tree' => TRUE,
+  ];
+
+  $transitions = $workflow->getTypePlugin()->getTransitions();
+  if (!$transitions) {
+    $element['empty'] = [
+      '#type' => 'html_tag',
+      '#tag' => 'p',
+      '#value' => t('This workflow has no transitions yet.'),
+    ];
+    return $element;
+  }
+
+  $tables = [
+    'site' => [t('Site roles'), TransitionPermissions::siteRoles()],
+    'protocol' => [t('Protocol roles'), TransitionPermissions::protocolRoles()],
+  ];
+  foreach ($tables as $key => [$caption, $roles]) {
+    if (!$roles) {
+      continue;
+    }
+    $header = [t('Transition')];
+    foreach ($roles as $role) {
+      $header[] = $role->label();
+    }
+    $element[$key] = [
+      '#type' => 'table',
+      '#caption' => $caption,
+      '#header' => $header,
+    ];
+    foreach ($transitions as $transition_id => $transition) {
+      $element[$key][$transition_id]['transition'] = [
+        '#plain_text' => $transition->label(),
+        '#wrapper_attributes' => ['header' => TRUE, 'scope' => 'row'],
+      ];
+      $permission = TransitionPermissions::permission((string) $workflow->id(), (string) $transition_id);
+      foreach ($roles as $role_id => $role) {
+        $element[$key][$transition_id][$role_id] = [
+          '#type' => 'checkbox',
+          '#title' => t('@role: @transition', [
+            '@role' => $role->label(),
+            '@transition' => $transition->label(),
+          ]),
+          '#title_display' => 'invisible',
+          '#default_value' => $role->hasPermission($permission),
+        ];
+      }
+    }
+  }
+  return $element;
+}
+
+/**
+ * Submit handler: saves the Transition permissions grid.
+ */
+function mukurtu_workflows_transition_permissions_submit(array &$form, FormStateInterface $form_state): void {
+  /** @var \Drupal\workflows\WorkflowInterface $workflow */
+  $workflow = $form_state->getFormObject()->getEntity();
+  $values = $form_state->getValue('transition_permissions') ?? [];
+  $roles = [
+    'site' => TransitionPermissions::siteRoles(),
+    'protocol' => TransitionPermissions::protocolRoles(),
+  ];
+  foreach ($roles as $key => $table_roles) {
+    if (!empty($values[$key]) && is_array($values[$key])) {
+      TransitionPermissions::setGrants($workflow, $table_roles, $values[$key]);
+    }
+  }
 }
 
 /**
@@ -189,8 +282,24 @@ function mukurtu_workflows_preprocess_node(array &$variables): void {
     return;
   }
 
+  // Whether the panel shows, and which buttons it offers, depends on the
+  // viewer's site roles, protocol roles and transition grants. Attach that
+  // cacheability even when no panel is shown: otherwise a render cached
+  // before a role or grant change keeps hiding the panel.
+  $access = $node->access('update', NULL, TRUE);
+  $cacheability = (new CacheableMetadata())
+    ->addCacheContexts(['user', 'user.permissions', 'og_role'])
+    ->addCacheTags(['node:' . $node->id(), 'config:og_role_list'])
+    ->addCacheableDependency($access);
+  $cache_workflow = \Drupal::service('content_moderation.moderation_information')->getWorkflowForEntity($node);
+  if ($cache_workflow) {
+    $cacheability->addCacheableDependency($cache_workflow);
+  }
+  $variables['title_prefix']['review_panel'] = [];
+  $cacheability->applyTo($variables['title_prefix']['review_panel']);
+
   // Restrict to users who can edit this node (authors + protocol stewards).
-  if (!$node->access('update')) {
+  if (!$access->isAllowed()) {
     return;
   }
 
@@ -267,11 +376,8 @@ function mukurtu_workflows_preprocess_node(array &$variables): void {
     '#attached' => [
       'library' => ['mukurtu_workflows/review-panel'],
     ],
-    '#cache' => [
-      'contexts' => ['user', 'user.permissions'],
-      'tags' => ['node:' . $nid],
-    ],
   ];
+  $cacheability->applyTo($variables['title_prefix']['review_panel']);
 }
 
 /**
