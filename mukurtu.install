@@ -16,6 +16,7 @@ use Drupal\shortcut\Entity\Shortcut;
 use Drupal\captcha\Entity\CaptchaPoint;
 use Drupal\node\Entity\NodeType;
 use Drupal\node\NodeAccessRebuild;
+use Drupal\mukurtu_bot_protection\EventSubscriber\KlaroCaptchaServiceSync;
 
 /**
  * Implements hook_install().
@@ -1234,11 +1235,13 @@ function mukurtu_update_40043(): ?string {
   //
   // Klaro blocks external scripts that no enabled Klaro service claims, so
   // the Turnstile and reCAPTCHA widgets never loaded and every submission
-  // failed the CAPTCHA. config/install ships both services as required
-  // Security services for new sites. Here, Turnstile's is added where
-  // missing, and reCAPTCHA's is enabled only if it is still in the disabled
-  // state Klaro ships it in, so a site's own choice is kept.
-  if (!\Drupal::moduleHandler()->moduleExists('klaro')) {
+  // failed the CAPTCHA. config/install ships both as required Security
+  // services for new sites. Here, Turnstile's is added where missing, and
+  // reCAPTCHA's is made required only if it is still in the state Klaro ships
+  // it in, so a site's own choice is kept. Each is then enabled only if the
+  // site uses its CAPTCHA, as mukurtu_bot_protection keeps it from now on.
+  $module_handler = \Drupal::moduleHandler();
+  if (!$module_handler->moduleExists('klaro') || !$module_handler->moduleExists('mukurtu_bot_protection')) {
     return NULL;
   }
   $storage = \Drupal::entityTypeManager()->getStorage('klaro_app');
@@ -1252,13 +1255,19 @@ function mukurtu_update_40043(): ?string {
   }
 
   $recaptcha = $storage->load('google_recaptcha');
-  if ($recaptcha && !$recaptcha->status()) {
+  if ($recaptcha && !$recaptcha->status() && !$recaptcha->get('required')) {
     $recaptcha->set('required', TRUE)
       ->set('default', TRUE)
-      ->setStatus(TRUE)
       ->save();
     $changed = TRUE;
   }
+
+  $sync = new KlaroCaptchaServiceSync(
+    \Drupal::configFactory(),
+    \Drupal::entityTypeManager(),
+    \Drupal::service('config.installer'),
+  );
+  $changed = $sync->sync() || $changed;
 
   return $changed
     ? (string) t('Turnstile and reCAPTCHA can now load on forms that use them, such as the login form.')
