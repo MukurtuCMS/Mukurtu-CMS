@@ -39,48 +39,37 @@
   // own independent set of elements and state, so switching modes in one
   // container never affects another container elsewhere on the same page.
   function init(browseContainer) {
-    const listContent = browseContainer.querySelector(".list");
-    const mapContent = browseContainer.querySelector(".map");
-    const gridContent = browseContainer.querySelector(".grid");
+    // The map starts as a placeholder that is replaced once it loads, so
+    // look the content elements up each time instead of keeping them.
+    const content = (mode) => browseContainer.querySelector(`.${mode}`);
     const browseLinks = browseContainer.querySelector(".browse-links");
-
-    const gridLink = browseContainer.querySelector("[data-browse-mode=grid]");
-    const listLink = browseContainer.querySelector("[data-browse-mode=list]");
-    const mapLink = browseContainer.querySelector("[data-browse-mode=map]");
 
     function toggleBrowseMode(browseMode) {
       setBrowseMode(browseMode);
       const mode = getBrowseMode();
 
-      if (mode === "list") {
-        listLink.classList.add("active-toggle");
-        gridLink?.classList.remove("active-toggle");
-        mapLink?.classList.remove("active-toggle");
-
-        listContent.hidden = false;
-        mapContent.hidden = true;
-        gridContent.hidden = true;
-      }
+      browseModes.forEach((other) => {
+        const link = browseContainer.querySelector(`[data-browse-mode=${other}]`);
+        const otherContent = content(other);
+        link?.classList.toggle("active-toggle", other === mode);
+        if (otherContent) {
+          otherContent.hidden = other !== mode;
+        }
+      });
 
       if (mode === "grid") {
-        gridLink.classList.add("active-toggle");
-        listLink?.classList.remove("active-toggle");
-        mapLink?.classList.remove("active-toggle");
-
-        gridContent.hidden = false;
-        mapContent.hidden = true;
-        listContent.hidden = true;
-        forceMasonryReflow(gridContent);
+        forceMasonryReflow(content("grid"));
       }
 
       if (mode === "map") {
-        mapLink.classList.add("active-toggle");
-        listLink?.classList.remove("active-toggle");
-        gridLink?.classList.remove("active-toggle");
-
-        mapContent.hidden = false;
-        listContent.hidden = true;
-        gridContent.hidden = true;
+        // Build the map the first time it is shown. Apply the current mode
+        // again once it arrives, in case someone switched away meanwhile.
+        Drupal.mukurtuLazyViewDisplay?.load(content("map")).then(() => {
+          const map = content("map");
+          if (map) {
+            map.hidden = getBrowseMode() !== "map";
+          }
+        });
       }
     }
 

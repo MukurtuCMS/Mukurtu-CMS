@@ -266,3 +266,10 @@ character_palette:
     - core/drupalSettings
     - core/drupal.announce
     - core/once
+
+lazy-view-display:
+  js:
+    js/lazy-view-display.js: {}
+  dependencies:
+    - core/drupal
+    - core/drupal.ajax
