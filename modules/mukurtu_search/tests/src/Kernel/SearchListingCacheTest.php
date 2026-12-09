@@ -47,6 +47,7 @@ class SearchListingCacheTest extends KernelTestBase {
    */
   protected static $modules = [
     'field',
+    'mukurtu_browse',
     'mukurtu_search',
     'node',
     'rest',
@@ -212,6 +213,22 @@ class SearchListingCacheTest extends KernelTestBase {
     $this->assertFalse($this->isResultsCacheHit('alice'));
     $this->renderAs('alice');
     $this->assertTrue($this->isResultsCacheHit('bob'), 'Bob has the same access as Alice, so he must be served her cached results.');
+  }
+
+  /**
+   * Tests a cached listing is rebuilt when the collapse settings change.
+   *
+   * mukurtu_browse_views_query_alter() hides additional multipage item pages
+   * and community records depending on mukurtu_search.settings.
+   */
+  public function testListingDependsOnCollapseSettings(): void {
+    $this->container->get('current_user')->setAccount($this->users['alice']);
+    $view = $this->container->get('entity_type.manager')->getStorage('view')->load(self::VIEW_ID);
+    $executable = $this->container->get('views.executable')->get($view);
+    $executable->setDisplay(self::DISPLAY_ID);
+    $build = $executable->buildRenderable();
+    $this->container->get('renderer')->renderRoot($build);
+    $this->assertContains('config:mukurtu_search.settings', $build['#cache']['tags']);
   }
 
   /**
