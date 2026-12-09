@@ -33,7 +33,7 @@
     "include-media": "^2.0.0",
     "masonry-layout": "^4.2.2",
     "meshoptimizer": "^1.3.0",
-    "three": "^0.183.2"
+    "three": "^0.187.0"
   },
   "overrides": {
     "postcss": "^8.5.18",
