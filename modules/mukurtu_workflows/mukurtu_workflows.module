@@ -55,8 +55,18 @@ function mukurtu_workflows_is_shipped_workflow(string $workflow_id): bool {
  * Managers hold nearly every administrative permission, including
  * "administer site configuration", so this checks for an administrator role
  * (or user 1) rather than a permission.
+ *
+ * Also blocks deleting the active workflow, or its archived state.
  */
 function mukurtu_workflows_workflow_access(EntityInterface $workflow, string $operation, AccountInterface $account): AccessResultInterface {
+  // Nobody can delete the active workflow, or the archived state every active
+  // workflow needs. Core already protects draft and published.
+  if ($operation === 'delete' || $operation === 'delete-state:archived') {
+    $settings = \Drupal::config('mukurtu_workflows.settings');
+    if ($settings->get('active_workflow') === $workflow->id()) {
+      return AccessResult::forbidden()->addCacheableDependency($settings);
+    }
+  }
   if ($operation === 'view' || !mukurtu_workflows_is_shipped_workflow((string) $workflow->id())) {
     return AccessResult::neutral();
   }
@@ -82,9 +92,22 @@ function mukurtu_workflows_account_is_administrator(AccountInterface $account): 
 /**
  * Implements hook_form_workflow_edit_form_alter().
  *
- * Redirects back to the Mukurtu workflow settings page after saving.
+ * - Replaces core's "This workflow applies to" table with a pointer to
+ *   Publishing workflow, which assigns content types (#2906); see
+ *   \Drupal\mukurtu_workflows\Routing\RouteSubscriber for its "Select" pages.
+ * - Redirects back to the Mukurtu workflow settings page after saving.
  */
 function mukurtu_workflows_form_workflow_edit_form_alter(array &$form, FormStateInterface $form_state, string $form_id): void {
+  if (isset($form['type_settings']['entity_types_container']['entity_types'])) {
+    $form['type_settings']['entity_types_container']['entity_types']['#access'] = FALSE;
+    $form['type_settings']['entity_types_container']['publishing_workflow'] = [
+      '#type' => 'html_tag',
+      '#tag' => 'p',
+      '#value' => t('Content types are assigned on the <a href=":url">Publishing workflow</a> page.', [
+        ':url' => Url::fromRoute('mukurtu_workflows.settings')->toString(),
+      ]),
+    ];
+  }
   $form['actions']['submit']['#submit'][] = 'mukurtu_workflows_redirect_to_settings';
 }
 
