@@ -51,7 +51,7 @@ class OgGroupRoleFormatterTest extends ProtocolAwareEntityTestBase implements Tr
       'community_member' => 'Community Member',
       'elder' => 'Knowledge Keepers & Elders',
     ] as $name => $label) {
-      if (!OgRole::loadByGroupAndName('community', 'community', $name)) {
+      if (!OgRole::getRole('community', 'community', $name)) {
         OgRole::create(['name' => $name, 'label' => $label])
           ->setGroupType('community')
           ->setGroupBundle('community')
@@ -126,7 +126,7 @@ class OgGroupRoleFormatterTest extends ProtocolAwareEntityTestBase implements Tr
   protected function addMember($group, AccountInterface $account, array $role_names = []): void {
     $membership = $this->container->get('og.membership_manager')->createMembership($group, $account);
     foreach ($role_names as $name) {
-      $membership->addRole(OgRole::loadByGroupAndName($group->getEntityTypeId(), $group->bundle(), $name));
+      $membership->addRole(OgRole::getRole($group->getEntityTypeId(), $group->bundle(), $name));
     }
     $membership->save();
   }
