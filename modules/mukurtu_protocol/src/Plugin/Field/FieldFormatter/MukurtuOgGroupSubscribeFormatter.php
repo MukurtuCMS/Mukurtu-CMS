@@ -14,6 +14,7 @@ use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\og\OgAccessInterface;
+use Drupal\og\OgRoleInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -113,9 +114,13 @@ class MukurtuOgGroupSubscribeFormatter extends FormatterBase implements Containe
   {
     $elements = [];
 
-    // Cache by the OG membership state. Anonymous users are handled below.
+    // Cache by the OG membership state and the current user's group roles.
+    // The message lists the viewer's own roles, so two members with the same
+    // membership state can't share a cache entry. Anonymous users are handled
+    // below.
     $elements['#cache']['contexts'] = [
       'og_membership_state',
+      'og_role',
       'user.roles:authenticated',
     ];
     $cache_meta = CacheableMetadata::createFromRenderArray($elements);
@@ -146,79 +151,72 @@ class MukurtuOgGroupSubscribeFormatter extends FormatterBase implements Containe
         return $elements;
       }
 
-      $roles = $membership->getRoles();
-      $unwantedRoleIndex = $this->getUnwantedRoleIndex($roles);
-
-      if ($unwantedRoleIndex != -1) {
-        unset($roles[$unwantedRoleIndex]);
-        // Reindex the array after unset.
-        $roles = array_values($roles);
+      $rolesMessage = $this->createRolesMessage($membership->getRoles());
+      if ($rolesMessage === '') {
+        return $elements;
       }
-      $rolesMessage = $this->createRolesMessage($roles);
       // Member is pending or active.
       $elements[0] = [
         '#type' => 'html_tag',
         '#tag' => 'span',
         '#attributes' => [
-          'title' => $this->t($rolesMessage),
+          'title' => $rolesMessage,
           'class' => ['group'],
         ],
-        '#value' => $this->t($rolesMessage),
+        '#value' => $rolesMessage,
       ];
-
-      return $elements;
     }
 
     return $elements;
   }
 
-
   /**
-   * If the "Member" role is in the roles list, find the index it's located at.
-   * We don't want to show this role in the roles message, so we need to remove
-   * it before we can process the roles list.
+   * Generates a message that lists the current user's group roles.
+   *
+   * Every member has the default "Member" role, so it is only listed when the
+   * user has no other role in the group.
+   *
+   * @param \Drupal\og\OgRoleInterface[] $roles
+   *   The user's roles in the group.
+   *
+   * @return \Drupal\Core\StringTranslation\TranslatableMarkup|string
+   *   The message, or an empty string if there are no roles.
    */
-  protected function getUnwantedRoleIndex(array $rolesList) {
-    $unwantedRoleIndex = -1;
-    $i = 0;
-    foreach ($rolesList as $role) {
-      if ($role->label() == "Member") {
-        $unwantedRoleIndex = $i;
-        break;
+  protected function createRolesMessage(array $roles) {
+    $labels = [];
+    $defaultLabel = NULL;
+    foreach ($roles as $role) {
+      if ($role->getName() === OgRoleInterface::AUTHENTICATED) {
+        $defaultLabel = $role->label();
+        continue;
       }
-      $i++;
+      $labels[] = $role->label();
     }
-    return $unwantedRoleIndex;
+    if (!$labels && $defaultLabel !== NULL) {
+      $labels[] = $defaultLabel;
+    }
+
+    $total = count($labels);
+    if ($total === 0) {
+      return '';
+    }
+    if ($total === 1) {
+      return $this->t('You are a @role.', ['@role' => $labels[0]]);
+    }
+    if ($total === 2) {
+      return $this->t('You are a @role1 and a @role2.', [
+        '@role1' => $labels[0],
+        '@role2' => $labels[1],
+      ]);
+    }
+
+    // Three or more roles: "You are a A, a B, and a C."
+    $last = array_pop($labels);
+    $items = array_map(fn($label) => (string) $this->t('a @role', ['@role' => $label]), $labels);
+    return $this->t('You are @roles, and a @last.', [
+      '@roles' => implode(', ', $items),
+      '@last' => $last,
+    ]);
   }
 
-  /**
-   * Generate a message which lists the current user's roles.
-   */
-  protected function createRolesMessage($rolesList) {
-    $rolesMessage = "You are a ";
-    $total = count($rolesList);
-    if ($total == 1) {
-      // User has single role, do not add "and" to the message.
-      $rolesMessage .= $rolesList[0]->label();
-    }
-    // User has two roles, no commas please.
-    else if ($total == 2) {
-      $rolesMessage .= $rolesList[0]->label() . ' and a ' . $rolesList[1]->label();
-    }
-    else {
-      // User has three or more roles, so the message needs list formatting.
-      $count = 1;
-      foreach ($rolesList as $role) {
-        if ($count < $total) {
-          $rolesMessage .= $role->label() . ', ';
-        }
-        else if ($count == $total) {
-          $rolesMessage .= "and a " . $role->label();
-        }
-        $count++;
-      }
-    }
-
-    return $rolesMessage;
-  }
 }
