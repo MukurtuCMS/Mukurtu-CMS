@@ -317,6 +317,11 @@ class ExportSettingsForm extends ExportBaseForm {
     $this->exporter->setConfiguration(['settings' => $settings]);
     $this->setExporterConfig($this->exporter->getConfiguration());
 
+    // The form object was built before the list selection was saved, so
+    // rebuild the source from the list picked on this submission.
+    $this->source = $this->buildSource();
+    $this->executable = new BatchExportExecutable($this->source, $this->exporter);
+
     $ad_hoc_items = $this->store->get('ad_hoc_items') ?? [];
 
     // Expand the selection to include children of collections/word lists.
