@@ -16,3 +16,13 @@ function mukurtu_protocol_post_update_listing_cache_varies_by_membership(): void
     $view->save();
   }
 }
+
+/**
+ * Clear cached community and protocol pages so role messages show correctly.
+ */
+function mukurtu_protocol_post_update_clear_cached_group_role_messages(): void {
+  // The "Community role" and "Protocol role" messages used to be cached
+  // without varying by user, so a cached page could show another member's
+  // roles. Clear those cached pages so they are rebuilt per user.
+  \Drupal\Core\Cache\Cache::invalidateTags(['community_view', 'protocol_view']);
+}

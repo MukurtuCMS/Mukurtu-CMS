@@ -760,12 +760,6 @@ function mukurtu_protocol_field_widget_single_element_entity_browser_entity_refe
 function mukurtu_protocol_preprocess_field__community__og_group__community(array &$variables): void
 {
   $variables['label'] = t('Community role');
-  $description = $variables['items'][0]['content']['#value'];
-  $variables['items'][0]['content']['#value'] = str_replace(
-    'the group',
-    'a community',
-    $description
-  ) . '.';
 }
 
 /**
@@ -774,12 +768,6 @@ function mukurtu_protocol_preprocess_field__community__og_group__community(array
 function mukurtu_protocol_preprocess_field__protocol__og_group__protocol(array &$variables): void
 {
   $variables['label'] = t('Protocol role');
-  $description = $variables['items'][0]['content']['#value'];
-  $variables['items'][0]['content']['#value'] = str_replace(
-    'the group',
-    'a protocol',
-    $description
-  ) . '.';
 }
 
 /**
