@@ -8,6 +8,7 @@ use Drupal\mukurtu_protocol\Entity\Protocol;
 use Drupal\mukurtu_protocol\Entity\ProtocolInterface;
 use Drupal\node\Entity\Node;
 use Drupal\node\NodeInterface;
+use Drupal\og\Entity\OgRole;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
@@ -36,6 +37,12 @@ class ImportProtocolApplyAccessTest extends MukurtuImportTestBase {
 
     $this->openProtocol = $this->createProtocol('Open Protocol', 'open');
     $this->strictProtocol = $this->createProtocol('Strict Protocol', 'strict');
+
+    // OG checks node edits with "edit any <bundle> content", which the base
+    // class's steward role doesn't have.
+    OgRole::load('protocol-protocol-protocol_steward')
+      ->grantPermission('edit any protocol_aware_content content')
+      ->save();
 
     // The base class's user is uid 1, which skips every access check. Import
     // as a steward of the base protocol who can view the community but has
