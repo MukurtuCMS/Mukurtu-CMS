@@ -63,13 +63,23 @@ class ImportProtocolApplyAccessTest extends MukurtuImportTestBase {
 
   /**
    * Imports one row, returning the error messages.
+   *
+   * @param string[] $targets
+   *   The destination field for each column.
+   * @param array $row
+   *   The row's values.
    */
-  protected function importRow(array $header, array $row): string {
+  protected function importRow(array $targets, array $row): string {
+    // A "/" in a source column name reads as a nested path, so the CSV
+    // columns get plain names.
+    $columns = [];
     $mapping = [];
-    foreach ($header as $column) {
-      $mapping[] = ['target' => $column, 'source' => $column];
+    foreach ($targets as $target) {
+      $column = str_replace('/', ' ', $target);
+      $columns[] = $column;
+      $mapping[] = ['target' => $target, 'source' => $column];
     }
-    $this->importCsvFile($this->createCsvFile([$header, $row]), $mapping);
+    $this->importCsvFile($this->createCsvFile([$columns, $row]), $mapping);
     $messages = [];
     foreach ($this->lastMigration->getIdMap()->getMessages() as $message) {
       $messages[] = $message->message;
