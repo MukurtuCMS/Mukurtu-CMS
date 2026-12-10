@@ -5,6 +5,88 @@ a tagged release; see the
 [releases page](https://github.com/MukurtuCMS/Mukurtu-CMS/releases) for the tags
 themselves.
 
+## 4.0.12
+
+A feature and maintenance release. It adds 3D models as media, nested taxonomy
+terms, and custom publishing workflows. It also fixes import, export, and login
+bugs, and many accessibility issues.
+
+New in this release:
+
+- 3D models. The new 3D Model media type accepts GLB, PLY, and STL files and
+  shows them in an interactive viewer, with buttons and arrow keys to turn and
+  zoom, and augmented reality on supported phones. PLY and STL files are
+  converted to GLB on the server. Editors can capture a model's thumbnail from
+  the viewer. 3D models work in bulk upload, import and export, submissions,
+  and editor embeds. Sketchfab embeds also work now, including fullscreen and
+  augmented reality.
+- Nested taxonomy terms. To let a vocabulary's terms nest, edit the vocabulary
+  and clear Flat taxonomy. Term fields show the nesting as a tree, search
+  filters show it too, term pages list content tagged with nested terms, and
+  each vocabulary has its own page. Parents are kept when migrating from
+  Mukurtu 3.
+- Custom publishing workflows. A custom workflow chosen as Active on Publishing
+  workflow now applies to content. Mukurtu Managers can create and edit custom
+  workflows. Duplicate copies a workflow's transition permissions, and the
+  workflow edit page has a grid that sets which roles can use each transition.
+  The review queue, My content, and the status banner handle a custom
+  workflow's extra review states.
+- Site managers can hide a community from Browse by Community and the
+  Communities pages with the new Show in listings column on Community
+  organization. The community's own page stays available.
+- Sub-themes of mukurtu_v4 work as the default theme. See the Sub-themes
+  section of `themes/mukurtu_v4/README.md`.
+- Mukurtu Managers and Administrators who can view an item are notified when a
+  comment on it needs approval.
+
+Behavior changes:
+
+- An import row that adds a cultural protocol the importer can't apply now
+  fails with an error, instead of saving the item without that protocol.
+- The default taxonomy import templates use semicolons between values.
+- Search treats underscores as word breaks, so long file names are no longer
+  indexed as one word. Database search indexes are queued for reindexing.
+- The login CAPTCHA is added on every attempt, so it no longer disappears after
+  a failed login. Cloudflare Turnstile and Google reCAPTCHA now load when a site
+  uses them.
+- A sub-theme can no longer replace mukurtu_v4's icons with its own `images`
+  folder, and it needs its own logo uploaded.
+
+This release also fixes several bugs and accessibility issues. Exports use the
+list picked in the Export list dropdown, and export bulk actions work with
+Select all results. Import errors no longer show raw HTML tags. The Community,
+Collections, and Word Lists filters show Osage and other non-Latin names
+correctly. Community and protocol role blocks show each member their own
+roles. Media thumbnails keep their alt text, and existing thumbnails get alt
+text. Status messages are no longer marked as page footers. The member search
+works with a keyboard and screen reader, and nested Tagify suggestions announce
+their parent terms. The Basic HTML editor accepts the Alignment button, and
+Mukurtu Dashboard is a working link in the admin sidebar.
+
+We now recommend turning off browser form validation, so that Mukurtu shows all
+form errors together in your site's language. See "Turn off browser form
+validation" in the README.
+
+To update, back up your site, run `composer update`, then
+`composer patches-relock` and `composer patches-repatch`, and then run database
+updates (`drush updb`). This release adds a patch to the Tagify module, which
+Composer doesn't apply until you relock and repatch. `composer update` also
+installs Tagify 2.0.6 and Guzzle 7.18.0, which fixes security advisories. This
+release includes 24 database updates. They:
+
+- Add the 3D Model media type, and allow 3D models in editor embeds, bulk
+  import and export, and submissions.
+- Allow fullscreen and augmented reality in Full HTML iframes, and add
+  Sketchfab to the cookie consent manager.
+- Show nesting in the Browse, Dictionary, and Manage content filters and on
+  term pages.
+- Let Mukurtu Managers create and edit custom publishing workflows, and reset
+  the active workflow to the one that controls protocol-controlled content.
+- Give existing media thumbnails alt text.
+- Fix the login CAPTCHA and stop the cookie consent manager from blocking
+  Turnstile and reCAPTCHA.
+- Queue search indexes for reindexing with the new word breaks.
+
 ## 4.0.11
 
 A security, feature, and maintenance release. Update as soon as you can. It
