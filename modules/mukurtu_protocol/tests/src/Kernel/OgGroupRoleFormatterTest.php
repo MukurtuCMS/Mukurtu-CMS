@@ -35,6 +35,11 @@ class OgGroupRoleFormatterTest extends ProtocolAwareEntityTestBase implements Tr
   protected ProtocolInterface $protocol;
 
   /**
+   * How many times the lazy builder has run.
+   */
+  protected static int $buildCount = 0;
+
+  /**
    * {@inheritdoc}
    */
   protected function setUp(): void {
@@ -44,6 +49,7 @@ class OgGroupRoleFormatterTest extends ProtocolAwareEntityTestBase implements Tr
       'community_manager' => 'Community Manager',
       'community_affiliate' => 'Community Affiliate',
       'community_member' => 'Community Member',
+      'elder' => 'Knowledge Keepers & Elders',
     ] as $name => $label) {
       if (!OgRole::loadByGroupAndName('community', 'community', $name)) {
         OgRole::create(['name' => $name, 'label' => $label])
@@ -80,6 +86,7 @@ class OgGroupRoleFormatterTest extends ProtocolAwareEntityTestBase implements Tr
    * inside a cached entity view.
    */
   public static function lazyBuildRoleMessage(string $entity_type_id, string $entity_id): array {
+    static::$buildCount++;
     $group = \Drupal::entityTypeManager()->getStorage($entity_type_id)->load($entity_id);
     return static::buildFormatter($group);
   }
@@ -146,6 +153,19 @@ class OgGroupRoleFormatterTest extends ProtocolAwareEntityTestBase implements Tr
   }
 
   /**
+   * Tests that role labels are escaped exactly once.
+   */
+  public function testRoleLabelsEscapedOnce(): void {
+    $two = $this->createUser();
+    $three = $this->createUser();
+    $this->addMember($this->community, $two, ['community_manager', 'elder']);
+    $this->addMember($this->community, $three, ['community_manager', 'elder', 'community_affiliate']);
+
+    $this->assertSame('You are a Community Manager and a Knowledge Keepers &amp; Elders.', $this->messageFor($two, $this->community));
+    $this->assertSame('You are a Community Manager, a Knowledge Keepers &amp; Elders, and a Community Affiliate.', $this->messageFor($three, $this->community));
+  }
+
+  /**
    * Tests that protocols use the same message.
    */
   public function testProtocolRoleMessages(): void {
@@ -183,10 +203,21 @@ class OgGroupRoleFormatterTest extends ProtocolAwareEntityTestBase implements Tr
       ];
     };
 
+    // The render cache only works for cacheable (GET or HEAD) requests.
+    $this->assertTrue($this->container->get('request_stack')->getCurrentRequest()->isMethodCacheable());
+    static::$buildCount = 0;
+
     // The member renders first and fills the render cache.
     $this->setCurrentUser($member);
     $build_member = $build();
     $this->assertStringContainsString('You are a Member.', (string) $renderer->renderInIsolation($build_member));
+    $this->assertSame(1, static::$buildCount);
+
+    // Rendering again as the member comes from the render cache, which shows
+    // the cache is in play for the rest of this test.
+    $build_member = $build();
+    $this->assertStringContainsString('You are a Member.', (string) $renderer->renderInIsolation($build_member));
+    $this->assertSame(1, static::$buildCount);
 
     // The manager must get their own message, not the member's cached one.
     $this->setCurrentUser($manager);
@@ -194,6 +225,7 @@ class OgGroupRoleFormatterTest extends ProtocolAwareEntityTestBase implements Tr
     $output = (string) $renderer->renderInIsolation($build_manager);
     $this->assertStringContainsString('You are a Community Manager.', $output);
     $this->assertStringNotContainsString('You are a Member.', $output);
+    $this->assertSame(2, static::$buildCount);
   }
 
 }

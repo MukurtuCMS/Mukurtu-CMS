@@ -11,6 +11,7 @@ use Drupal\Core\Field\FieldDefinitionInterface;
 use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Field\FormatterBase;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
+use Drupal\Core\Render\Markup;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\og\OgAccessInterface;
@@ -213,8 +214,10 @@ class MukurtuOgGroupSubscribeFormatter extends FormatterBase implements Containe
     // Three or more roles: "You are a A, a B, and a C."
     $last = array_pop($labels);
     $items = array_map(fn($label) => (string) $this->t('a @role', ['@role' => $label]), $labels);
+    // Each item has already escaped its role label, so mark the joined list
+    // as safe to keep it from being escaped a second time.
     return $this->t('You are @roles, and a @last.', [
-      '@roles' => implode(', ', $items),
+      '@roles' => Markup::create(implode(', ', $items)),
       '@last' => $last,
     ]);
   }
