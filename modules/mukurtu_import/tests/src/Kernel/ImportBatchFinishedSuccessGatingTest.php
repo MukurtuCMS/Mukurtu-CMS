@@ -10,6 +10,7 @@ use Drupal\migrate\MigrateMessage;
 use Drupal\migrate\Plugin\MigrationInterface;
 use Drupal\mukurtu_import\Entity\MukurtuImportStrategy;
 use Drupal\mukurtu_import\Form\ImportFileUploadForm;
+use Drupal\mukurtu_import\Form\ImportResultsForm;
 use Drupal\mukurtu_import\ImportBatchExecutable;
 use Drupal\mukurtu_import\Plugin\views\field\ImportStatus;
 use Drupal\node\Entity\Node;
@@ -425,17 +426,46 @@ class ImportBatchFinishedSuccessGatingTest extends MukurtuImportTestBase {
 
 
   /**
-   * The upload form shows a stored message as text, not markup.
+   * The upload form keeps placeholder emphasis but no other markup.
+   *
+   * @see https://github.com/MukurtuCMS/Mukurtu-CMS/issues/2940
    */
-  public function testUploadFormEscapesFileMessages(): void {
-    $element = ['file_7' => ['selected' => ['#title' => 'data.csv']]];
+  public function testUploadFormFiltersFileMessages(): void {
+    $element = [
+      'file_7' => ['selected' => ['#title' => 'data.csv']],
+      'file_9' => ['selected' => ['#title' => 'other.csv']],
+    ];
     ImportFileUploadForm::appendFileMessages($element, [
       ['fid' => 7, 'message' => 'Row 3: No collection matches "<img src=x>".'],
       ['fid' => 8, 'message' => 'Another file'],
+      ['fid' => 9, 'message' => 'Row 2: Communities: This entity (<em class="placeholder">community</em>: <em class="placeholder">2</em>) cannot be referenced.'],
     ]);
 
-    $this->assertSame('data.csv<span class="import--error">Row 3: No collection matches &quot;&lt;img src=x&gt;&quot;.</span>', $element['file_7']['selected']['#title']);
+    $this->assertSame('data.csv<span class="import--error">Row 3: No collection matches "".</span>', $element['file_7']['selected']['#title']);
+    $this->assertSame('other.csv<span class="import--error">Row 2: Communities: This entity (<em class="placeholder">community</em>: <em class="placeholder">2</em>) cannot be referenced.</span>', $element['file_9']['selected']['#title']);
     $this->assertArrayNotHasKey('file_8', $element);
+  }
+
+  /**
+   * The results table renders placeholder emphasis instead of raw tags.
+   *
+   * @see https://github.com/MukurtuCMS/Mukurtu-CMS/issues/2940
+   */
+  public function testResultsTableRendersPlaceholderEmphasis(): void {
+    $form = \Drupal::classResolver()->getInstanceFromDefinition(ImportResultsForm::class);
+    $method = new \ReflectionMethod($form, 'buildMessagesTable');
+    $build = $method->invoke($form, [
+      [
+        'fid' => 1,
+        'message' => "Row 2: Communities: This entity (<em class=\"placeholder\">community</em>: <em class=\"placeholder\">2</em>) cannot be referenced.\nRow 3: Title \"<script>alert(1)</script>\" is too long.",
+      ],
+    ]);
+    $html = (string) \Drupal::service('renderer')->renderInIsolation($build);
+
+    $this->assertStringContainsString('This entity (<em class="placeholder">community</em>: <em class="placeholder">2</em>) cannot be referenced.', $html);
+    $this->assertStringNotContainsString('&lt;em', $html);
+    $this->assertStringNotContainsString('<script', $html);
+    $this->assertStringContainsString('Row 3: Title', $html);
   }
 
   /**
