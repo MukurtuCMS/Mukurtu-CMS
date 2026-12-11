@@ -22,6 +22,8 @@ use Drupal\migrate\Plugin\migrate\destination\EntityContentBase;
 use Drupal\mukurtu_core\ContainerMembershipFields;
 use Drupal\mukurtu_core\Plugin\Field\FieldType\EntityReferenceRoleItem;
 use Drupal\mukurtu_import\ParagraphImportAccess;
+use Drupal\mukurtu_protocol\CulturalProtocolControlledInterface;
+use Drupal\mukurtu_protocol\CulturalProtocols;
 use Drupal\migrate\Plugin\MigrationInterface;
 use Drupal\media\MediaInterface;
 use Drupal\migrate\Row;
@@ -229,6 +231,8 @@ class ProtocolAwareEntityContent extends EntityContentBase {
           )
         );
       }
+
+      $this->assertCanApplyAddedProtocols($entity, $was_new);
     }
 
     if ($this->isEntityValidationRequired($entity)) {
@@ -275,6 +279,47 @@ class ProtocolAwareEntityContent extends EntityContentBase {
     ];
 
     return $ids;
+  }
+
+  /**
+   * Fails the row if it adds a protocol the current user can't apply.
+   *
+   * Without this, CulturalProtocolItem::preSave() drops those protocols
+   * after validation has passed, which can save a new item with no
+   * protocols at all. Protocols already on an existing item are left to
+   * preSave(), which keeps them.
+   *
+   * @throws \Drupal\migrate\MigrateException
+   */
+  protected function assertCanApplyAddedProtocols(FieldableEntityInterface $entity, bool $was_new): void {
+    if (!$entity instanceof CulturalProtocolControlledInterface || !$entity->hasField('field_cultural_protocols')) {
+      return;
+    }
+
+    $added = $entity->getProtocols();
+    if (!$was_new) {
+      $original = $this->storage->loadUnchanged($entity->id());
+      if ($original instanceof CulturalProtocolControlledInterface) {
+        $added = array_diff($added, $original->getProtocols());
+      }
+    }
+    $denied = array_diff($added, CulturalProtocols::getProtocolsByUserPermission(['apply protocol'], $this->currentUser));
+    if (!$denied) {
+      return;
+    }
+
+    // Name a protocol only if the user can view it, so the error doesn't
+    // reveal the names of protocols they can't see.
+    $protocols = $this->entityTypeManager->getStorage('protocol')->loadMultiple($denied);
+    $entity_repository = \Drupal::service('entity.repository');
+    $labels = [];
+    foreach ($denied as $id) {
+      $protocol = $protocols[$id] ?? NULL;
+      $labels[] = $protocol && $protocol->access('view', $this->currentUser)
+        ? sprintf('%s (ID %s)', $entity_repository->getTranslationFromContext($protocol)->label(), $id)
+        : sprintf('ID %s', $id);
+    }
+    throw new MigrateException(sprintf("You can't apply these cultural protocols: %s. Remove them from this row, or ask a protocol steward to give you a role in them.", implode(', ', $labels)));
   }
 
   /**

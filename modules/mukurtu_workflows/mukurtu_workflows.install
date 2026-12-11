@@ -6,6 +6,7 @@
  */
 
 use Drupal\user\Entity\Role;
+use Drupal\workflows\Entity\Workflow;
 
 /**
  * Implements hook_schema().
@@ -94,4 +95,30 @@ function mukurtu_workflows_update_40009(): string {
   $role->grantPermission('administer workflows');
   $role->save();
   return 'Mukurtu managers can now create, edit, and delete custom publishing workflows.';
+}
+
+/**
+ * Reset the active publishing workflow to the one that controls protocol-controlled content.
+ */
+function mukurtu_workflows_update_40010(): string {
+  $settings = \Drupal::configFactory()->getEditable('mukurtu_workflows.settings');
+  $active_id = (string) $settings->get('active_workflow');
+  if (mukurtu_workflows_is_shipped_workflow($active_id)) {
+    return 'No change needed.';
+  }
+
+  // Before this update, selecting a custom workflow saved the setting but
+  // left content on the shipped workflow that already controlled it.
+  $editorial = Workflow::load('mukurtu_editorial_workflow');
+  $shipped_id = ($editorial && !empty($editorial->get('type_settings')['entity_types']['node']))
+    ? 'mukurtu_editorial_workflow'
+    : 'mukurtu_default_content_workflow';
+  $shipped = Workflow::load($shipped_id);
+  $custom = Workflow::load($active_id);
+  $settings->set('active_workflow', $shipped_id)->save();
+
+  return (string) t("The active publishing workflow was @custom, which didn't control any content. It's now @shipped. To use @custom, select it on the Publishing workflow page.", [
+    '@custom' => $custom ? $custom->label() : $active_id,
+    '@shipped' => $shipped ? $shipped->label() : $shipped_id,
+  ]);
 }
