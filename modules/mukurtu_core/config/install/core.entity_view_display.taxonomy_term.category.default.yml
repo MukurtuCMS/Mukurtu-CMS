@@ -3,6 +3,7 @@ status: true
 dependencies:
   config:
     - field.field.taxonomy_term.category.field_thumbnail_image
+    - image.style.medium_480px_w_
     - taxonomy.vocabulary.category
   module:
     - media
@@ -24,7 +25,7 @@ content:
     label: hidden
     settings:
       image_link: ''
-      image_style: ''
+      image_style: medium_480px_w_
       image_loading:
         attribute: lazy
     third_party_settings: {  }

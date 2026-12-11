@@ -12,3 +12,9 @@ effects:
       width: 1200
       height: 800
       anchor: center-center
+  931e71cc-ed62-4703-9223-faa5c75ad1d2:
+    uuid: 931e71cc-ed62-4703-9223-faa5c75ad1d2
+    id: image_convert
+    weight: 2
+    data:
+      extension: webp

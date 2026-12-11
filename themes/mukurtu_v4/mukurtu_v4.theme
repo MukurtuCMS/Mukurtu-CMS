@@ -7,6 +7,7 @@ use Drupal\Core\Cache\Cache;
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\file\Entity\File;
 use Drupal\mukurtu_collection\Entity\Collection;
+use Drupal\mukurtu_core\ImageDelivery;
 use Drupal\mukurtu_local_contexts\LocalContextsSupportedProjectManager;
 use Drupal\mukurtu_media\Entity\ThreeDModel;
 use Drupal\mukurtu_media\ModelViewer;
@@ -373,13 +374,12 @@ function _mukurtu_v4_card_placeholder(bool $restricted, CacheableMetadata $cache
     if ($file) {
       $cacheability->addCacheableDependency($file);
       // The same alt text mukurtu_media gives these images.
-      return [
-        '#theme' => 'image',
-        '#uri' => $file->getFileUri(),
+      // Cards show it at card size, so a 480px-wide copy is enough.
+      return ImageDelivery::image($file->getFileUri(), 'medium_480px_w_', [
         '#alt' => $key === 'restricted_media_placeholder'
           ? t('Media not available due to protocol restrictions')
           : t('No media available'),
-      ];
+      ]);
     }
   }
   return [
