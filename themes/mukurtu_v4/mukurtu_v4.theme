@@ -1026,3 +1026,30 @@ function mukurtu_v4_preprocess_comment(array &$variables): void {
     '@date' => $date_only,
   ]);
 }
+
+/**
+ * Implements hook_page_attachments_alter().
+ *
+ * Preloads the regular BC Sans file, which nearly every page's body text uses,
+ * so the browser fetches it alongside the stylesheet instead of after it.
+ * The URL must match the one the stylesheet requests, or the browser
+ * downloads the font twice.
+ *
+ * @see components/00-base/typography/_fonts.scss
+ */
+function mukurtu_v4_page_attachments_alter(array &$attachments): void {
+  $path = \Drupal::service('extension.list.theme')->getPath('mukurtu_v4') . '/fonts/BCSans-Regular-main.woff2';
+  $attachments['#attached']['html_head'][] = [
+    [
+      '#tag' => 'link',
+      '#attributes' => [
+        'rel' => 'preload',
+        'href' => \Drupal::service('file_url_generator')->generateString($path),
+        'as' => 'font',
+        'type' => 'font/woff2',
+        'crossorigin' => 'anonymous',
+      ],
+    ],
+    'mukurtu_v4_preload_font',
+  ];
+}
