@@ -153,11 +153,16 @@ class MukurtuBrowseCollectionsController extends ControllerBase {
     $view->setExposedInput(['access_check' => TRUE]);
     $view->execute();
 
-    // Which collections a user can see depends on their protocols. The
-    // view's tags are invalidated when collections are saved or indexed, so a
-    // cached 403 doesn't outlast the first collection someone can see.
+    // Which collections a user can see depends on their protocols, through
+    // node access grants, and on their permissions: the contexts the view
+    // itself varies by, apart from the URL, which the input above replaces.
+    // Not 'user': the Collections menu link runs this check on every page,
+    // and a per-user result made every signed-in page per-user, so the
+    // dynamic page cache could store none of them. The view's tags are
+    // invalidated when collections are saved or indexed, so a cached 403
+    // doesn't outlast the first collection someone can see.
     $cacheability = (new CacheableMetadata())
-      ->addCacheContexts(['user'])
+      ->addCacheContexts(['user.node_grants:view', 'user.permissions', 'languages:language_content'])
       ->addCacheTags($view->getCacheTags());
 
     if (!empty($view->result)) {
