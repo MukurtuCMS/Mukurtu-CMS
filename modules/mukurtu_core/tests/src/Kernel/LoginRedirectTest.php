@@ -43,9 +43,13 @@ class LoginRedirectTest extends KernelTestBase {
    * Runs the login submit handler on a form state, under the given path.
    */
   protected function submit(FormState $form_state, string $path = '/user/login'): FormState {
-    $this->container->get('request_stack')->push(Request::create($path));
+    $request_stack = $this->container->get('request_stack');
+    $request = Request::create($path);
+    $request->setSession($request_stack->getCurrentRequest()->getSession());
+    $request_stack->push($request);
     $form = [];
     mukurtu_core_user_login_form_submit($form, $form_state);
+    $request_stack->pop();
     return $form_state;
   }
 
