@@ -146,7 +146,9 @@ class WorkflowSettingsAccessTest extends KernelTestBase {
       $workflow = Workflow::load($id);
       foreach ($operations as $operation) {
         $this->assertFalse($workflow->access($operation, $this->manager), "Manager can't $operation $id.");
-        $this->assertTrue($workflow->access($operation, $this->administrator), "Administrator can $operation $id.");
+        // Nobody can delete the active workflow, which here is the default.
+        $expected = !($operation === 'delete' && $id === 'mukurtu_default_content_workflow');
+        $this->assertSame($expected, $workflow->access($operation, $this->administrator), "Administrator access to $operation $id.");
       }
     }
 
@@ -165,6 +167,26 @@ class WorkflowSettingsAccessTest extends KernelTestBase {
     }
     $this->assertTrue(Url::fromRoute('entity.workflow.add_form')->access($this->manager));
     $this->assertFalse(Url::fromRoute('entity.workflow.add_form')->access($this->member));
+  }
+
+  /**
+   * Content types can't be assigned on a workflow's edit page (#2906).
+   */
+  public function testContentTypesNotAssignedOnEditPage(): void {
+    $this->container->get('current_user')->setAccount($this->manager);
+    $form = \Drupal::service('entity.form_builder')->getForm(Workflow::load('custom_review'), 'edit');
+    $container = $form['type_settings']['entity_types_container'];
+    $this->assertFalse($container['entity_types']['#access']);
+    $html = (string) \Drupal::service('renderer')->renderInIsolation($container['publishing_workflow']);
+    $this->assertStringContainsString('<a href="' . Url::fromRoute('mukurtu_workflows.settings')->toString() . '">Publishing workflow</a>', $html);
+
+    // Not even uid 1 can open the page for assigning content types.
+    $select = Url::fromRoute('content_moderation.workflow_type_edit_form', [
+      'workflow' => 'custom_review',
+      'entity_type_id' => 'node',
+    ]);
+    $this->assertFalse($select->access(User::load(1)));
+    $this->assertFalse($select->access($this->administrator));
   }
 
   /**
