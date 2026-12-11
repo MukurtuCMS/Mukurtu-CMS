@@ -8,6 +8,7 @@ use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Controller\ControllerBase;
 use Drupal\Core\Session\AccountInterface;
+use Drupal\mukurtu_core\LazyViewDisplay;
 use Drupal\views\Views;
 
 /**
@@ -67,13 +68,9 @@ class MukurtuDigitalHeritageBrowseController extends ControllerBase {
       '#embed' => TRUE,
     ];
 
-    // Render the browse view block. This is the map display.
-    $map_view_block = [
-      '#type' => 'view',
-      '#name' => $this->getViewName(),
-      '#display_id' => 'mukurtu_digital_heritage_browse_block_map',
-      '#embed' => TRUE,
-    ];
+    // The map is the most expensive mode to build and brings Leaflet with
+    // it, so it loads only when someone switches to it.
+    $map_view_block = LazyViewDisplay::placeholder($this->getViewName(), 'mukurtu_digital_heritage_browse_block_map', [], ['browse-content', 'map']);
 
     return [
       '#theme' => 'mukurtu_browse',
