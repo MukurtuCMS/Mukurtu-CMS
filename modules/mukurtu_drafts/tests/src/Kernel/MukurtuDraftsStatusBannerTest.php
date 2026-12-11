@@ -74,6 +74,20 @@ class MukurtuDraftsStatusBannerTest extends KernelTestBase {
           'revision_requested' => ['label' => 'Revision Requested', 'weight' => 2, 'published' => FALSE, 'default_revision' => FALSE],
           'published' => ['label' => 'Published', 'weight' => 3, 'published' => TRUE, 'default_revision' => TRUE],
           'archived' => ['label' => 'Archived', 'weight' => 4, 'published' => FALSE, 'default_revision' => TRUE],
+          // A custom review state, with markup a manager could type.
+          'elder_review' => [
+            'label' => 'Elder <em>review</em>',
+            'weight' => 5,
+            'published' => FALSE,
+            'default_revision' => FALSE,
+          ],
+          // A custom published state.
+          'featured' => [
+            'label' => 'Featured',
+            'weight' => 6,
+            'published' => TRUE,
+            'default_revision' => TRUE,
+          ],
         ],
         'transitions' => [
           'submit' => ['label' => 'Submit', 'from' => ['draft'], 'to' => 'needs_review', 'weight' => 0],
@@ -133,6 +147,23 @@ class MukurtuDraftsStatusBannerTest extends KernelTestBase {
    */
   public function testPublishedContentHasNoBanner(): void {
     $this->assertNull($this->getBannerFor('published'));
+  }
+
+  /**
+   * A custom review state gets its own label, styled like Awaiting Review.
+   */
+  public function testCustomReviewStateBanner(): void {
+    $banner = $this->getBannerFor('elder_review');
+    $this->assertNotNull($banner);
+    $this->assertSame('Elder &lt;em&gt;review&lt;/em&gt;', (string) $banner['#value']);
+    $this->assertContains('node--status-banner--needs-review', $banner['#attributes']['class']);
+  }
+
+  /**
+   * A custom published state gets no banner.
+   */
+  public function testCustomPublishedStateHasNoBanner(): void {
+    $this->assertNull($this->getBannerFor('featured'));
   }
 
 }
