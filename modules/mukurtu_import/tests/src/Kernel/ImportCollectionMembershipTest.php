@@ -294,7 +294,8 @@ class ImportCollectionMembershipTest extends MukurtuImportTestBase {
     $role = OgRole::create([
       'name' => 'person_editor',
       'label' => 'Person editor',
-      'permissions' => ['create person content', 'edit any person content'],
+      // Adding content to a protocol needs "apply protocol" (#2947).
+      'permissions' => ['apply protocol', 'create person content', 'edit any person content'],
     ]);
     $role->setGroupType('protocol');
     $role->setGroupBundle('protocol');

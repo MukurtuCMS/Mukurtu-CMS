@@ -22,6 +22,9 @@
   font-weight: 600;
   letter-spacing: 0.05em;
   color: #ffffff;
+  /* Custom workflow review states have no modifier rule below; the status
+     banner styles them like Awaiting Review, so the summary does too. */
+  background: var(--color-warning-dark, #54738c);
   cursor: pointer;
   user-select: none;
   /* Remove the default browser disclosure triangle */
@@ -37,10 +40,6 @@
 
 .mukurtu-review-panel--draft > summary {
   background: var(--brand-secondary-dark, #7a734d);
-}
-
-.mukurtu-review-panel--needs-review > summary {
-  background: var(--color-warning-dark, #54738c);
 }
 
 .mukurtu-review-panel--revision-requested > summary {
