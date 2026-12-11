@@ -12,3 +12,9 @@ effects:
       width: null
       height: 200
       upscale: false
+  ff23cd65-2ba0-4ac9-b9b9-d11819dac9fd:
+    uuid: ff23cd65-2ba0-4ac9-b9b9-d11819dac9fd
+    id: image_convert
+    weight: 2
+    data:
+      extension: webp

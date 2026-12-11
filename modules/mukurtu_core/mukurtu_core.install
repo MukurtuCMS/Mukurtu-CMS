@@ -12,6 +12,7 @@ use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\mukurtu_core\EntityReferenceRoleConverter;
 use Drupal\mukurtu_core\Hook\UpdatePathRequirements;
+use Drupal\mukurtu_core\ImageDelivery;
 use Drupal\mukurtu_core\Plugin\Field\FieldType\EntityReferenceRoleItem;
 use Drupal\mukurtu_core\StaleConfigKeyCleanup;
 use Drupal\mukurtu_browse\EventSubscriber\MediaTypeIndexingItemsSubscriber;
@@ -1869,4 +1870,37 @@ function _mukurtu_core_enable_lazy_maps($config_factory): array {
     }
   }
   return $changed;
+}
+
+/**
+ * Serves Mukurtu's images as WebP.
+ *
+ * Core's image styles convert to AVIF, which Safari before iOS 16 and macOS
+ * 13 can't show, and Mukurtu's own styles didn't convert at all. Both now
+ * convert to WebP, which is smaller than JPEG and PNG and shows in every
+ * browser Mukurtu supports. A style a site set to another format is left
+ * alone. Uploaded originals are not changed.
+ */
+function mukurtu_core_update_40240(): ?string {
+  $changed = ImageDelivery::useWebp();
+  if (!$changed) {
+    return (string) t('Every image style already serves WebP or a format the site chose; nothing to change.');
+  }
+  return (string) t('Image styles now serve WebP: @styles.', ['@styles' => implode(', ', $changed)]);
+}
+
+/**
+ * Shows resized copies where Mukurtu showed original image files.
+ *
+ * Embedded images, external media thumbnails and category images showed the
+ * uploaded file at full size. They now use an image style sized for where
+ * they appear. A display a site gave its own style keeps it. Uploaded
+ * originals are not changed, and downloads and exports still use them.
+ */
+function mukurtu_core_update_40241(): ?string {
+  $changed = ImageDelivery::sizeDisplays(\Drupal::configFactory());
+  if (!$changed) {
+    return (string) t('No display showed an original image file; nothing to change.');
+  }
+  return (string) t('These displays now show resized images: @displays.', ['@displays' => implode(', ', $changed)]);
 }
