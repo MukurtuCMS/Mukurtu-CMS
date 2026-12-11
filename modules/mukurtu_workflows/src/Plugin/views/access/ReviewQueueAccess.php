@@ -7,6 +7,7 @@ use Drupal\Core\Cache\CacheableDependencyInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\mukurtu_workflows\WorkflowStates;
 use Drupal\og\MembershipManagerInterface;
 use Drupal\views\Attribute\ViewsAccess;
 use Drupal\views\Plugin\views\access\AccessPluginBase;
@@ -77,7 +78,7 @@ class ReviewQueueAccess extends AccessPluginBase implements CacheableDependencyI
    * {@inheritdoc}
    */
   public function access(AccountInterface $account) {
-    if ($this->configFactory->get('mukurtu_workflows.settings')->get('active_workflow') !== 'mukurtu_editorial_workflow') {
+    if (!WorkflowStates::activeReviewStates()) {
       return FALSE;
     }
 
@@ -122,7 +123,9 @@ class ReviewQueueAccess extends AccessPluginBase implements CacheableDependencyI
    * {@inheritdoc}
    */
   public function getCacheTags() {
-    return $this->configFactory->get('mukurtu_workflows.settings')->getCacheTags();
+    $tags = $this->configFactory->get('mukurtu_workflows.settings')->getCacheTags();
+    $workflow = WorkflowStates::activeWorkflow();
+    return $workflow ? Cache::mergeTags($tags, $workflow->getCacheTags()) : $tags;
   }
 
 }

@@ -273,3 +273,12 @@ lazy-view-display:
   dependencies:
     - core/drupal
     - core/drupal.ajax
+
+contextual_config_links:
+  version: 1.x
+  js:
+    js/contextual-config-links.js: {}
+  dependencies:
+    - core/drupal
+    - core/jquery
+    - contextual/drupal.contextual-links
