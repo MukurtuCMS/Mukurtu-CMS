@@ -23,7 +23,7 @@ content:
       max_width: 900
       max_height: 506
       loading:
-        attribute: eager
+        attribute: lazy
     third_party_settings: {  }
     weight: 0
     region: content
