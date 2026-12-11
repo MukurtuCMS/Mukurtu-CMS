@@ -10,10 +10,12 @@ use Drupal\Core\Entity\EntityRepositoryInterface;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Field\Attribute\FieldFormatter;
 use Drupal\Core\Field\FieldItemListInterface;
+use Drupal\Core\File\FileUrlGeneratorInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Template\Attribute;
 use Drupal\file\FileInterface;
 use Drupal\file\Plugin\Field\FieldFormatter\FileVideoFormatter;
+use Drupal\image\ImageStyleInterface;
 use Drupal\taxonomy\TermInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
@@ -38,6 +40,11 @@ class VideoWithTracksFormatter extends FileVideoFormatter {
   public const TRACKS_FIELD = 'field_media_video_tracks';
 
   /**
+   * The image style used for video posters.
+   */
+  public const POSTER_IMAGE_STYLE = 'large_900px';
+
+  /**
    * The entity repository.
    */
   protected EntityRepositoryInterface $entityRepository;
@@ -48,12 +55,24 @@ class VideoWithTracksFormatter extends FileVideoFormatter {
   protected EntityStorageInterface $termStorage;
 
   /**
+   * The image style storage.
+   */
+  protected EntityStorageInterface $imageStyleStorage;
+
+  /**
+   * The file URL generator.
+   */
+  protected FileUrlGeneratorInterface $fileUrlGenerator;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->entityRepository = $container->get('entity.repository');
     $instance->termStorage = $container->get('entity_type.manager')->getStorage('taxonomy_term');
+    $instance->imageStyleStorage = $container->get('entity_type.manager')->getStorage('image_style');
+    $instance->fileUrlGenerator = $container->get('file_url_generator');
     return $instance;
   }
 
@@ -71,14 +90,50 @@ class VideoWithTracksFormatter extends FileVideoFormatter {
     // "(captions)" suffix the interface language.
     $cacheability->addCacheContexts(['languages:language_content', 'languages:language_interface']);
     $tracks = $this->buildTracks($items, $cacheability);
+    $poster = $this->buildPosterUrl($items, $cacheability);
 
     foreach ($elements as &$element) {
       $element['#theme'] = 'mukurtu_file_video';
       $element['#tracks'] = $tracks;
+      // Without a preload attribute some browsers download much of the
+      // file when the page opens, for every player on it. With a poster
+      // to show, nothing needs to load until play; without one, the
+      // metadata is enough for the browser to show the first frame.
+      if ($poster !== NULL) {
+        $element['#attributes']->setAttribute('poster', $poster);
+        $element['#attributes']->setAttribute('preload', 'none');
+      }
+      else {
+        $element['#attributes']->setAttribute('preload', 'metadata');
+      }
       $cacheability->applyTo($element);
     }
 
     return $elements;
+  }
+
+  /**
+   * Builds a poster URL from the video's own thumbnail, if it has one.
+   *
+   * Only a thumbnail someone chose counts. The generic video icon used when
+   * there is none would look worse than the first frame of the video.
+   */
+  protected function buildPosterUrl(FieldItemListInterface $items, CacheableMetadata $cacheability): ?string {
+    $media = $items->getEntity();
+    if (!$media->hasField('field_thumbnail') || $media->get('field_thumbnail')->isEmpty()) {
+      return NULL;
+    }
+    $file = $media->get('field_thumbnail')->entity;
+    if (!$file instanceof FileInterface) {
+      return NULL;
+    }
+    $style = $this->imageStyleStorage->load(self::POSTER_IMAGE_STYLE);
+    if (!$style instanceof ImageStyleInterface) {
+      return NULL;
+    }
+    $cacheability->addCacheableDependency($file);
+    $cacheability->addCacheableDependency($style);
+    return $this->fileUrlGenerator->transformRelative($style->buildUrl($file->getFileUri()));
   }
 
   /**

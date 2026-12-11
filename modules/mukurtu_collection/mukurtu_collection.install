@@ -8,6 +8,7 @@
 use Drupal\mukurtu_collection\CollectionOrder;
 use Drupal\search_api\Entity\Index;
 use Drupal\user\Entity\Role;
+use Drupal\views\Entity\View;
 
 /**
  * Implements hook_install().
@@ -151,4 +152,73 @@ function mukurtu_collection_update_40029() {
     $role->grantPermission('administer collection order');
     $role->save();
   }
+}
+
+/**
+ * Shows collection items 20 at a time.
+ *
+ * Adds a pager to the list and grid views of collection and personal
+ * collection pages, which showed every item at once. The maps still show
+ * every item. Sites that already set a pager keep it.
+ */
+function mukurtu_collection_update_40030(): ?string {
+  $view = View::load('mukurtu_collection_items');
+  if (!$view || !mukurtu_collection_add_items_pager($view)) {
+    return (string) t('Collection pages already have a pager; nothing to change.');
+  }
+  $view->save();
+  return (string) t('Collection pages now show 20 items at a time.');
+}
+
+/**
+ * Adds a 20-item pager to the collection items lists, not the maps.
+ *
+ * @param \Drupal\views\Entity\View $view
+ *   The mukurtu_collection_items view.
+ *
+ * @return bool
+ *   TRUE if the view changed.
+ */
+function mukurtu_collection_add_items_pager(View $view): bool {
+  $displays = $view->get('display');
+  if (($displays['default']['display_options']['pager']['type'] ?? 'none') !== 'none') {
+    return FALSE;
+  }
+
+  // The maps inherit the default pager, so they keep showing every item.
+  foreach (['mukurtu_collection_items_block_map', 'mukurtu_personal_collection_items_block_map'] as $map_id) {
+    if (isset($displays[$map_id]) && !isset($displays[$map_id]['display_options']['pager'])) {
+      $displays[$map_id]['display_options']['pager'] = $displays['default']['display_options']['pager'];
+      $displays[$map_id]['display_options']['defaults']['pager'] = FALSE;
+    }
+  }
+
+  $displays['default']['display_options']['pager'] = [
+    'type' => 'full',
+    'options' => [
+      'offset' => 0,
+      'pagination_heading_level' => 'h4',
+      'items_per_page' => 20,
+      'total_pages' => NULL,
+      'id' => 0,
+      'tags' => [
+        'next' => 'Next ›',
+        'previous' => '‹ Previous',
+        'first' => '« First',
+        'last' => 'Last »',
+      ],
+      'expose' => [
+        'items_per_page' => FALSE,
+        'items_per_page_label' => 'Items per page',
+        'items_per_page_options' => '5, 10, 25, 50',
+        'items_per_page_options_all' => FALSE,
+        'items_per_page_options_all_label' => '- All -',
+        'offset' => FALSE,
+        'offset_label' => 'Offset',
+      ],
+      'quantity' => 9,
+    ],
+  ];
+  $view->set('display', $displays);
+  return TRUE;
 }

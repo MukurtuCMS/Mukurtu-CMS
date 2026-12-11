@@ -595,28 +595,83 @@ div.palette-demo--custom {
 
 @font-face {
   font-family: BCSans;
-  font-style: normal;
   font-display: swap;
-  src: url("../fonts/BCSans-Regular.woff2") format("woff2"), url("../fonts/BCSans-Regular.woff") format("woff");
+  src: url("../fonts/BCSans-Regular-main.woff2") format("woff2"), url("../fonts/BCSans-Regular.woff") format("woff");
+}
+@font-face {
+  font-family: BCSans;
+  font-display: swap;
+  src: url("../fonts/BCSans-Regular-syllabics.woff2") format("woff2");
+  unicode-range: U+1400-167F, U+18B0-18FF;
+}
+@font-face {
+  font-family: BCSans;
+  font-display: swap;
+  src: url("../fonts/BCSans-Regular-greek.woff2") format("woff2");
+  unicode-range: U+0370-03FF, U+1F00-1FFF;
 }
 @font-face {
   font-family: BCSans;
   font-style: italic;
   font-display: swap;
-  src: url("../fonts/BCSans-Italic.woff2") format("woff2"), url("../fonts/BCSans-Italic.woff") format("woff");
+  src: url("../fonts/BCSans-Italic-main.woff2") format("woff2"), url("../fonts/BCSans-Italic.woff") format("woff");
+}
+@font-face {
+  font-family: BCSans;
+  font-style: italic;
+  font-display: swap;
+  src: url("../fonts/BCSans-Italic-syllabics.woff2") format("woff2");
+  unicode-range: U+1400-167F, U+18B0-18FF;
+}
+@font-face {
+  font-family: BCSans;
+  font-style: italic;
+  font-display: swap;
+  src: url("../fonts/BCSans-Italic-greek.woff2") format("woff2");
+  unicode-range: U+0370-03FF, U+1F00-1FFF;
 }
 @font-face {
   font-family: BCSans;
   font-weight: 700;
   font-display: swap;
-  src: url("../fonts/BCSans-Bold.woff2") format("woff2"), url("../fonts/BCSans-Bold.woff") format("woff");
+  src: url("../fonts/BCSans-Bold-main.woff2") format("woff2"), url("../fonts/BCSans-Bold.woff") format("woff");
+}
+@font-face {
+  font-family: BCSans;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../fonts/BCSans-Bold-syllabics.woff2") format("woff2");
+  unicode-range: U+1400-167F, U+18B0-18FF;
+}
+@font-face {
+  font-family: BCSans;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../fonts/BCSans-Bold-greek.woff2") format("woff2");
+  unicode-range: U+0370-03FF, U+1F00-1FFF;
 }
 @font-face {
   font-family: BCSans;
   font-style: italic;
   font-weight: 700;
   font-display: swap;
-  src: url("../fonts/BCSans-BoldItalic.woff2") format("woff2"), url("../fonts/BCSans-BoldItalic.woff") format("woff");
+  src: url("../fonts/BCSans-BoldItalic-main.woff2") format("woff2"), url("../fonts/BCSans-BoldItalic.woff") format("woff");
+}
+@font-face {
+  font-family: BCSans;
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../fonts/BCSans-BoldItalic-syllabics.woff2") format("woff2");
+  unicode-range: U+1400-167F, U+18B0-18FF;
+}
+@font-face {
+  font-family: BCSans;
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../fonts/BCSans-BoldItalic-greek.woff2") format("woff2");
+  unicode-range: U+0370-03FF, U+1F00-1FFF;
 }
 :root {
   --font-size-2xs: 0.75rem;
@@ -4491,9 +4546,41 @@ figure:has(> .media--3d-model-embed) > figcaption {
     aspect-ratio: 1;
   }
 }
+.media-3d-model__viewer[hidden] {
+  display: none;
+}
 .media-3d-model__viewer--focus-visible {
   outline: var(--focus-color) solid 3px;
   outline-offset: -3px;
+}
+.media-3d-model__load {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  aspect-ratio: 16/9;
+  max-block-size: 80vh;
+  background-color: var(--color-greys-alpha-background);
+}
+@media (orientation: portrait) {
+  .media-3d-model__load {
+    aspect-ratio: 1;
+  }
+}
+.media-3d-model__load[hidden] {
+  display: none;
+}
+.media-3d-model__poster {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  -o-object-fit: contain;
+     object-fit: contain;
+}
+.media-3d-model__load-button {
+  position: relative;
+  margin: 0;
 }
 .media-3d-model__controls {
   display: -webkit-box;
@@ -4544,6 +4631,7 @@ figure:has(> .media--3d-model-embed) > figcaption {
   inset-inline-end: var(--v-space-5xs);
 }
 .media-3d-model--unsupported .media-3d-model__viewer,
+.media-3d-model--unsupported .media-3d-model__load,
 .media-3d-model--unsupported .media-3d-model__controls {
   display: none;
 }

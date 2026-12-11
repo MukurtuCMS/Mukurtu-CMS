@@ -6,6 +6,7 @@ use Drupal\Core\Field\Attribute\FieldFormatter;
 use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Field\FormatterBase;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\mukurtu_core\LazyViewDisplay;
 use Drupal\views\Views;
 
 /**
@@ -46,7 +47,11 @@ class CollectionItemsBrowseFormatter extends FormatterBase {
         $results[$key] = [];
         continue;
       }
-      $results[$key] = $view->buildRenderable($display_id, [$id]);
+      // The map is the most expensive mode to build and brings Leaflet with
+      // it, so it loads only when someone switches to it.
+      $results[$key] = $key === 'map_results'
+        ? LazyViewDisplay::placeholder('mukurtu_collection_items', $display_id, [$id], ['browse-content', 'map'])
+        : $view->buildRenderable($display_id, [$id]);
     }
 
     return [

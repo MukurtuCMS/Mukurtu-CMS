@@ -7,6 +7,7 @@ use Drupal\Core\Cache\Cache;
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\file\Entity\File;
 use Drupal\mukurtu_collection\Entity\Collection;
+use Drupal\mukurtu_core\ImageDelivery;
 use Drupal\mukurtu_local_contexts\LocalContextsSupportedProjectManager;
 use Drupal\mukurtu_media\Entity\ThreeDModel;
 use Drupal\mukurtu_media\ModelViewer;
@@ -373,13 +374,12 @@ function _mukurtu_v4_card_placeholder(bool $restricted, CacheableMetadata $cache
     if ($file) {
       $cacheability->addCacheableDependency($file);
       // The same alt text mukurtu_media gives these images.
-      return [
-        '#theme' => 'image',
-        '#uri' => $file->getFileUri(),
+      // Cards show it at card size, so a 480px-wide copy is enough.
+      return ImageDelivery::image($file->getFileUri(), 'medium_480px_w_', [
         '#alt' => $key === 'restricted_media_placeholder'
           ? t('Media not available due to protocol restrictions')
           : t('No media available'),
-      ];
+      ]);
     }
   }
   return [
@@ -877,6 +877,7 @@ function mukurtu_v4_model_3d_viewer_variables(array &$variables): void {
   }
 
   $variables['model_a11y'] = ModelViewer::a11y();
+  $variables['model_load_on_click'] = TRUE;
   ModelViewer::attach($variables['#attached']);
 }
 
@@ -905,17 +906,6 @@ function mukurtu_v4_preprocess_media__soundcloud__carousel_thumbnail(array &$var
       }
     }
     $variables['soundcloud_fallback_thumbnail_url'] = '/profiles/mukurtu/themes/mukurtu_v4/images/soundcloud.png';
-  }
-}
-
-/**
- * Implements template_preprocess_media__audio__browse().
- */
-function mukurtu_v4_preprocess_media__audio__browse(array &$variables): void {
-  foreach ($variables['content']['field_media_audio_file'] as $key => $file) {
-    if (is_numeric($key)) {
-      $file['#attributes']['preload'] = 'none';
-    }
   }
 }
 
@@ -1036,4 +1026,31 @@ function mukurtu_v4_preprocess_comment(array &$variables): void {
     '@author' => $author_name,
     '@date' => $date_only,
   ]);
+}
+
+/**
+ * Implements hook_page_attachments_alter().
+ *
+ * Preloads the regular BC Sans file, which nearly every page's body text uses,
+ * so the browser fetches it alongside the stylesheet instead of after it.
+ * The URL must match the one the stylesheet requests, or the browser
+ * downloads the font twice.
+ *
+ * @see components/00-base/typography/_fonts.scss
+ */
+function mukurtu_v4_page_attachments_alter(array &$attachments): void {
+  $path = \Drupal::service('extension.list.theme')->getPath('mukurtu_v4') . '/fonts/BCSans-Regular-main.woff2';
+  $attachments['#attached']['html_head'][] = [
+    [
+      '#tag' => 'link',
+      '#attributes' => [
+        'rel' => 'preload',
+        'href' => \Drupal::service('file_url_generator')->generateString($path),
+        'as' => 'font',
+        'type' => 'font/woff2',
+        'crossorigin' => 'anonymous',
+      ],
+    ],
+    'mukurtu_v4_preload_font',
+  ];
 }

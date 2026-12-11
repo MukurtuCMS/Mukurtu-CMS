@@ -10,8 +10,9 @@ use PHPUnit\Framework\Attributes\Group;
 /**
  * Tests the mukurtu_gin_custom/mukurtu-gin-custom library definition.
  *
- * hook_page_attachments() attaches this library unconditionally on every
- * page, including for anonymous users. A hard dependency on toolbar/toolbar
+ * hook_page_attachments() attaches this library for every logged-in user and
+ * on the public submission pages anonymous visitors can reach (see
+ * GinCustomPageAttachmentsTest). A hard dependency on toolbar/toolbar
  * previously bypassed core's "access toolbar" permission gate and loaded
  * toolbar.anti-flicker.js for every visitor, which could read a stale
  * Drupal.toolbar.toolbarState left in sessionStorage from a prior logged-in

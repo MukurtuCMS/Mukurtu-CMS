@@ -259,3 +259,13 @@ mukurtu_core.character_palette_settings:
     _title: 'Character palette'
   requirements:
     _permission: 'administer mukurtu character palette'
+
+# Loads a view display into its placeholder on browse pages. The signed
+# token in the query string limits it to displays the server put on a page;
+# the view's own access check still applies.
+mukurtu_core.lazy_view_display:
+  path: '/mukurtu/lazy-view/{view_id}/{display_id}'
+  defaults:
+    _controller: '\Drupal\mukurtu_core\Controller\LazyViewDisplayController::build'
+  requirements:
+    _access: 'TRUE'

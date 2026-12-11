@@ -1,0 +1,18 @@
+# Pages to measure: a short name, then the path. One page per line.
+# Copy this file to pages.txt and replace the example IDs with real ones
+# from your site. Use the same file for the before and after runs.
+#
+# Pick pages anonymous visitors can see. Signed-in runs use the same list.
+
+front            /
+browse           /browse
+browse-map       /browse/map
+digital-heritage /digital-heritage
+item-with-media  /digital-heritage/123
+item-with-3d     /digital-heritage/456
+collection-large /collections/collection/12
+dictionary       /dictionary
+dictionary-word  /dictionary/word/34
+communities      /communities
+community        /communities/community/5
+sign-in          /user/login

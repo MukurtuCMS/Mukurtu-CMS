@@ -89,7 +89,7 @@
         "drupal/twig_tweak": "^3.2",
         "drupal/views_bulk_edit": "^3.0",
         "drupal/views_bulk_operations": "^4.4",
-        "drupal/visitors": "^2.34",
+        "drupal/visitors": "^2.35",
         "drush/drush": "^13",
         "geocoder-php/nominatim-provider": "^5.8",
         "openspout/openspout": "^4.28",
@@ -209,6 +209,9 @@
             "drupal/gin": {
                 "Fix invalid aria-toolbar-link__labelledby attribute on toolbar menus (Gin #3598613, RTBC)": "https://raw.githubusercontent.com/MukurtuCMS/Mukurtu-CMS/43759bed7c2aa3a34e3b0a6213d6ac7dbead20d8/patches/gin-aria-labelledby-toolbar-menus-3598613.patch",
                 "Stop repeating ids in the toolbar and sticky table headers (Mukurtu #2397)": "https://raw.githubusercontent.com/MukurtuCMS/Mukurtu-CMS/8fc6ac80fc03002429cdab556fff0626e9d1b3f3/patches/gin-duplicate-ids-2397.patch"
+            },
+            "drupal/visitors": {
+                "Cache pages for signed-in users: move the per-user tracking decision into a placeholder": "https://raw.githubusercontent.com/MukurtuCMS/Mukurtu-CMS/7b56599f3974cd2022185c04d4c2054f7aa343d7/patches/visitors-page-cache-placeholder.patch"
             }
         }
     }

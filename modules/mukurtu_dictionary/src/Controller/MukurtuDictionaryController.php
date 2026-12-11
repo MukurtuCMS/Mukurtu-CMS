@@ -6,6 +6,7 @@ use Drupal\Component\Plugin\PluginBase;
 use Drupal\Core\Controller\ControllerBase;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Access\AccessResult;
+use Drupal\mukurtu_core\LazyViewDisplay;
 use Drupal\views\Views;
 
 class MukurtuDictionaryController extends ControllerBase {
@@ -54,12 +55,9 @@ class MukurtuDictionaryController extends ControllerBase {
       '#embed' => TRUE,
     ];
 
-    $map_view_block = [
-      '#type' => 'view',
-      '#name' => $this->getViewName(),
-      '#display_id' => 'mukurtu_dictionary_block_map',
-      '#embed' => TRUE,
-    ];
+    // The map is the most expensive mode to build and brings Leaflet with
+    // it, so it loads only when someone switches to it.
+    $map_view_block = LazyViewDisplay::placeholder($this->getViewName(), 'mukurtu_dictionary_block_map', [], ['map']);
 
     // Load all facets configured to use our browse block as a datasource.
     $facet_entities = \Drupal::entityTypeManager()

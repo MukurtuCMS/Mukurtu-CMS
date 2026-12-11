@@ -337,7 +337,7 @@ display:
         options:
           perm: 'access content'
       cache:
-        type: search_api_none
+        type: search_api_tag
         options: {  }
       empty:
         area:
@@ -1578,7 +1578,7 @@ display:
           feature_properties:
             values: ''
           map_lazy_load:
-            lazy_load: false
+            lazy_load: true
       row:
         type: search_api
         options:
@@ -1615,5 +1615,6 @@ display:
         - 'user.node_grants:view'
         - user.permissions
       tags:
+        - 'config:field.storage.node.field_coverage'
         - 'config:search_api.index.mukurtu_default_content_index'
         - 'search_api_list:mukurtu_default_content_index'

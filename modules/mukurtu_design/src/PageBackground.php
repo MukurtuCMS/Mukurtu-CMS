@@ -9,6 +9,7 @@ use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\File\FileUrlGeneratorInterface;
 use Drupal\Core\Path\PathMatcherInterface;
+use Drupal\image\ImageStyleInterface;
 
 /**
  * Resolves the configured page background image for the current request.
@@ -77,7 +78,7 @@ final class PageBackground {
     $treatment = $config->get('background.text_treatment');
 
     return [
-      'url' => $this->fileUrlGenerator->generateString($file->getFileUri()),
+      'url' => $this->imageUrl($file->getFileUri()),
       'treatment' => isset(self::TREATMENTS[$treatment]) ? $treatment : 'light',
       'tint' => self::tintEnabled($config->get('background.tint')),
     ];
@@ -114,10 +115,26 @@ final class PageBackground {
     $treatment = $config->get('header.text_treatment');
 
     return [
-      'url' => $this->fileUrlGenerator->generateString($file->getFileUri()),
+      'url' => $this->imageUrl($file->getFileUri()),
       'treatment' => isset(self::TREATMENTS[$treatment]) ? $treatment : 'light',
       'tint' => self::tintEnabled($config->get('header.tint')),
     ];
+  }
+
+  /**
+   * Returns a background image's URL, resized when the image can be.
+   *
+   * Backgrounds span the full width, so a 1920px-wide copy is enough. SVG
+   * images, and sites without the style, keep the original file.
+   */
+  protected function imageUrl(string $uri): string {
+    $style = $this->entityTypeManager->hasDefinition('image_style')
+      ? $this->entityTypeManager->getStorage('image_style')->load('hero_full_width')
+      : NULL;
+    if ($style instanceof ImageStyleInterface && $style->supportsUri($uri)) {
+      return $this->fileUrlGenerator->transformRelative($style->buildUrl($uri));
+    }
+    return $this->fileUrlGenerator->generateString($uri);
   }
 
   /**

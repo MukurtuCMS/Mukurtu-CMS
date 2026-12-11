@@ -1,0 +1,4 @@
+# Local page lists and results stay out of the repository.
+pages.txt
+pages-*.json
+server-*.json

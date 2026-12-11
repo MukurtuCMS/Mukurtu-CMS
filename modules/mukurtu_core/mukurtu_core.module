@@ -317,14 +317,23 @@ function mukurtu_core_preprocess_page(array &$variables) {
  * Implements hook_page_attachments.
  */
 function mukurtu_core_page_attachments(array &$attachments) {
-  // Add our shared JS libraries. We could scope these better.
-  $attachments['#attached']['library'][] = 'mukurtu_core/mukurtu-leaflet-widget';
-  $attachments['#attached']['library'][] = 'mukurtu_core/tagify-override';
+  // The map widget and Tagify overrides are not attached here: they load
+  // only with the fields that use them (see GeofieldMukurtuWidget and
+  // mukurtu_core_library_info_alter()), so pages without those fields don't
+  // download them.
   $attachments['#attached']['library'][] = 'mukurtu_core/form-disable-enter-submit';
 
-  // Needed so "use-ajax" modal links (e.g. the "Add to Collection" family of
-  // local tasks) work without depending on some other module happening to
-  // load it first.
+  // Every "use-ajax" modal link (the "Add to Collection" family of local
+  // tasks and browse quick actions) requires create access, so anonymous
+  // visitors never get one. Skip the dialog library (jQuery UI) and its
+  // click guard for them.
+  $attachments['#cache']['contexts'][] = 'user.roles:authenticated';
+  if (\Drupal::currentUser()->isAnonymous()) {
+    return;
+  }
+
+  // Needed so "use-ajax" modal links work without depending on some other
+  // module happening to load it first.
   $attachments['#attached']['library'][] = 'core/drupal.dialog.ajax';
 
   // Guard those same "use-ajax" modal links against being clicked before the
@@ -597,9 +606,18 @@ function mukurtu_core_form_user_login_form_alter(&$form, FormStateInterface $for
  * Only redirects when no ?destination parameter is present, so mid-session
  * redirects (e.g. access-denied bounces) still land the user where they
  * were headed.
+ *
+ * Only replaces core's default redirect to the user's profile page. This
+ * handler runs last, so any other redirect was set by another module and
+ * must stand: TFA, for one, sends the user to its second-factor page
+ * without logging them in, and removes ?destination before doing so.
  */
 function mukurtu_core_user_login_form_submit($form, FormStateInterface $form_state) {
-  if (!\Drupal::request()->query->has('destination')) {
+  if (\Drupal::request()->query->has('destination')) {
+    return;
+  }
+  $redirect = $form_state->getRedirect();
+  if (!$redirect || ($redirect instanceof Url && $redirect->isRouted() && $redirect->getRouteName() === 'entity.user.canonical')) {
     $form_state->setRedirectUrl(Url::fromRoute('<front>'));
   }
 }
@@ -1666,6 +1684,10 @@ function mukurtu_core_library_info_alter(&$libraries, $extension) {
   // (view and browse) where that library is already in use.
   if ($extension === 'leaflet' && isset($libraries['leaflet-drupal'])) {
     $libraries['leaflet-drupal']['js']['/' . \Drupal::service('extension.list.module')->getPath('mukurtu_core') . '/js/mukurtu-leaflet-circle-display.js'] = [];
+
+    // Visible focus outlines for map controls and markers, on display maps
+    // as well as the edit widget.
+    $libraries['leaflet-drupal']['dependencies'][] = 'mukurtu_core/mukurtu-leaflet-focus';
   }
 
   // Keyboard fixes for Klaro (#2747): put its consent settings button after
@@ -1674,6 +1696,14 @@ function mukurtu_core_library_info_alter(&$libraries, $extension) {
   if ($extension === 'klaro' && isset($libraries['klaro'])) {
     $libraries['klaro']['js']['/' . \Drupal::service('extension.list.module')->getPath('mukurtu_core') . '/js/klaro-keyboard.js'] = [];
     $libraries['klaro']['dependencies'][] = 'core/drupal';
+  }
+
+  // Load the Tagify accessibility and behavior overrides wherever Tagify
+  // itself loads, including forms delivered by AJAX or in dialogs, instead
+  // of on every page. Their behaviors find instances on the page whenever
+  // they run, so loading before Tagify's own script is fine.
+  if ($extension === 'tagify' && isset($libraries['tagify'])) {
+    $libraries['tagify']['dependencies'][] = 'mukurtu_core/tagify-override';
   }
 
   // Keep an Entity Browser item fully opaque while it is dragged to reorder

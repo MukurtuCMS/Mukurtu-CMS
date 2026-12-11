@@ -319,7 +319,7 @@ display:
         options:
           perm: 'access content'
       cache:
-        type: search_api_none
+        type: search_api_tag
         options: {  }
       empty:
         area:
@@ -1060,7 +1060,7 @@ display:
     position: 1
     display_options:
       cache:
-        type: search_api_none
+        type: search_api_tag
       defaults:
         cache: false
       display_description: ''
@@ -1069,6 +1069,7 @@ display:
     cache_metadata:
       max-age: -1
       contexts:
+        - 'facets_filter:f'
         - 'languages:language_interface'
         - url
         - url.query_args
@@ -1076,6 +1077,7 @@ display:
         - 'user.node_grants:view'
         - user.permissions
       tags:
+        - 'config:facets.facet.digital_heritage_browse_category'
         - 'config:search_api.index.mukurtu_default_content_index'
         - 'search_api_list:mukurtu_default_content_index'
   mukurtu_digital_heritage_browse_block_grid:
@@ -1085,7 +1087,7 @@ display:
     position: 1
     display_options:
       cache:
-        type: search_api_none
+        type: search_api_tag
       style:
         type: default
         options: {  }
@@ -1432,7 +1434,7 @@ display:
           offset: 0
           items_per_page: 200
       cache:
-        type: search_api_none
+        type: search_api_tag
       style:
         type: leaflet_map
         options:
@@ -1517,7 +1519,7 @@ display:
           feature_properties:
             values: ''
           map_lazy_load:
-            lazy_load: false
+            lazy_load: true
       row:
         type: search_api
         options:
@@ -1553,5 +1555,6 @@ display:
         - 'user.node_grants:view'
         - user.permissions
       tags:
+        - 'config:field.storage.node.field_coverage'
         - 'config:search_api.index.mukurtu_default_content_index'
         - 'search_api_list:mukurtu_default_content_index'

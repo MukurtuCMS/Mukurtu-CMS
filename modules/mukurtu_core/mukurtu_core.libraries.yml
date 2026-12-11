@@ -6,10 +6,19 @@ mukurtu-leaflet-widget:
   js:
     js/mukurtu-leaflet-widget.js: {}
   dependencies:
+    - mukurtu_core/mukurtu-leaflet-focus
     - core/jquery
     - core/once
     - core/drupal.announce
     - leaflet/leaflet-widget
+
+# Focus outlines for every Leaflet map, display maps included. Added as a
+# dependency of leaflet/leaflet-drupal in mukurtu_core_library_info_alter().
+mukurtu-leaflet-focus:
+  version: 1.x
+  css:
+    component:
+      css/mukurtu-leaflet-focus.css: {}
 
 tagify-override:
   version: 1.x
@@ -266,6 +275,13 @@ character_palette:
     - core/drupalSettings
     - core/drupal.announce
     - core/once
+
+lazy-view-display:
+  js:
+    js/lazy-view-display.js: {}
+  dependencies:
+    - core/drupal
+    - core/drupal.ajax
 
 contextual_config_links:
   version: 1.x
