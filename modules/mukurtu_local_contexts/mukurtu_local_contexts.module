@@ -135,18 +135,18 @@ function mukurtu_local_contexts_cron() {
       }
       else {
         $logger->warning('Local Contexts project @title (@id) did not sync (@status): @message', [
-          '@title' => $project->getTitle() ?? $project_id,
+          '@title' => $lc_project->getTitle() ?? $project_id,
           '@id' => $project_id,
-          '@status' => $project->getStatus(),
-          '@message' => $project->getStatusMessage(),
+          '@status' => $lc_project->getStatus(),
+          '@message' => $lc_project->getStatusMessage(),
         ]);
 
         // A not_found (404) result that has persisted long enough is
         // treated as a genuine hub-side deletion, not a transient blip -
         // purge the local copy. This never fires for unauthorized (401),
         // forbidden (403), or a generic error - see isConfirmedDeleted().
-        if ($project->getStatus() === LocalContextsProject::STATUS_NOT_FOUND
-          && $project->isConfirmedDeleted()
+        if ($lc_project->getStatus() === LocalContextsProject::STATUS_NOT_FOUND
+          && $lc_project->isConfirmedDeleted()
           && !$supported_project_manager->isLegacyProjectId($project_id)) {
           $supported_project_manager->purgeDeletedProject($project_id);
         }
