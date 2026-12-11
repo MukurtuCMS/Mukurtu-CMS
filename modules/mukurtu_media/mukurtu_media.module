@@ -7,6 +7,7 @@ use Drupal\Core\Ajax\AjaxResponse;
 use Drupal\Core\Ajax\CloseModalDialogCommand;
 use Drupal\Core\Ajax\InvokeCommand;
 use Drupal\Core\Ajax\ReplaceCommand;
+use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\File\Exception\InvalidStreamWrapperException;
 use Drupal\Core\Form\FormStateInterface;
@@ -1281,18 +1282,22 @@ function mukurtu_media_form_media_library_add_form_soundcloud_alter(array &$form
  * it is missing entirely.
  */
 function mukurtu_media_entity_view_alter(array &$build, \Drupal\Core\Entity\EntityInterface $entity, \Drupal\Core\Entity\Display\EntityViewDisplayInterface $display) {
+  // Placeholders apply to content nodes only.
+  if ($entity->getEntityTypeId() !== 'node') {
+    return;
+  }
+
   $config = \Drupal::config('mukurtu_media.settings');
 
   $restricted_fid = ($config->get('restricted_media_placeholder') ?? [])[0] ?? NULL;
   $no_media_fid   = ($config->get('no_media_placeholder') ?? [])[0] ?? NULL;
 
-  // Nothing to do if neither placeholder is configured.
+  // Nothing to do if neither placeholder is configured. The build still
+  // depends on the settings, so configuring one later shows it.
   if (!$restricted_fid && !$no_media_fid) {
-    return;
-  }
-
-  // Placeholders apply to content nodes only.
-  if ($entity->getEntityTypeId() !== 'node') {
+    CacheableMetadata::createFromRenderArray($build)
+      ->addCacheableDependency($config)
+      ->applyTo($build);
     return;
   }
 
@@ -1301,6 +1306,19 @@ function mukurtu_media_entity_view_alter(array &$build, \Drupal\Core\Entity\Enti
 
   $account = \Drupal::currentUser();
   $media_storage = \Drupal::entityTypeManager()->getStorage('media');
+
+  // Whether a placeholder is shown depends on media access, so the build
+  // varies with whatever each access result varies with (memberships,
+  // protocols), rather than per user.
+  $cacheability = CacheableMetadata::createFromObject($config);
+  foreach (array_filter([$restricted_file, $no_media_file]) as $placeholder_file) {
+    $cacheability->addCacheableDependency($placeholder_file);
+  }
+  $can_view = function ($media) use ($account, $cacheability): bool {
+    $result = $media->access('view', $account, TRUE);
+    $cacheability->addCacheableDependency($result);
+    return $result->isAllowed();
+  };
 
   foreach ($entity->getFields() as $field_name => $field_items) {
     $def = $field_items->getFieldDefinition();
@@ -1344,7 +1362,7 @@ function mukurtu_media_entity_view_alter(array &$build, \Drupal\Core\Entity\Enti
         }
         if (!empty($source_ids)) {
           foreach ($media_storage->loadMultiple($source_ids) as $source_media) {
-            if (!$source_media->access('view', $account)) {
+            if (!$can_view($source_media)) {
               $placeholder_file_to_use = $restricted_file;
               break;
             }
@@ -1389,7 +1407,7 @@ function mukurtu_media_entity_view_alter(array &$build, \Drupal\Core\Entity\Enti
 
     $inaccessible_count = 0;
     foreach ($loaded_media as $media) {
-      if (!$media->access('view', $account)) {
+      if (!$can_view($media)) {
         $inaccessible_count++;
       }
     }
@@ -1416,7 +1434,7 @@ function mukurtu_media_entity_view_alter(array &$build, \Drupal\Core\Entity\Enti
       if (!$media) {
         continue;
       }
-      if ($media->access('view', $account)) {
+      if ($can_view($media)) {
         if ($field_in_build && isset($build[$field_name][$rendered_index])) {
           $new_items[] = $build[$field_name][$rendered_index];
         }
@@ -1440,7 +1458,6 @@ function mukurtu_media_entity_view_alter(array &$build, \Drupal\Core\Entity\Enti
       foreach ($new_items as $i => $item) {
         $build[$field_name][$i] = $item;
       }
-      $build[$field_name]['#cache']['contexts'][] = 'user';
     }
     else {
       $build[$field_name] = _mukurtu_media_build_placeholder_field(
@@ -1449,6 +1466,10 @@ function mukurtu_media_entity_view_alter(array &$build, \Drupal\Core\Entity\Enti
       );
     }
   }
+
+  CacheableMetadata::createFromRenderArray($build)
+    ->merge($cacheability)
+    ->applyTo($build);
 }
 
 /**
@@ -1480,7 +1501,6 @@ function _mukurtu_media_build_placeholder_field($def, $entity, $field_items, $vi
     '#formatter' => 'entity_reference_entity_view',
     '#is_multiple' => $def->getFieldStorageDefinition()->isMultiple(),
     '#cache' => [
-      'contexts' => ['user'],
       'tags' => $def->getCacheTags(),
     ],
   ];
