@@ -2,6 +2,7 @@
 
 namespace Drupal\mukurtu_local_contexts\Plugin\Field\FieldFormatter;
 
+use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Field\Attribute\FieldFormatter;
 use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Field\FormatterBase;
@@ -62,9 +63,13 @@ class LocalContextsLabelFormatter extends FormatterBase {
     }
 
     $element = [];
+    $cacheability = new CacheableMetadata();
     $delta = 0;
     foreach ($grouped as $project_id => $group_items) {
       $project = new LocalContextsProject($project_id);
+      // Labels, notices and the project's status come from the project
+      // tables, which a Hub refresh rewrites.
+      $cacheability->addCacheTags($project->getCacheTags());
       $project_title = $project->isValid() ? $project->getTitle() : null;
       $project_url = $project->isValid() ? $project->getUrl() : null;
       $not_available = $project->isValid() && $project->isNotAvailable();
@@ -87,6 +92,7 @@ class LocalContextsLabelFormatter extends FormatterBase {
       $delta++;
     }
 
+    $cacheability->applyTo($element);
     return $element;
   }
 
