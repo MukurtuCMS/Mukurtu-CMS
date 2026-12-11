@@ -783,6 +783,60 @@ function mukurtu_notifications_entity_insert(EntityInterface $entity) {
 }
 
 /**
+ * Returns the message template for a moderation state change, if any.
+ *
+ * @param \Drupal\node\Entity\Node $node
+ *   The node whose state changed.
+ * @param string|null $old_state
+ *   The previous moderation state machine name.
+ * @param string $new_state
+ *   The new moderation state machine name.
+ *
+ * @return string|null
+ *   The message template ID, or NULL if the change sends no notification.
+ */
+function _mukurtu_notifications_moderation_template(Node $node, ?string $old_state, string $new_state): ?string {
+  switch ($new_state) {
+    case 'needs_review':
+      return 'mukurtu_content_for_review';
+
+    case 'published':
+      return 'mukurtu_content_published';
+
+    case 'archived':
+      return 'mukurtu_content_archived';
+
+    case 'draft':
+      // Only notify on reversion from a non-draft state.
+      return ($old_state === NULL || $old_state === 'draft') ? NULL : 'mukurtu_content_to_draft';
+
+    default:
+      // A custom workflow's other review states notify stewards like Awaiting
+      // Review, but only when content enters review, not when it moves
+      // between review states (such as to Edits Needed).
+      if (_mukurtu_notifications_is_review_state($node, $new_state) && !_mukurtu_notifications_is_review_state($node, $old_state)) {
+        return 'mukurtu_content_for_review';
+      }
+      return NULL;
+  }
+}
+
+/**
+ * Returns whether a moderation state is a review state for a node.
+ *
+ * Review states are unpublished states other than draft and archived, such
+ * as the editorial workflow's Awaiting Review and Edits Needed.
+ */
+function _mukurtu_notifications_is_review_state(Node $node, ?string $state): bool {
+  if ($state === NULL || in_array($state, ['draft', 'published', 'archived'], TRUE)) {
+    return FALSE;
+  }
+  $workflow = \Drupal::service('content_moderation.moderation_information')->getWorkflowForEntity($node);
+  $type_plugin = $workflow ? $workflow->getTypePlugin() : NULL;
+  return $type_plugin && $type_plugin->hasState($state) && !$type_plugin->getState($state)->isPublishedState();
+}
+
+/**
  * Implements hook_node_update().
  */
 function mukurtu_notifications_node_update(Node $node) {
@@ -1445,38 +1499,19 @@ function _mukurtu_notifications_node_snapshot_fields(Node $node): array {
  *   anyone who already got a moderation-state message for this same save.
  */
 function mukurtu_notifications_handle_moderation_change(Node $node, ?string $old_state, ?string $new_state): array {
-  if ($new_state === NULL) {
+  // Another module can turn off moderation notices for system moves, such as
+  // mukurtu_workflows moving items to Draft when the active workflow changes.
+  if ($new_state === NULL || drupal_static('mukurtu_notifications_suppress_moderation_notices', FALSE)) {
+    return [];
+  }
+
+  $template = _mukurtu_notifications_moderation_template($node, $old_state, $new_state);
+  if ($template === NULL) {
     return [];
   }
 
   $current_user_id = (int) \Drupal::currentUser()->id();
   $owner_id = (int) $node->getOwnerId();
-  $template = NULL;
-
-  switch ($new_state) {
-    case 'needs_review':
-      $template = 'mukurtu_content_for_review';
-      break;
-
-    case 'published':
-      $template = 'mukurtu_content_published';
-      break;
-
-    case 'archived':
-      $template = 'mukurtu_content_archived';
-      break;
-
-    case 'draft':
-      // Only notify on reversion from a non-draft state.
-      if (!in_array($old_state, ['needs_review', 'published', 'archived'])) {
-        return [];
-      }
-      $template = 'mukurtu_content_to_draft';
-      break;
-
-    default:
-      return [];
-  }
 
   $notify_uids = $owner_id > 0 ? [$owner_id] : [];
   if ($node instanceof CulturalProtocolControlledInterface) {

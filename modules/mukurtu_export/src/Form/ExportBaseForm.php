@@ -9,6 +9,7 @@ use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\mukurtu_export\AdHocExporterSource;
 use Drupal\mukurtu_export\ExportListSource;
 use Drupal\mukurtu_export\FlaggedExporterSource;
+use Drupal\mukurtu_export\MukurtuExporterSourceInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Drupal\Core\Entity\EntityTypeBundleInfoInterface;
 use Drupal\mukurtu_export\MukurtuExporterPluginManager;
@@ -92,23 +93,29 @@ class ExportBaseForm extends FormBase {
     $this->exporterId = $this->getExporterId();
     $this->exporterConfig = $this->getExporterConfig();
     $this->exporter = $this->exporterId ? $this->exportPluginManager->getInstance(['id' => $this->exporterId, 'configuration' => $this->exporterConfig]) : NULL;
+    $this->source = $this->buildSource();
+    $this->executable = $this->exporter ? new BatchExportExecutable($this->source, $this->exporter) : NULL;
+  }
+
+  /**
+   * Builds the export source from the saved export state.
+   *
+   * The active export list wins, then any on-the-fly selection, then items
+   * flagged for export.
+   */
+  protected function buildSource(): MukurtuExporterSourceInterface {
     $listId = $this->store->get('export_list_id');
     if ($listId) {
-      $list = $entity_type_manager->getStorage('export_list')->load($listId);
+      $list = $this->entityTypeManager->getStorage('export_list')->load($listId);
       if ($list && $list->access('view')) {
-        $this->source = new ExportListSource($list);
+        return new ExportListSource($list);
       }
     }
-    if (!$this->source) {
-      $adHocItems = $this->store->get('ad_hoc_items');
-      if (!empty($adHocItems)) {
-        $this->source = new AdHocExporterSource($adHocItems);
-      }
+    $adHocItems = $this->store->get('ad_hoc_items');
+    if (!empty($adHocItems)) {
+      return new AdHocExporterSource($adHocItems);
     }
-    if (!$this->source) {
-      $this->source = new FlaggedExporterSource();
-    }
-    $this->executable = $this->exporter ? new BatchExportExecutable($this->source, $this->exporter) : NULL;
+    return new FlaggedExporterSource();
   }
 
   /**

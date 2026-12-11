@@ -6,6 +6,7 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Form\FormBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Url;
+use Drupal\mukurtu_workflows\TransitionPermissions;
 use Drupal\workflows\Entity\Workflow;
 use Drupal\workflows\WorkflowInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -44,10 +45,11 @@ class WorkflowDuplicateForm extends FormBase {
 
     $form_state->set('source_workflow_id', $workflow->id());
 
+    // Name starts empty: core's machine name JS only follows a source field
+    // that has no value when the page loads (#2905).
     $form['label'] = [
       '#type' => 'textfield',
       '#title' => $this->t('Name'),
-      '#default_value' => $this->t('Copy of @label', ['@label' => $workflow->label()]),
       '#required' => TRUE,
       '#maxlength' => 255,
     ];
@@ -99,6 +101,7 @@ class WorkflowDuplicateForm extends FormBase {
     $clone->set('type_settings', $type_settings);
 
     $clone->save();
+    TransitionPermissions::copyGrants($source, $clone);
 
     $this->messenger()->addStatus($this->t('Workflow "@label" has been created.', ['@label' => $clone->label()]));
     $form_state->setRedirectUrl(Url::fromRoute('mukurtu_workflows.settings'));
