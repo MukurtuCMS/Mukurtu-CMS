@@ -193,7 +193,7 @@ content:
           options: ''
           set_marker: false
       map_lazy_load:
-        lazy_load: false
+        lazy_load: true
       include_related_coverage: true
     third_party_settings: {  }
     weight: 80

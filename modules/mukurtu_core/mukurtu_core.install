@@ -1787,3 +1787,86 @@ function _mukurtu_core_reindex_3d_embeds(): int {
   }
   return count($node_ids);
 }
+
+/**
+ * Loads Mukurtu's maps only when they scroll into view.
+ *
+ * Turns on lazy loading for the maps Mukurtu ships: the browse, collection,
+ * dictionary and map browse pages, and the maps on collection, dictionary
+ * word, word list, digital heritage, person and place pages. Maps a site
+ * built itself are not changed.
+ */
+function mukurtu_core_update_40239(): ?string {
+  $changed = _mukurtu_core_enable_lazy_maps(\Drupal::configFactory());
+  if (!$changed) {
+    return (string) t('Every Mukurtu map already loads when it scrolls into view; nothing to change.');
+  }
+  return (string) t('Mukurtu maps now load when they scroll into view: @configs.', [
+    '@configs' => implode(', ', $changed),
+  ]);
+}
+
+/**
+ * Turns on Leaflet lazy loading for the maps Mukurtu ships.
+ *
+ * @param \Drupal\Core\Config\ConfigFactoryInterface $config_factory
+ *   The config factory.
+ *
+ * @return string[]
+ *   The names of the config objects that changed.
+ */
+function _mukurtu_core_enable_lazy_maps($config_factory): array {
+  $views = [
+    'views.view.mukurtu_browse',
+    'views.view.mukurtu_browse_by_map',
+    'views.view.mukurtu_browse_by_map_solr',
+    'views.view.mukurtu_collection_items',
+    'views.view.mukurtu_dictionary',
+    'views.view.mukurtu_digital_heritage_browse',
+  ];
+  $displays = [
+    'core.entity_view_display.node.collection.full',
+    'core.entity_view_display.node.dictionary_word.full',
+    'core.entity_view_display.node.digital_heritage.full',
+    'core.entity_view_display.node.digital_heritage.taxonomy_record',
+    'core.entity_view_display.node.person.full',
+    'core.entity_view_display.node.place.full',
+    'core.entity_view_display.node.word_list.full',
+  ];
+  $formatters = ['leaflet_formatter_default', 'mukurtu_leaflet_formatter'];
+
+  $changed = [];
+  foreach (array_merge($views, $displays) as $name) {
+    $config = $config_factory->getEditable($name);
+    if ($config->isNew()) {
+      continue;
+    }
+    $keys = [];
+    if (in_array($name, $views, TRUE)) {
+      foreach ($config->get('display') ?? [] as $display_id => $display) {
+        if (($display['display_options']['style']['type'] ?? NULL) === 'leaflet_map') {
+          $keys[] = "display.$display_id.display_options.style.options.map_lazy_load.lazy_load";
+        }
+      }
+    }
+    else {
+      foreach ($config->get('content') ?? [] as $field_name => $component) {
+        if (in_array($component['type'] ?? NULL, $formatters, TRUE)) {
+          $keys[] = "content.$field_name.settings.map_lazy_load.lazy_load";
+        }
+      }
+    }
+    $dirty = FALSE;
+    foreach ($keys as $key) {
+      if (!$config->get($key)) {
+        $config->set($key, TRUE);
+        $dirty = TRUE;
+      }
+    }
+    if ($dirty) {
+      $config->save();
+      $changed[] = $name;
+    }
+  }
+  return $changed;
+}
