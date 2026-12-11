@@ -5,7 +5,6 @@ core_version_requirement: '^10 || ^11'
 package: 'Mukurtu CMS'
 version: 4.0.12-rc1
 libraries:
-  - mukurtu_core/mukurtu-leaflet-widget
   - mukurtu_core/form-disable-enter-submit
   - mukurtu_core/dialog-aria-modal
 dependencies:
