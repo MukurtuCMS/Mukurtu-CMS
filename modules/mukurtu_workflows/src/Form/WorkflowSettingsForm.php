@@ -3,12 +3,12 @@
 namespace Drupal\mukurtu_workflows\Form;
 
 use Drupal\Core\Config\ConfigFactoryInterface;
-use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Form\FormBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Url;
-use Drupal\mukurtu_protocol\CulturalProtocolControlledInterface;
+use Drupal\mukurtu_workflows\ActiveWorkflowSwitcher;
 use Drupal\workflows\Entity\Workflow;
+use Drupal\workflows\WorkflowInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -16,17 +16,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 class WorkflowSettingsForm extends FormBase {
 
-  /**
-   * Node bundles that are never subject to content moderation.
-   */
-  protected const EXCLUDED_BUNDLES = ['landing_page'];
-
-  protected const DEFAULT_WORKFLOW_ID = 'mukurtu_default_content_workflow';
-
-  protected const EDITORIAL_WORKFLOW_ID = 'mukurtu_editorial_workflow';
-
   public function __construct(
-    protected EntityTypeManagerInterface $entityTypeManager,
     protected ConfigFactoryInterface $workflowConfigFactory,
   ) {}
 
@@ -35,39 +25,8 @@ class WorkflowSettingsForm extends FormBase {
    */
   public static function create(ContainerInterface $container): static {
     return new static(
-      $container->get('entity_type.manager'),
       $container->get('config.factory'),
     );
-  }
-
-  /**
-   * Node bundles under Mukurtu's cultural protocol / OG access gating.
-   */
-  protected function getProtocolGatedBundles(): array {
-    $node_storage = $this->entityTypeManager->getStorage('node');
-    $bundles = array_keys($this->entityTypeManager->getStorage('node_type')->loadMultiple());
-    $gated = [];
-    foreach ($bundles as $bundle) {
-      if (in_array($bundle, self::EXCLUDED_BUNDLES, TRUE)) {
-        continue;
-      }
-      $class = $node_storage->getEntityClass($bundle);
-      if ($class && in_array(CulturalProtocolControlledInterface::class, class_implements($class), TRUE)) {
-        $gated[] = $bundle;
-      }
-    }
-    return $gated;
-  }
-
-  /**
-   * Node bundles that always use the Default workflow.
-   *
-   * These are structural, non-protocol-gated bundles (e.g. article, page).
-   */
-  protected function getStructuralBundles(): array {
-    $bundles = array_keys($this->entityTypeManager->getStorage('node_type')->loadMultiple());
-    $excluded = array_merge(self::EXCLUDED_BUNDLES, $this->getProtocolGatedBundles());
-    return array_values(array_diff($bundles, $excluded));
   }
 
   /**
@@ -88,6 +47,11 @@ class WorkflowSettingsForm extends FormBase {
    * {@inheritdoc}
    */
   public function buildForm(array $form, FormStateInterface $form_state): array {
+    $pending = $form_state->get('pending_workflow');
+    if ($pending && ($workflow = Workflow::load($pending))) {
+      return $this->buildConfirmation($form, $workflow, $form_state->get('stranded_counts') ?? []);
+    }
+
     $active_id = $this->getActiveWorkflowId();
     $workflows = Workflow::loadMultiple();
 
@@ -176,11 +140,88 @@ class WorkflowSettingsForm extends FormBase {
   }
 
   /**
+   * Builds the step that confirms a switch which moves items to Draft.
+   *
+   * @param array $form
+   *   The form.
+   * @param \Drupal\workflows\WorkflowInterface $workflow
+   *   The workflow being made active.
+   * @param int[] $counts
+   *   Counts of the items that would move, keyed by their current state.
+   */
+  protected function buildConfirmation(array $form, WorkflowInterface $workflow, array $counts): array {
+    $labels = $this->allStateLabels();
+    $items = [];
+    foreach ($counts as $state => $count) {
+      $items[] = $this->t('@state: @count', [
+        '@state' => $labels[$state] ?? $state,
+        '@count' => $count,
+      ]);
+    }
+
+    $form['confirm'] = [
+      '#type' => 'container',
+      '#attributes' => ['class' => ['messages', 'messages--warning']],
+      'message' => [
+        '#type' => 'html_tag',
+        '#tag' => 'p',
+        '#value' => $this->formatPlural(
+          array_sum($counts),
+          "Switching to @label moves 1 item to Draft, because @label doesn't have its current state. Items that already have a published version stay published.",
+          "Switching to @label moves @count items to Draft, because @label doesn't have their current state. Items that already have a published version stay published.",
+          ['@label' => $workflow->label()],
+        ),
+      ],
+      'states' => [
+        '#theme' => 'item_list',
+        '#items' => $items,
+      ],
+    ];
+
+    $form['actions']['#type'] = 'actions';
+    $form['actions']['submit'] = [
+      '#type' => 'submit',
+      '#value' => $this->t('Switch workflow'),
+      '#button_type' => 'primary',
+      '#submit' => ['::submitConfirmation'],
+    ];
+    $form['actions']['cancel'] = [
+      '#type' => 'link',
+      '#title' => $this->t('Cancel'),
+      '#url' => Url::fromRoute('mukurtu_workflows.settings'),
+      '#attributes' => ['class' => ['button']],
+    ];
+    return $form;
+  }
+
+  /**
+   * Returns state labels from every workflow, keyed by state machine name.
+   */
+  protected function allStateLabels(): array {
+    $labels = [];
+    foreach (Workflow::loadMultiple() as $workflow) {
+      foreach ($workflow->getTypePlugin()->getStates() as $id => $state) {
+        $labels[$id] ??= $state->label();
+      }
+    }
+    return $labels;
+  }
+
+  /**
    * {@inheritdoc}
    */
   public function validateForm(array &$form, FormStateInterface $form_state): void {
-    if (!$form_state->getValue('active_workflow')) {
+    if ($form_state->get('pending_workflow')) {
+      return;
+    }
+    $active_id = $form_state->getValue('active_workflow');
+    if (!$active_id) {
       $form_state->setError($form['workflow_table'], $this->t('Please select an active workflow.'));
+      return;
+    }
+    $workflow = Workflow::load($active_id);
+    if ($workflow && !ActiveWorkflowSwitcher::canBeActive($workflow)) {
+      $form_state->setError($form['workflow_table'], $this->t('@label needs an Archived state (machine name: archived) before it can be the active workflow.', ['@label' => $workflow->label()]));
     }
   }
 
@@ -189,33 +230,37 @@ class WorkflowSettingsForm extends FormBase {
    */
   public function submitForm(array &$form, FormStateInterface $form_state): void {
     $active_id = $form_state->getValue('active_workflow');
-
-    $this->workflowConfigFactory->getEditable('mukurtu_workflows.settings')
-      ->set('active_workflow', $active_id)
-      ->save();
-
-    $structural = $this->getStructuralBundles();
-    $protocol_gated = $this->getProtocolGatedBundles();
-
-    foreach (Workflow::loadMultiple() as $id => $workflow) {
-      if ($id === self::DEFAULT_WORKFLOW_ID) {
-        $bundles = $active_id === self::EDITORIAL_WORKFLOW_ID ? $structural : array_merge($structural, $protocol_gated);
-      }
-      elseif ($id === self::EDITORIAL_WORKFLOW_ID) {
-        $bundles = $active_id === self::EDITORIAL_WORKFLOW_ID ? $protocol_gated : [];
-      }
-      else {
-        // Custom/duplicated workflows are not managed by this form.
-        continue;
-      }
-
-      $type_settings = $workflow->get('type_settings');
-      $type_settings['entity_types'] = $bundles ? ['node' => $bundles] : [];
-      $workflow->set('type_settings', $type_settings);
-      $workflow->save();
+    $workflow = Workflow::load($active_id);
+    if (!$workflow) {
+      return;
     }
 
+    $counts = ActiveWorkflowSwitcher::strandedCounts($workflow);
+    if ($counts) {
+      $form_state->set('pending_workflow', $active_id);
+      $form_state->set('stranded_counts', $counts);
+      $form_state->setRebuild();
+      return;
+    }
+
+    ActiveWorkflowSwitcher::activate($active_id);
     $this->messenger()->addStatus($this->t('Publishing workflow settings saved.'));
+  }
+
+  /**
+   * Submit handler for the confirmation step: moves items, then switches.
+   */
+  public function submitConfirmation(array &$form, FormStateInterface $form_state): void {
+    $active_id = (string) $form_state->get('pending_workflow');
+    batch_set([
+      'title' => $this->t('Moving items to Draft'),
+      'operations' => [
+        [[ActiveWorkflowSwitcher::class, 'batchMoveToDraft'], [$active_id]],
+        [[ActiveWorkflowSwitcher::class, 'batchActivate'], [$active_id]],
+      ],
+      'finished' => [ActiveWorkflowSwitcher::class, 'batchFinished'],
+    ]);
+    $form_state->setRedirect('mukurtu_workflows.settings');
   }
 
 }
