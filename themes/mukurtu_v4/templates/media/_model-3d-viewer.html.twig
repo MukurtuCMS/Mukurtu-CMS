@@ -11,12 +11,23 @@
  * converted yet. Its URL goes in data-model-src, and media-3d-model.js
  * converts it to GLB before giving it to the viewer.
  *
+ * With model_load_on_click, set for visitors' pages, neither the viewer's
+ * script nor the model downloads until someone presses Load 3D model.
+ * media-3d-model.js shows that button in place of the viewer. The add and
+ * edit forms' thumbnail capture leaves it unset and loads the viewer at once.
+ *
  * @see media--3d-model--media-assets.html.twig
  * @see media--3d-model.html.twig
  */
 #}
 {% set model_url = model_url|default(media_url) %}
 <div class="media-3d-model">
+  {% if model_load_on_click %}
+    <div class="media-3d-model__load" hidden>
+      {% if model_poster_url %}<img class="media-3d-model__poster" src="{{ model_poster_url }}" alt="" loading="lazy">{% endif %}
+      <button type="button" class="button media-3d-model__load-button">{{ 'Load 3D model'|t }}<span class="visually-hidden">{{ ': @name'|t({'@name': name}) }}</span></button>
+    </div>
+  {% endif %}
   {#
     ar-modes leaves out scene-viewer: it hands the file's URL to a Google app,
     which can't open a file behind cultural protocols. For quick-look, on

@@ -877,6 +877,7 @@ function mukurtu_v4_model_3d_viewer_variables(array &$variables): void {
   }
 
   $variables['model_a11y'] = ModelViewer::a11y();
+  $variables['model_load_on_click'] = TRUE;
   ModelViewer::attach($variables['#attached']);
 }
 

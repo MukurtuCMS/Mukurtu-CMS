@@ -2,7 +2,11 @@
  * @file
  * 3D model viewer (model-viewer) settings and controls.
  *
- * Runs before model-viewer, which is a module script and so deferred.
+ * Visitors' pages print a Load 3D model button in place of the viewer
+ * (see _model-3d-viewer.html.twig): model-viewer, about 290 KB compressed,
+ * and the model, often several MB, download only when someone presses it.
+ * Where there is no button, as on the add and edit forms, and in the
+ * lightbox, which someone opened to see the model, the viewer loads at once.
  */
 ((Drupal, drupalSettings, once) => {
   // Without these, model-viewer downloads its Draco and Basis decoders from
@@ -143,6 +147,84 @@
     announce(viewer);
   }
 
+  let viewerScript = null;
+
+  /**
+   * Imports model-viewer, once for the page.
+   *
+   * Resolves when the element is defined. A failed import can be tried
+   * again.
+   */
+  function loadViewer() {
+    if (!viewerScript) {
+      const script = customElements.get('model-viewer') || !paths.viewer ? Promise.resolve() : import(paths.viewer);
+      viewerScript = script.then(() => customElements.whenDefined('model-viewer'));
+      viewerScript.catch(() => {
+        viewerScript = null;
+      });
+    }
+    return viewerScript;
+  }
+
+  /**
+   * Moves keyboard focus into a viewer, where the arrow keys turn the model.
+   *
+   * Just after it's shown, the viewer doesn't always take focus, so this
+   * tries again for a few frames, while focus is still lost: on the page, or
+   * on the button that was hidden.
+   */
+  function focusViewer(viewer, button, tries = 30) {
+    const input = viewer.shadowRoot && viewer.shadowRoot.querySelector('.userInput');
+    if (input) {
+      input.focus();
+    }
+    const lost = document.activeElement === document.body || document.activeElement === button;
+    if (!(viewer.shadowRoot && viewer.shadowRoot.activeElement) && lost && tries > 0) {
+      requestAnimationFrame(() => focusViewer(viewer, button, tries - 1));
+    }
+  }
+
+  /**
+   * Shows a model's viewer in place of its Load 3D model button.
+   *
+   * @param {Element} wrapper
+   *   The .media-3d-model element.
+   * @param {boolean} moveFocus
+   *   Whether focus goes to the viewer, as after pressing the button.
+   */
+  function activate(wrapper, moveFocus) {
+    const viewer = wrapper.querySelector('model-viewer');
+    // A property, which GLightbox's clone doesn't copy, unlike an attribute.
+    if (!viewer || wrapper.mukurtuActivating) {
+      return;
+    }
+    wrapper.mukurtuActivating = true;
+    const load = wrapper.querySelector('.media-3d-model__load');
+    // The viewer builds the element that takes focus after it's defined, so
+    // it swaps in once that's done.
+    loadViewer().then(() => viewer.updateComplete).then(() => {
+      const hadFocus = !!load && load.contains(document.activeElement);
+      viewer.hidden = false;
+      if (load) {
+        load.hidden = true;
+      }
+      const controls = wrapper.querySelector('.media-3d-model__controls');
+      if (controls && !viewer.matches('[data-model-src]')) {
+        controls.hidden = false;
+      }
+      watchConversions(wrapper);
+      if (moveFocus || hadFocus) {
+        focusViewer(viewer, load && load.querySelector('button'));
+      }
+    }, () => {
+      wrapper.mukurtuActivating = false;
+      showUnsupported(wrapper, true);
+      if (load) {
+        load.hidden = true;
+      }
+    });
+  }
+
   const guarded = new WeakSet();
 
   /**
@@ -226,6 +308,14 @@
   // viewer, made after behaviors have run.
   if (once('media-3d-model-controls', 'html').length) {
     document.addEventListener('click', (event) => {
+      const load = event.target.closest('.media-3d-model__load-button');
+      if (load) {
+        const wrapper = load.closest('.media-3d-model');
+        if (wrapper) {
+          activate(wrapper, true);
+        }
+        return;
+      }
       const button = event.target.closest('[data-model-viewer-action]');
       if (!button) {
         return;
@@ -268,10 +358,22 @@
       }
     }, { capture: true, passive: true });
 
-    // GLightbox's clone of a viewer whose model wasn't converted yet.
+    // GLightbox's clone of a viewer: opening the lightbox asks for the
+    // model, so it loads without the button. Or a viewer whose model wasn't
+    // converted yet.
     new MutationObserver((mutations) => {
       mutations.forEach((mutation) => mutation.addedNodes.forEach((node) => {
         if (node instanceof Element && node.closest('.glightbox-container')) {
+          const wrappers = [...node.querySelectorAll('.media-3d-model')];
+          if (node.matches('.media-3d-model')) {
+            wrappers.push(node);
+          }
+          wrappers.forEach((wrapper) => {
+            const load = wrapper.querySelector('.media-3d-model__load');
+            if (load && !load.hidden) {
+              activate(wrapper, false);
+            }
+          });
           watchConversions(node);
         }
       }));
@@ -300,9 +402,9 @@
     }, true);
   }
 
-  // The controls start hidden, so they don't show without JavaScript, when
-  // they would do nothing. This also runs on the hidden lightbox copy, so
-  // GLightbox's clone of it is ready too.
+  // The controls and the Load 3D model button start hidden, so they don't
+  // show without JavaScript, when they would do nothing. This also runs on
+  // the hidden lightbox copy, so GLightbox's clone of it is ready too.
   Drupal.behaviors.media3dModel = {
     attach(context) {
       const supported = hasWebGL();
@@ -311,11 +413,14 @@
           showUnsupported(wrapper);
           return;
         }
-        const controls = wrapper.querySelector('.media-3d-model__controls');
-        if (controls && !wrapper.querySelector('model-viewer[data-model-src]')) {
-          controls.hidden = false;
+        const load = wrapper.querySelector('.media-3d-model__load');
+        const viewer = wrapper.querySelector('model-viewer');
+        if (load && viewer) {
+          viewer.hidden = true;
+          load.hidden = false;
+          return;
         }
-        watchConversions(wrapper);
+        activate(wrapper, false);
       });
     },
   };
