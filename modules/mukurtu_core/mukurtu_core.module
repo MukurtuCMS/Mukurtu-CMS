@@ -606,9 +606,18 @@ function mukurtu_core_form_user_login_form_alter(&$form, FormStateInterface $for
  * Only redirects when no ?destination parameter is present, so mid-session
  * redirects (e.g. access-denied bounces) still land the user where they
  * were headed.
+ *
+ * Only replaces core's default redirect to the user's profile page. This
+ * handler runs last, so any other redirect was set by another module and
+ * must stand: TFA, for one, sends the user to its second-factor page
+ * without logging them in, and removes ?destination before doing so.
  */
 function mukurtu_core_user_login_form_submit($form, FormStateInterface $form_state) {
-  if (!\Drupal::request()->query->has('destination')) {
+  if (\Drupal::request()->query->has('destination')) {
+    return;
+  }
+  $redirect = $form_state->getRedirect();
+  if (!$redirect || ($redirect instanceof Url && $redirect->isRouted() && $redirect->getRouteName() === 'entity.user.canonical')) {
     $form_state->setRedirectUrl(Url::fromRoute('<front>'));
   }
 }
