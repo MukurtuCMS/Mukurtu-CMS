@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mukurtu_workflows\Kernel\Access;
 
+use Drupal\Core\Config\FileStorage;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\og\Traits\OgMembershipCreationTrait;
 use Drupal\mukurtu_protocol\Entity\Community;
@@ -13,6 +14,7 @@ use Drupal\og\Entity\OgRole;
 use Drupal\og\Og;
 use Drupal\user\Entity\Role;
 use Drupal\user\Entity\User;
+use Drupal\workflows\Entity\Workflow;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
@@ -91,6 +93,15 @@ class ReviewQueueAccessCheckTest extends KernelTestBase {
       'field_sharing_setting' => 'any',
     ]);
     $this->protocol->save();
+
+    // The shipped workflows, with no content types (none exist here).
+    $storage = new FileStorage(\Drupal::service('extension.list.module')->getPath('mukurtu_workflows') . '/config/install');
+    foreach (['mukurtu_default_content_workflow', 'mukurtu_editorial_workflow'] as $id) {
+      $data = $storage->read('workflows.workflow.' . $id);
+      $data['type_settings']['entity_types'] = [];
+      $data['dependencies'] = ['module' => ['content_moderation']];
+      \Drupal::configFactory()->getEditable('workflows.workflow.' . $id)->setData($data)->save();
+    }
 
     $this->config('mukurtu_workflows.settings')
       ->set('active_workflow', 'mukurtu_editorial_workflow')
@@ -191,6 +202,37 @@ class ReviewQueueAccessCheckTest extends KernelTestBase {
     $this->assertTrue($result->isForbidden(), 'protocol member without steward role is denied');
   }
 
+  /**
+   * A custom active workflow with its own review state opens the queue.
+   */
+  public function testCustomWorkflowWithReviewStateIsAllowed(): void {
+    $workflow = Workflow::load('mukurtu_default_content_workflow')->createDuplicate();
+    $workflow->set('id', 'elder_review');
+    $workflow->set('label', 'Elder review');
+    $workflow->getTypePlugin()->addState('elder_review', 'Elder review');
+    $workflow->save();
+    $this->config('mukurtu_workflows.settings')->set('active_workflow', 'elder_review')->save();
+
+    $user = $this->createNamedUser('steward');
+    $this->addProtocolMember($user, 'protocol_steward');
+    $this->assertTrue($this->accessCheck->access($user)->isAllowed());
+  }
+
+  /**
+   * A custom active workflow with only draft, published, and archived doesn't.
+   */
+  public function testCustomWorkflowWithoutReviewStatesIsDenied(): void {
+    $workflow = Workflow::load('mukurtu_default_content_workflow')->createDuplicate();
+    $workflow->set('id', 'simple_copy');
+    $workflow->set('label', 'Simple copy');
+    $workflow->save();
+    $this->config('mukurtu_workflows.settings')->set('active_workflow', 'simple_copy')->save();
+
+    $user = $this->createNamedUser('steward');
+    $this->addProtocolMember($user, 'protocol_steward');
+    $this->assertTrue($this->accessCheck->access($user)->isForbidden());
+  }
+
   public function testAccessDeniedWhenEditorialWorkflowInactive(): void {
     $this->config('mukurtu_workflows.settings')
       ->set('active_workflow', 'mukurtu_default_content_workflow')
@@ -204,7 +246,7 @@ class ReviewQueueAccessCheckTest extends KernelTestBase {
     $user->save();
 
     $result = $this->accessCheck->access($user);
-    $this->assertTrue($result->isForbidden(), 'review queue is inaccessible, even to an admin, when the Editorial Workflow is not active');
+    $this->assertTrue($result->isForbidden(), 'review queue is inaccessible, even to an admin, when the active workflow has no review states');
   }
 
 }

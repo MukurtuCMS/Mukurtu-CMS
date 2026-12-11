@@ -19,6 +19,14 @@ use Exception;
 class MukurtuCommunityRecordSettingsForm extends ConfigFormBase {
 
   /**
+   * Node bundles that don't support community records.
+   *
+   * These are hidden from the options unless already enabled, so a site that
+   * enabled one before they were hidden can still see and disable it.
+   */
+  protected const EXCLUDED_BUNDLES = ['article', 'page', 'landing_page'];
+
+  /**
    * The entity type manager.
    *
    * @var \Drupal\Core\Entity\EntityTypeManagerInterface
@@ -66,8 +74,12 @@ class MukurtuCommunityRecordSettingsForm extends ConfigFormBase {
    */
   protected function getBundleOptions() {
     $bundles = $this->entityTypeBundleInfo->getBundleInfo('node');
+    $allowed_bundles = (array) $this->config('mukurtu_community_records.settings')->get('allowed_community_record_bundles');
     $options = [];
     foreach ($bundles as $type => $label) {
+      if (in_array($type, self::EXCLUDED_BUNDLES, TRUE) && !in_array($type, $allowed_bundles, TRUE)) {
+        continue;
+      }
       $options[$type] = $label['label'];
     }
     return $options;
