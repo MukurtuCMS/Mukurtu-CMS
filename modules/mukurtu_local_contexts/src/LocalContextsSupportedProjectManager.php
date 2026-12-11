@@ -3,6 +3,7 @@
 namespace Drupal\mukurtu_local_contexts;
 
 use PDO;
+use Drupal\Core\Cache\Cache;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Database\Connection;
 use Drupal\Core\Entity\ContentEntityInterface;
@@ -219,6 +220,7 @@ class LocalContextsSupportedProjectManager {
       ];
       $query = $this->db->insert('mukurtu_local_contexts_supported_projects')->fields($fields);
       $query->execute();
+      $this->invalidateProjectCaches((string) $project_id);
     }
   }
 
@@ -530,6 +532,7 @@ class LocalContextsSupportedProjectManager {
       ];
       $query = $this->db->insert('mukurtu_local_contexts_supported_projects')->fields($fields);
       $query->execute();
+      $this->invalidateProjectCaches($project_id);
     }
   }
 
@@ -547,6 +550,7 @@ class LocalContextsSupportedProjectManager {
       ->condition('type', 'site')
       ->condition('group_id', 0);
     $query->execute();
+    $this->invalidateProjectCaches((string) $project_id);
     // If the group is no longer in use, remove it.
     $this->removeProject($project_id);
   }
@@ -567,6 +571,7 @@ class LocalContextsSupportedProjectManager {
       ->condition('type', $group->getEntityTypeId())
       ->condition('group_id', $group->id());
     $query->execute();
+    $this->invalidateProjectCaches((string) $project_id);
     // If the group is no longer in use, remove it.
     $this->removeProject($project_id);
   }
@@ -649,6 +654,24 @@ class LocalContextsSupportedProjectManager {
     $this->db->delete('mukurtu_local_contexts_projects')
       ->condition('id', $project_id)
       ->execute();
+
+    $this->invalidateProjectCaches($project_id);
+  }
+
+  /**
+   * Invalidates pages that show a project or the lists of projects.
+   *
+   * The project tables aren't entities, so no entity cache tag covers
+   * them.
+   *
+   * @param string $project_id
+   *   The project ID.
+   */
+  private function invalidateProjectCaches(string $project_id): void {
+    Cache::invalidateTags(array_merge(
+      [LocalContextsProject::LIST_CACHE_TAG],
+      LocalContextsProject::getCacheTagsFor($project_id),
+    ));
   }
 
   /**

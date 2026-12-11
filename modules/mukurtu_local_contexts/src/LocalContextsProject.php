@@ -3,6 +3,7 @@
 namespace Drupal\mukurtu_local_contexts;
 
 use Drupal\Component\Utility\Html;
+use Drupal\Core\Cache\Cache;
 
 class LocalContextsProject extends LocalContextsHubBase {
 
@@ -25,6 +26,20 @@ class LocalContextsProject extends LocalContextsHubBase {
     self::STATUS_FORBIDDEN,
     self::STATUS_NOT_FOUND,
   ];
+
+  /**
+   * Cache tag prefix for a project's data, followed by the project ID.
+   *
+   * The data lives in the module's own tables, which no entity cache tag
+   * covers, so anything rendered from it carries this tag and every write
+   * invalidates it (#2938).
+   */
+  const CACHE_TAG_PREFIX = 'mukurtu_local_contexts_project:';
+
+  /**
+   * Cache tag for which projects the site, communities and protocols support.
+   */
+  const LIST_CACHE_TAG = 'mukurtu_local_contexts_project_list';
 
   /**
    * @var string The 36 character Local Contexts project ID.
@@ -206,6 +221,9 @@ class LocalContextsProject extends LocalContextsHubBase {
       $this->deleteSavedLabelsAndTranslations($prior_saved_labels, $project['unique_id']);
       $this->deleteSavedNoticesAndTranslations($prior_saved_notices, $project['unique_id']);
 
+      // Pages show the project's labels, notices and last sync time.
+      static::invalidateCacheFor((string) $id);
+
       return TRUE;
     }
 
@@ -246,6 +264,9 @@ class LocalContextsProject extends LocalContextsHubBase {
         'not_found_count' => $this->notFoundCount,
       ])
       ->execute();
+
+    // Pages show whether the project is no longer available.
+    static::invalidateCacheFor((string) $id);
 
     return FALSE;
   }
@@ -600,6 +621,39 @@ class LocalContextsProject extends LocalContextsHubBase {
 
   public function id() {
     return $this->id;
+  }
+
+  /**
+   * Returns the cache tags for this project's data.
+   *
+   * @return string[]
+   *   The cache tags.
+   */
+  public function getCacheTags(): array {
+    return static::getCacheTagsFor((string) $this->id);
+  }
+
+  /**
+   * Returns the cache tags for a project's data.
+   *
+   * @param string $project_id
+   *   The project ID.
+   *
+   * @return string[]
+   *   The cache tags.
+   */
+  public static function getCacheTagsFor(string $project_id): array {
+    return [self::CACHE_TAG_PREFIX . $project_id];
+  }
+
+  /**
+   * Invalidates everything rendered from a project's data.
+   *
+   * @param string $project_id
+   *   The project ID.
+   */
+  public static function invalidateCacheFor(string $project_id): void {
+    Cache::invalidateTags(static::getCacheTagsFor($project_id));
   }
 
   public function getTitle() {
