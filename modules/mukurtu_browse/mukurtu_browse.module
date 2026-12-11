@@ -5,6 +5,7 @@ use Drupal\Core\Entity\Display\EntityViewDisplayInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Url;
 use Drupal\mukurtu_browse\Hook\SearchSuggestionHooks;
+use Drupal\mukurtu_browse\QuickActionsLazyBuilder;
 use Drupal\mukurtu_browse\Plugin\views\argument\MukurtuBoundingBox;
 use Drupal\node\NodeInterface;
 use Drupal\node\NodeTypeInterface;
@@ -24,6 +25,12 @@ function mukurtu_browse_theme($existing, $type, $theme, $path) {
         'list_results' => NULL,
         'grid_results' => NULL,
         'map_results' => NULL,
+      ],
+    ],
+    'mukurtu_browse_quick_actions' => [
+      'variables' => [
+        'quick_actions' => [],
+        'node' => NULL,
       ],
     ],
     'search_collapse_toggle' => [
@@ -121,7 +128,8 @@ function mukurtu_browse_preprocess_node(&$variables) {
     }
   }
 
-  $variables['quick_actions'] = mukurtu_browse_build_quick_actions($variables, $node);
+  // A placeholder, so the card doesn't vary by user.
+  $variables['quick_actions'] = QuickActionsLazyBuilder::placeholder($node);
 }
 
 /**

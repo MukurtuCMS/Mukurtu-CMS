@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "22f52e7e2869aed7e57834debc2e5e99",
+    "content-hash": "fd4d7440056fa76ee84b10dae07e8c44",
     "packages": [
         {
             "name": "altcha-org/altcha",
@@ -6261,17 +6261,17 @@
         },
         {
             "name": "drupal/visitors",
-            "version": "2.34.0",
+            "version": "2.35.0",
             "source": {
                 "type": "git",
                 "url": "https://git.drupalcode.org/project/visitors.git",
-                "reference": "8.x-2.34"
+                "reference": "8.x-2.35"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://ftp.drupal.org/files/projects/visitors-8.x-2.34.zip",
-                "reference": "8.x-2.34",
-                "shasum": "26dd89cd42778afc122172b0ecbf0670e2a27a27"
+                "url": "https://ftp.drupal.org/files/projects/visitors-8.x-2.35.zip",
+                "reference": "8.x-2.35",
+                "shasum": "749019d6a4f1d1f6d8d433368e16dd3972cfe9be"
             },
             "require": {
                 "drupal/charts": "^5",
@@ -6282,14 +6282,15 @@
             },
             "require-dev": {
                 "brianium/paratest": "^7.3",
+                "drupal/klaro": "^3.1",
                 "drupal/statistics": "~1",
                 "drush/drush": "^12 || ^13"
             },
             "type": "drupal-module",
             "extra": {
                 "drupal": {
-                    "version": "8.x-2.34",
-                    "datestamp": "1795269712",
+                    "version": "8.x-2.35",
+                    "datestamp": "1796314178",
                     "security-coverage": {
                         "status": "covered",
                         "message": "Covered by Drupal's security advisory policy"
@@ -6323,7 +6324,8 @@
                 "issues": "https://www.drupal.org/project/issues/visitors?version=8.x",
                 "docs": "https://www.drupal.org/docs/8/modules/visitors",
                 "forum": "https://drupal.stackexchange.com/questions/tagged/visitors"
-            }
+            },
+            "published-time": "2026-12-03T16:09:17+00:00"
         },
         {
             "name": "drush/drush",

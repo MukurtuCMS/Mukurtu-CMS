@@ -77,10 +77,16 @@ class CommunityProtocolList implements ContainerInjectionInterface {
           ? $community->toLink()->toString()
           : $community->label();
         $item_render_array = ['#markup' => sprintf('%s: %s', $community_display, $protocol_display)];
+        // Whether each label is a link depends on the viewer's memberships,
+        // roles and permissions, which the access results don't declare as
+        // contexts. Varying by those instead of by user lets everyone with
+        // the same access share the item's cached render.
         CacheableMetadata::createFromRenderArray($item_render_array)
           ->addCacheableDependency($protocol)
           ->addCacheableDependency($community)
-          ->addCacheContexts(['user'])
+          ->addCacheableDependency($protocol_access)
+          ->addCacheableDependency($community_access)
+          ->addCacheContexts(['mukurtu_memberships', 'user.permissions'])
           ->applyTo($item_render_array);
         $items[] = $item_render_array;
       }
