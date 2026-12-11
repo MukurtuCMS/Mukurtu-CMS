@@ -84,4 +84,30 @@ class DesignPaletteThemeTest extends KernelTestBase {
     $this->assertEmpty(array_filter($libraries, fn ($library) => str_starts_with($library, 'mukurtu_v4/palette.')));
   }
 
+  /**
+   * The shipped palettes are aggregated; the generated custom one isn't.
+   *
+   * A palette file of its own was one more request every page waited for
+   * before it rendered (#2911). The custom palette's CSS is a generated
+   * public file, which stays a stylesheet of its own.
+   */
+  public function testShippedPalettesAreAggregated(): void {
+    $libraries = [];
+    \Drupal::classResolver(DesignPalette::class)->alterThemeLibraries($libraries, 'mukurtu_v4');
+
+    foreach (array_keys(DesignPalette::PALETTES) as $palette) {
+      $files = $libraries["palette.$palette"]['css']['theme'];
+      $this->assertCount(1, $files);
+      $options = reset($files);
+      $this->assertSame(1000000, $options['weight'], "$palette comes last in the theme's CSS.");
+      if ($palette === 'custom') {
+        $this->assertFalse($options['preprocess'], 'The custom palette is not aggregated.');
+      }
+      else {
+        $this->assertStringStartsWith('css/00-base/palettes/', key($files));
+        $this->assertTrue($options['preprocess'] ?? TRUE, "$palette is aggregated.");
+      }
+    }
+  }
+
 }
