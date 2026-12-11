@@ -1,0 +1,24 @@
+<?php
+
+/**
+ * @file
+ * Test helpers for mukurtu_workflows.
+ */
+
+use Drupal\node\NodeInterface;
+
+/**
+ * Implements hook_node_presave().
+ *
+ * Records, per node ID, whether moderation notices were suppressed during the
+ * save.
+ */
+function mukurtu_workflows_test_node_presave(NodeInterface $node): void {
+  if ($node->isNew()) {
+    return;
+  }
+  $state = \Drupal::state();
+  $saves = $state->get('mukurtu_workflows_test.suppressed', []);
+  $saves[$node->id()] = (bool) drupal_static('mukurtu_notifications_suppress_moderation_notices', FALSE);
+  $state->set('mukurtu_workflows_test.suppressed', $saves);
+}

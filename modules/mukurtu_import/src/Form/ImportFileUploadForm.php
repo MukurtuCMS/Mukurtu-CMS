@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Drupal\mukurtu_import\Form;
 
 use Drupal\Component\Utility\Environment;
-use Drupal\Component\Utility\Html;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\StringTranslation\ByteSizeMarkup;
 use Drupal\Core\Security\TrustedCallbackInterface;
@@ -131,8 +130,8 @@ class ImportFileUploadForm extends ImportBaseForm implements TrustedCallbackInte
   /**
    * Appends each file's import messages to its checkbox title.
    *
-   * The title is rendered as markup, but the messages are plain text that
-   * can quote CSV cells, so they are escaped here.
+   * The title is rendered as markup, so each message is filtered with
+   * formatImportMessage() first.
    *
    * @param array $element
    *   The managed file element, after processing.
@@ -142,7 +141,7 @@ class ImportFileUploadForm extends ImportBaseForm implements TrustedCallbackInte
   public static function appendFileMessages(array &$element, array $messages): void {
     foreach ($messages as $message) {
       if (isset($message['fid']) && isset($element["file_{$message['fid']}"])) {
-        $text = Html::escape((string) $message['message']);
+        $text = (string) static::formatImportMessage((string) $message['message']);
         $element["file_{$message['fid']}"]["selected"]["#title"] .= "<span class=\"import--error\">{$text}</span>";
       }
     }

@@ -1,0 +1,27 @@
+langcode: en
+status: false
+dependencies:
+  module:
+    - klaro
+id: cloudflare_turnstile
+label: 'Cloudflare Turnstile'
+description: 'Turnstile is a CAPTCHA system owned by Cloudflare, Inc.'
+default: true
+purposes:
+  - security
+cookies: {  }
+required: true
+opt_out: false
+only_once: false
+info_url: 'https://www.cloudflare.com/application-services/products/turnstile/'
+privacy_policy_url: 'https://www.cloudflare.com/privacypolicy/'
+javascripts:
+  - challenges.cloudflare.com/turnstile
+callback_code: ''
+on_init: ''
+on_accept: ''
+on_decline: ''
+wrapper_identifier:
+  - .cf-turnstile
+attachments: {  }
+weight: 0

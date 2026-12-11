@@ -1,5 +1,6 @@
 <?php
 
+use Drupal\Component\Utility\Html;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\FieldableEntityInterface;
 use Drupal\Core\Session\AccountInterface;
@@ -134,7 +135,7 @@ function mukurtu_drafts_preprocess_node(array &$variables): void {
     return;
   }
 
-  // Labels for every non-published moderation state that should display a banner.
+  // Labels for the shipped workflows' non-published moderation states.
   $banner_states = [
     'draft' => t('Draft'),
     'needs_review' => t('Awaiting Review'),
@@ -143,21 +144,31 @@ function mukurtu_drafts_preprocess_node(array &$variables): void {
   ];
 
   $state = $node->get('moderation_state')->value;
-  if (!isset($banner_states[$state])) {
-    return;
+  if (isset($banner_states[$state])) {
+    $label = $banner_states[$state];
+    $modifier = str_replace('_', '-', $state);
   }
-
-  $label = $banner_states[$state];
-  $modifier = str_replace('_', '-', $state);
+  else {
+    // A custom workflow's other unpublished states are review states. Show
+    // the state's own label, styled like Awaiting Review.
+    $workflow = \Drupal::service('content_moderation.moderation_information')->getWorkflowForEntity($node);
+    $type_plugin = $workflow ? $workflow->getTypePlugin() : NULL;
+    if (!$state || !$type_plugin || !$type_plugin->hasState($state) || $type_plugin->getState($state)->isPublishedState()) {
+      return;
+    }
+    // State labels are entered by site managers; escape before markup.
+    $label = Html::escape((string) $type_plugin->getState($state)->label());
+    $modifier = 'needs-review';
+  }
 
   // Content that arrived through mukurtu_submissions' public submission form
   // starts out with no Cultural Protocol and unverified data - reviewers
   // need that reminder throughout the whole pre-publish review lifecycle,
   // not just at the moment it first arrives, so this overrides the generic
   // state label for as long as an associated submission record exists
-  // rather than only for the initial 'draft' state.
-  $submission_states = ['draft', 'needs_review', 'revision_requested'];
-  if (in_array($state, $submission_states, TRUE)
+  // rather than only for the initial 'draft' state. That's every bannered
+  // state except Archived.
+  if ($state !== 'archived'
     && \Drupal::moduleHandler()->moduleExists('mukurtu_submissions')
     && mukurtu_submissions_get_submission_for_entity($node)) {
     $label = t('Submission');

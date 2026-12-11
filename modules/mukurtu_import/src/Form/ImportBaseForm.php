@@ -2,7 +2,10 @@
 
 namespace Drupal\mukurtu_import\Form;
 
+use Drupal\Component\Render\MarkupInterface;
+use Drupal\Component\Utility\Xss;
 use Drupal\Component\Uuid\UuidInterface;
+use Drupal\Core\Render\Markup;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Form\FormBase;
 use Drupal\Core\Form\FormStateInterface;
@@ -302,6 +305,23 @@ class ImportBaseForm extends FormBase {
     $new_config_entity = MukurtuImportStrategy::create(['uid' => $this->currentUser()->id()]);
     $this->setImportConfig($fid, $new_config_entity);
     return $new_config_entity;
+  }
+
+  /**
+   * Prepares a stored import message for display.
+   *
+   * Validation messages carry <em class="placeholder"> tags from their
+   * %placeholders, so those are kept. Every other tag is removed, since a
+   * message can quote CSV cell values.
+   *
+   * @param string $message
+   *   A message from getMessages().
+   *
+   * @return \Drupal\Component\Render\MarkupInterface
+   *   The message, safe to render as markup.
+   */
+  public static function formatImportMessage(string $message): MarkupInterface {
+    return Markup::create(Xss::filter($message, ['em']));
   }
 
   public function getMessages() {
