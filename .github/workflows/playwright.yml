@@ -317,7 +317,8 @@ jobs:
           API="https://api.tugboatqa.com/v3/previews/$TUGBOAT_MAIN_PREVIEW_ID"
 
           # Reads the preview into /tmp/base-preview.json and prints the HTTP
-          # status.
+          # status. On an error the file holds Tugboat's error page, not JSON,
+          # so nothing parses it unless the status is 200 (#2967).
           read_preview() {
             curl -s -o /tmp/base-preview.json -w "%{http_code}" -H "Authorization: Bearer $TUGBOAT_API_TOKEN" "$API" || echo "000"
           }
@@ -326,7 +327,7 @@ jobs:
           # checkout has one commit of history, so ask GitHub to compare.
           built_from_here() {
             local sha
-            sha=$(jq -r '.sha // empty' /tmp/base-preview.json)
+            sha=$(jq -r '.sha // empty' /tmp/base-preview.json 2>/dev/null || true)
             [ -n "$sha" ] || return 1
             [ "$sha" = "$TARGET_SHA" ] && return 0
             case "$(gh api "repos/$GITHUB_REPOSITORY/compare/$TARGET_SHA...$sha" --jq .status 2>/dev/null)" in
@@ -336,7 +337,10 @@ jobs:
           }
 
           STATUS=$(read_preview)
-          if [ "$STATUS" != "200" ]; then
+          # A 4xx means the preview ID or the token is wrong, which waiting
+          # won't fix. A 5xx or no answer is Tugboat being slow or down, often
+          # while it resumes a suspended preview: the loop below retries that.
+          if [[ "$STATUS" == 4* ]]; then
             echo "::warning::Tugboat API returned HTTP $STATUS for base preview $TUGBOAT_MAIN_PREVIEW_ID, so it can't be updated to this commit. Check TUGBOAT_MAIN_PREVIEW_ID and the TUGBOAT_API_TOKEN secret."
             exit 0
           fi
@@ -350,8 +354,16 @@ jobs:
           REFRESH_ASKED_AT=""
 
           while [ "$ELAPSED" -lt "$MAX_WAIT" ]; do
-            STATE=$(jq -r '.state // empty' /tmp/base-preview.json)
-            SHA=$(jq -r '.sha // empty' /tmp/base-preview.json)
+            if [ "$STATUS" != "200" ]; then
+              echo "Tugboat API returned HTTP $STATUS, retrying..."
+              sleep "$INTERVAL"
+              ELAPSED=$((ELAPSED + INTERVAL))
+              STATUS=$(read_preview)
+              continue
+            fi
+
+            STATE=$(jq -r '.state // empty' /tmp/base-preview.json 2>/dev/null || true)
+            SHA=$(jq -r '.sha // empty' /tmp/base-preview.json 2>/dev/null || true)
 
             if [ "$STATE" = "ready" ] && built_from_here; then
               echo "Base preview is ready, built from ${SHA:0:9}."
@@ -392,10 +404,14 @@ jobs:
             sleep "$INTERVAL"
             ELAPSED=$((ELAPSED + INTERVAL))
             STATUS=$(read_preview)
-            if [ "$STATUS" != "200" ]; then
-              echo "Tugboat API returned HTTP $STATUS, retrying..."
-            fi
           done
+
+          # Tugboat's API was still failing when time ran out. As when it can't
+          # be reached at the start, test whatever the preview serves.
+          if [ "$STATUS" != "200" ]; then
+            echo "::warning::Tugboat API was still returning HTTP $STATUS after ${MAX_WAIT}s, so the base preview can't be updated to this commit. The tests run against whatever it serves, which may be older code."
+            exit 0
+          fi
 
           echo "::error::The base preview wasn't built from ${TARGET_SHA:0:9} or later within ${MAX_WAIT}s."
           exit 1

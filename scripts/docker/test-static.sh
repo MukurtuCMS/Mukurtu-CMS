@@ -226,6 +226,12 @@ for needle in ("imagetools create", "attest-build-provenance"):
         errors.append(f"publish lacks {needle}")
 if "attest-sbom" not in yaml.dump(build):
     errors.append("build must attest an SBOM for each architecture's image")
+# A release waits for a reviewer, but only after it is built, tested and scanned: the
+# `release` environment is on the publish job, never on build.
+if "'release'" not in str(publish.get("environment", "")):
+    errors.append("publish must use the release environment")
+if "environment" in build:
+    errors.append("build must not use an environment: approval comes after the tests")
 if "needs" not in publish or "build" not in (publish["needs"] if isinstance(publish["needs"], list) else [publish["needs"]]):
     errors.append("publish must need the build job")
 

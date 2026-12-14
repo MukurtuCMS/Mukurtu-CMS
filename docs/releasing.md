@@ -84,7 +84,10 @@ them from drifting apart again.
 9. **The container image publishes itself.** Publishing the release starts
    `.github/workflows/docker-publish.yml`, which builds the image on both
    architectures, runs the test suite against it, scans it, and pushes it to
-   `ghcr.io/mukurtucms/mukurtu`. Check that the run succeeded. If the release was
+   `ghcr.io/mukurtucms/mukurtu`. When both architectures pass, the run waits for
+   approval: a member of the `mukurtu-cms-developers` team opens the run and
+   selects **Review deployments**, then **Approve and deploy**. Nothing is
+   published until then. Check that the run succeeded. If the release was
    created by a workflow using `GITHUB_TOKEN`, the event does not fire; run the
    workflow by hand with the tag in `ref` (leave `dev` unticked). If it stops at
    `composer audit`, see [If `composer audit` stops the
@@ -170,8 +173,9 @@ To release one:
    turned off (`gh release create 4.0.5-r1 --latest=false`, or untick it on the release
    page) and a title that starts with "Image-only". The Releases page then keeps pointing
    at the newest Mukurtu release. Say what changed, for example "No change to Mukurtu
-   4.0.5. Updates the base image to Alpine 3.24.3." The workflow tests, scans and pushes
-   it. `4.0`, `4` and `latest` move only if it is the newest in their scope, so a backport
+   4.0.5. Updates the base image to Alpine 3.24.3." The workflow tests and scans it, then
+   pushes it once a member of `mukurtu-cms-developers` approves the run (see step 9 of the
+   release steps). `4.0`, `4` and `latest` move only if it is the newest in their scope, so a backport
    (`4.0.4-r1` after `4.0.5`) never pulls `latest` backwards. `4.0.5` itself never changes.
 6. **Make sure the same fix is on `main`** (merging Dependabot's pull request does it),
    so the next Mukurtu release has it too.
