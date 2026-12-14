@@ -5,6 +5,7 @@ declare(strict_types = 1);
 namespace Drupal\mukurtu_import\Plugin\migrate\process;
 
 use Drupal\Core\Config\Entity\ConfigEntityInterface;
+use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\migrate\Attribute\MigrateProcess;
 use Drupal\migrate\MigrateException;
 use Drupal\migrate_plus\Plugin\migrate\process\EntityLookup;
@@ -14,6 +15,8 @@ use Drupal\migrate_plus\Plugin\migrate\process\EntityLookup;
  */
 #[MigrateProcess('mukurtu_entity_lookup')]
 class MukurtuEntityLookup extends EntityLookup {
+
+  use StringTranslationTrait;
 
   /**
    * Determine if a value is a valid entity ID for the user to reference.
@@ -44,7 +47,8 @@ class MukurtuEntityLookup extends EntityLookup {
     }
 
     // Below is basically a copy of migrate_plus EntityLookup::query but with
-    // a tweak to throw an exception when multiple query results are found.
+    // a tweak to throw an exception when multiple query results are found,
+    // or when none are.
     // Access checking is deferred to entity validation, specifically
     // ValidReferenceConstraintValidator, which grandfathers pre-existing
     // references the user cannot view while blocking new ones.
@@ -90,7 +94,7 @@ class MukurtuEntityLookup extends EntityLookup {
     }
 
     if (empty($results)) {
-      return NULL;
+      return $this->noMatch($value);
     }
 
     // Do a case-sensitive comparison only for strict operators.
@@ -105,6 +109,10 @@ class MukurtuEntityLookup extends EntityLookup {
       }
     }
 
+    if (empty($results)) {
+      return $this->noMatch($value);
+    }
+
     if ($multiple && !empty($this->destinationProperty)) {
       array_walk($results, function (&$value): void {
         $value = [$this->destinationProperty => $value];
@@ -112,6 +120,33 @@ class MukurtuEntityLookup extends EntityLookup {
     }
 
     return $multiple ? array_values($results) : reset($results);
+  }
+
+  /**
+   * Handles a lookup value that matched no entity.
+   *
+   * A blank value is not a reference, so it resolves to nothing. Any other
+   * value fails the row: returning NULL would drop the reference without
+   * telling the user, while the row still reported success.
+   *
+   * @param mixed $value
+   *   The value that was looked up.
+   *
+   * @return null
+   *   NULL, for a blank value.
+   *
+   * @throws \Drupal\migrate\MigrateException
+   *   When the value is not blank.
+   */
+  protected function noMatch($value) {
+    $values = array_filter((array) $value, fn ($item) => trim((string) $item) !== '');
+    if (!$values) {
+      return NULL;
+    }
+    throw new MigrateException((string) $this->t('No @type matches "@value". Check that the ID, UUID, or name is correct.', [
+      '@type' => $this->entityTypeManager->getDefinition($this->lookupEntityType)->getSingularLabel(),
+      '@value' => reset($values),
+    ]));
   }
 
 }

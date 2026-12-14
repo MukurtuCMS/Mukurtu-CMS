@@ -38,6 +38,13 @@ class ImportParagraphReferenceTest extends MukurtuImportTestBase {
     ]);
     $paragraph_type->save();
 
+    // A paragraph type that field_paragraphs does not accept.
+    ParagraphsType::create([
+      'id' => 'other_paragraph',
+      'label' => 'Other Paragraph',
+      'description' => '',
+    ])->save();
+
     $field_storage = FieldStorageConfig::create([
       'field_name' => 'field_paragraph_text',
       'entity_type' => 'paragraph',
@@ -135,6 +142,95 @@ class ImportParagraphReferenceTest extends MukurtuImportTestBase {
     // Testing ordering and existence.
     $this->assertEquals($this->paragraphs[2]->id(), $refs[0]->id());
     $this->assertEquals($this->paragraphs[0]->id(), $refs[1]->id());
+  }
+
+  /**
+   * Imports one paragraph reference cell onto the test node.
+   *
+   * @param string $cell
+   *   The Paragraphs cell.
+   */
+  protected function importParagraphCell(string $cell): void {
+    $import_file = $this->createCsvFile([
+      ['nid', 'Paragraphs'],
+      [$this->node->id(), $cell],
+    ]);
+    $this->importCsvFile($import_file, [
+      ['target' => 'nid', 'source' => 'nid'],
+      ['target' => 'field_paragraphs', 'source' => 'Paragraphs'],
+    ]);
+  }
+
+  /**
+   * Gets the paragraph IDs the test node references, freshly loaded.
+   *
+   * @return int[]
+   *   The referenced paragraph IDs, in field order.
+   */
+  protected function referencedParagraphIds(): array {
+    $storage = $this->entityTypeManager->getStorage('node');
+    $storage->resetCache([$this->node->id()]);
+    $node = $storage->load($this->node->id());
+    return array_map('intval', array_column($node->get('field_paragraphs')->getValue(), 'target_id'));
+  }
+
+  /**
+   * Gets the import's row messages.
+   *
+   * @return string[]
+   *   The messages.
+   */
+  protected function messages(): array {
+    return array_values(array_map(fn ($message) => (string) $message->message, iterator_to_array($this->lastMigration->getIdMap()->getMessages())));
+  }
+
+  /**
+   * A paragraph reference that matches nothing fails the row.
+   *
+   * Before, the reference was dropped and the row reported success.
+   */
+  public function testUnmatchedParagraphFailsRow(): void {
+    $this->node->set('field_paragraphs', [$this->paragraphs[1]]);
+    $this->node->save();
+    $kept = [(int) $this->paragraphs[1]->id()];
+
+    $unused_id = (string) ((int) $this->paragraphs[2]->id() + 100);
+    $unused_uuid = \Drupal::service('uuid')->generate();
+    $cases = [
+      'an unused ID' => [$unused_id, $unused_id],
+      'an unused UUID' => [$unused_uuid, $unused_uuid],
+      'a valid ID followed by an unused one' => ["{$this->paragraphs[0]->id()};$unused_id", $unused_id],
+      'an unused ID followed by a valid one' => ["$unused_id;{$this->paragraphs[0]->id()}", $unused_id],
+    ];
+    foreach ($cases as $case => [$cell, $bad_value]) {
+      $this->importParagraphCell($cell);
+      $this->assertSame([sprintf('No paragraph matches "%s". Check that the ID, UUID, or name is correct.', $bad_value)], $this->messages(), $case);
+      $this->assertSame($kept, $this->referencedParagraphIds(), "With $case, the node must keep its paragraphs.");
+    }
+  }
+
+  /**
+   * A paragraph of a type the field doesn't accept still fails validation.
+   */
+  public function testDisallowedParagraphTypeFailsRow(): void {
+    $other = Paragraph::create(['type' => 'other_paragraph']);
+    $other->save();
+
+    $this->importParagraphCell((string) $other->id());
+
+    $messages = $this->messages();
+    $this->assertCount(1, $messages);
+    $this->assertStringContainsString(sprintf('(paragraph: %s) cannot be referenced', $other->id()), $messages[0]);
+    $this->assertSame([], $this->referencedParagraphIds());
+  }
+
+  /**
+   * A blank cell is not a reference, so it imports without an error.
+   */
+  public function testBlankParagraphCellImports(): void {
+    $this->importParagraphCell('');
+
+    $this->assertSame([], $this->messages());
   }
 
 }

@@ -105,4 +105,29 @@ class ImportEntityReferenceTest extends MukurtuImportTestBase {
     $this->assertEquals($this->ref_nodes[1]->id(), $refs[2]->id());
   }
 
+  /**
+   * A title that matches no node fails the row, and nothing is saved.
+   */
+  public function testUnmatchedTitleFailsRow(): void {
+    $this->node->set('field_ref', [$this->ref_nodes[0]]);
+    $this->node->save();
+
+    $import_file = $this->createCsvFile([
+      ['nid', 'Refs'],
+      [$this->node->id(), 'Ref 1;Reff 2'],
+    ]);
+    $this->importCsvFile($import_file, [
+      ['target' => 'nid', 'source' => 'nid'],
+      ['target' => 'field_ref', 'source' => 'Refs'],
+    ]);
+
+    $messages = array_map(fn ($message) => (string) $message->message, iterator_to_array($this->lastMigration->getIdMap()->getMessages()));
+    $this->assertSame(['No content item matches "Reff 2". Check that the ID, UUID, or name is correct.'], array_values($messages));
+
+    $storage = $this->entityTypeManager->getStorage('node');
+    $storage->resetCache([$this->node->id()]);
+    $refs = $storage->load($this->node->id())->get('field_ref')->getValue();
+    $this->assertSame([(int) $this->ref_nodes[0]->id()], array_map('intval', array_column($refs, 'target_id')));
+  }
+
 }
