@@ -109,8 +109,8 @@ function mukurtu_bot_protection_update_40004() {
   if (!\Drupal::moduleHandler()->moduleExists('turnstile')) {
     return NULL;
   }
-  // A turnstile.settings object that existed before the turnstile module was
-  // installed keeps the installer from adding the module's defaults. Without
+  // When turnstile_update_8001() runs on a site with no turnstile.settings,
+  // it creates the object holding only five widget values. Without
   // turnstile_src, every page fails with a parse_url() TypeError.
   $path = \Drupal::service('extension.list.module')->getPath('turnstile');
   $defaults = (new FileStorage($path . '/config/install'))->read('turnstile.settings');

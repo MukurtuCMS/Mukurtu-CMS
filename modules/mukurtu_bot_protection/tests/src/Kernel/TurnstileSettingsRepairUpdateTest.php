@@ -61,6 +61,36 @@ class TurnstileSettingsRepairUpdateTest extends KernelTestBase {
   }
 
   /**
+   * Config left by turnstile_update_8001() alone is completed.
+   *
+   * This is the exact shape found on affected production sites.
+   */
+  public function testRepairsConfigCreatedByTurnstileUpdate8001(): void {
+    \Drupal::configFactory()->getEditable('turnstile.settings')
+      ->setData([
+        'widget' => [
+          'size' => 'auto',
+          'language' => 'auto',
+          'retry' => 'auto',
+          'retry_interval' => 8000,
+          'appearance' => 'auto',
+        ],
+      ])
+      ->save();
+
+    $this->assertNotNull(mukurtu_bot_protection_update_40004());
+
+    $config = $this->config('turnstile.settings');
+    $this->assertSame(self::DEFAULT_SRC, $config->get('turnstile_src'));
+    $this->assertSame('', $config->get('keys'));
+    $this->assertSame('auto', $config->get('widget.theme'));
+    $this->assertSame(0, $config->get('widget.tabindex'));
+    // Values the site already had are kept, even where they differ from the
+    // shipped defaults.
+    $this->assertSame('auto', $config->get('widget.size'));
+  }
+
+  /**
    * A missing config object is recreated from the defaults.
    */
   public function testRecreatesMissingConfig(): void {
