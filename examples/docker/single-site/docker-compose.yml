@@ -13,7 +13,7 @@ x-logging: &logging
 
 services:
   db:
-    image: mariadb:11.8
+    image: mariadb:13.1
     restart: unless-stopped
     logging: *logging
     # The settings Drupal asks of MariaDB/MySQL:
