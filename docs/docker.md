@@ -4,6 +4,15 @@ This is the reference for running the Mukurtu CMS container image: what it
 needs, every setting you can change, and how to operate it. For *how the image
 is built and why*, see [docker-build.md](docker-build.md).
 
+> **Preview.** The container image is new in 4.0.12-r1. It has passed its automated
+> tests and a full trial on a cloud server, but few sites run it yet, and the
+> examples and settings may change in later releases; the release notes will say
+> how. Security fixes for Drupal and Mukurtu reach the image only as new image
+> releases, and how quickly those are published isn't settled yet
+> ([#2618](https://github.com/MukurtuCMS/Mukurtu-CMS/issues/2618)). Not yet
+> tested: HTTPS with a real domain, mail through a real provider, and Solr. Keep
+> backups, and report problems in [GitHub issues](https://github.com/MukurtuCMS/Mukurtu-CMS/issues).
+
 - [Quick start](#quick-start)
 - [A production checklist](#a-production-checklist)
 - [Images and tags](#images-and-tags)
@@ -30,10 +39,10 @@ prints a version number. If it doesn't, install the plugin; see Docker's
 `docker.io` package doesn't include it; `apt-get install docker-compose-v2` adds it.
 
 The ready-to-run examples are in [`examples/docker/`](../examples/docker). Get the ones
-for the release you run, such as 4.0.9-r1:
+for the release you run, such as 4.0.12-r1:
 
 ```
-git clone --depth 1 --filter=blob:none --sparse --branch 4.0.9-r1 https://github.com/MukurtuCMS/Mukurtu-CMS.git mukurtu-docker
+git clone --depth 1 --filter=blob:none --sparse --branch 4.0.12-r1 https://github.com/MukurtuCMS/Mukurtu-CMS.git mukurtu-docker
 cd mukurtu-docker && git sparse-checkout set examples/docker
 ```
 
@@ -583,10 +592,10 @@ official one, with
 3. Build it on the exact Mukurtu version you run, and give it a name of your own:
 
    ```
-   docker build --build-arg MUKURTU_IMAGE=ghcr.io/mukurtucms/mukurtu:4.0.9-r1 -t my-mukurtu:4.0.9-r1 .
+   docker build --build-arg MUKURTU_IMAGE=ghcr.io/mukurtucms/mukurtu:4.0.12-r1 -t my-mukurtu:4.0.12-r1 .
    ```
 
-4. Set `MUKURTU_IMAGE=my-mukurtu:4.0.9-r1` in your example's `.env` (in the
+4. Set `MUKURTU_IMAGE=my-mukurtu:4.0.12-r1` in your example's `.env` (in the
    minimal example, change the `image:` line), and run `docker compose up -d`.
 5. Turn the modules on in **Extend**.
 
@@ -812,7 +821,7 @@ include Compose, which is why the second package is needed.
 **5. Get the example (on the droplet).**
 
 ```
-git clone --depth 1 --filter=blob:none --sparse --branch 4.0.9-r1 https://github.com/MukurtuCMS/Mukurtu-CMS.git mukurtu-docker
+git clone --depth 1 --filter=blob:none --sparse --branch 4.0.12-r1 https://github.com/MukurtuCMS/Mukurtu-CMS.git mukurtu-docker
 cd mukurtu-docker && git sparse-checkout set examples/docker
 cp -r examples/docker/single-site /opt/mukurtu
 cd /opt/mukurtu
@@ -843,7 +852,7 @@ nano .env
 
 Change two lines, and leave the rest as they are:
 
-- `MUKURTU_IMAGE=ghcr.io/mukurtucms/mukurtu:4.0.9-r1`, an exact version, so the site
+- `MUKURTU_IMAGE=ghcr.io/mukurtucms/mukurtu:4.0.12-r1`, an exact version, so the site
   only changes when you upgrade it.
 - `MUKURTU_ADMIN_EMAIL=`, your email address.
 
