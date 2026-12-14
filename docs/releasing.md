@@ -84,7 +84,10 @@ them from drifting apart again.
 9. **The container image publishes itself.** Publishing the release starts
    `.github/workflows/docker-publish.yml`, which builds the image on both
    architectures, runs the test suite against it, scans it, and pushes it to
-   `ghcr.io/mukurtucms/mukurtu`. Check that the run succeeded. If the release was
+   `ghcr.io/mukurtucms/mukurtu`. When both architectures pass, the run waits for
+   approval: a member of the `mukurtu-cms-developers` team opens the run and
+   selects **Review deployments**, then **Approve and deploy**. Nothing is
+   published until then. Check that the run succeeded. If the release was
    created by a workflow using `GITHUB_TOKEN`, the event does not fire; run the
    workflow by hand with the tag in `ref` (leave `dev` unticked). If it stops at
    `composer audit`, see [If `composer audit` stops the
