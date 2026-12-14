@@ -131,8 +131,9 @@ class MukurtuEntityLookup extends EntityLookup {
    * Handles a lookup value that matched no entity.
    *
    * A blank value is not a reference, so it resolves to nothing, as does any
-   * value when "skip_unmatched" is set. Otherwise the value fails the row: returning NULL would drop the reference without
-   * telling the user, while the row still reported success.
+   * value when "skip_unmatched" is set. Otherwise the value fails the row:
+   * returning NULL would drop the reference without telling the user, while
+   * the row still reported success.
    *
    * @param mixed $value
    *   The value that was looked up.
