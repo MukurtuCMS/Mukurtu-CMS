@@ -4,6 +4,7 @@ declare(strict_types = 1);
 
 namespace Drupal\mukurtu_import\Plugin\migrate\process;
 
+use Drupal\Component\Utility\Html;
 use Drupal\Core\Config\Entity\ConfigEntityInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\migrate\Attribute\MigrateProcess;
@@ -12,6 +13,10 @@ use Drupal\migrate_plus\Plugin\migrate\process\EntityLookup;
 
 /**
  * This plugin looks for existing entities.
+ *
+ * A value that matches no entity fails the row. Set "skip_unmatched" to TRUE
+ * to resolve it to nothing instead, for a caller that reports missing values
+ * itself, such as the bulk edit grid.
  */
 #[MigrateProcess('mukurtu_entity_lookup')]
 class MukurtuEntityLookup extends EntityLookup {
@@ -125,28 +130,29 @@ class MukurtuEntityLookup extends EntityLookup {
   /**
    * Handles a lookup value that matched no entity.
    *
-   * A blank value is not a reference, so it resolves to nothing. Any other
-   * value fails the row: returning NULL would drop the reference without
+   * A blank value is not a reference, so it resolves to nothing, as does any
+   * value when "skip_unmatched" is set. Otherwise the value fails the row: returning NULL would drop the reference without
    * telling the user, while the row still reported success.
    *
    * @param mixed $value
    *   The value that was looked up.
    *
    * @return null
-   *   NULL, for a blank value.
+   *   NULL, for a blank value or when "skip_unmatched" is set.
    *
    * @throws \Drupal\migrate\MigrateException
    *   When the value is not blank.
    */
   protected function noMatch($value) {
     $values = array_filter((array) $value, fn ($item) => trim((string) $item) !== '');
-    if (!$values) {
+    if (!$values || !empty($this->configuration['skip_unmatched'])) {
       return NULL;
     }
-    throw new MigrateException((string) $this->t('No @type matches "@value". Check that the ID, UUID, or name is correct.', [
+    // Row messages are escaped when shown, so decode what t() escaped.
+    throw new MigrateException(Html::decodeEntities((string) $this->t('No @type matches "@value". Check that the ID, UUID, or name is correct.', [
       '@type' => $this->entityTypeManager->getDefinition($this->lookupEntityType)->getSingularLabel(),
       '@value' => reset($values),
-    ]));
+    ])));
   }
 
 }

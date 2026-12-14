@@ -204,7 +204,7 @@ class ImportParagraphReferenceTest extends MukurtuImportTestBase {
     ];
     foreach ($cases as $case => [$cell, $bad_value]) {
       $this->importParagraphCell($cell);
-      $this->assertSame([sprintf('No paragraph matches "%s". Check that the ID, UUID, or name is correct.', $bad_value)], $this->messages(), $case);
+      $this->assertSame([sprintf('No Paragraph matches "%s". Check that the ID, UUID, or name is correct.', $bad_value)], $this->messages(), $case);
       $this->assertSame($kept, $this->referencedParagraphIds(), "With $case, the node must keep its paragraphs.");
     }
   }
@@ -220,7 +220,7 @@ class ImportParagraphReferenceTest extends MukurtuImportTestBase {
 
     $messages = $this->messages();
     $this->assertCount(1, $messages);
-    $this->assertStringContainsString(sprintf('(paragraph: %s) cannot be referenced', $other->id()), $messages[0]);
+    $this->assertStringContainsString(sprintf('(paragraph: %s) cannot be referenced', $other->id()), strip_tags($messages[0]));
     $this->assertSame([], $this->referencedParagraphIds());
   }
 

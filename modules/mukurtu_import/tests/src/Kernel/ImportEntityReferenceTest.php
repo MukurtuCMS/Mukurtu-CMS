@@ -114,7 +114,7 @@ class ImportEntityReferenceTest extends MukurtuImportTestBase {
 
     $import_file = $this->createCsvFile([
       ['nid', 'Refs'],
-      [$this->node->id(), 'Ref 1;Reff 2'],
+      [$this->node->id(), "Ref 1;Tom's Ref"],
     ]);
     $this->importCsvFile($import_file, [
       ['target' => 'nid', 'source' => 'nid'],
@@ -122,7 +122,7 @@ class ImportEntityReferenceTest extends MukurtuImportTestBase {
     ]);
 
     $messages = array_map(fn ($message) => (string) $message->message, iterator_to_array($this->lastMigration->getIdMap()->getMessages()));
-    $this->assertSame(['No content item matches "Reff 2". Check that the ID, UUID, or name is correct.'], array_values($messages));
+    $this->assertSame(['No content item matches "Tom\'s Ref". Check that the ID, UUID, or name is correct.'], array_values($messages));
 
     $storage = $this->entityTypeManager->getStorage('node');
     $storage->resetCache([$this->node->id()]);
