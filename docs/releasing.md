@@ -182,8 +182,8 @@ To release one:
   team checks each publish run, merges Dependabot's `docker` pull requests, and
   publishes an [image revision](#releasing-an-image-revision) when the advisory
   watch (`.github/workflows/docker-watch.yml`) opens an issue.
-- **Response time:** to be decided in #2618. Proposed: an image revision within 2
-  days for a critical advisory.
+- **Release schedule:** a feature release every month, and security releases as
+  needed. Each release publishes a new image.
 
 Sites running the image can't update Drupal themselves, because the code is
 read-only. Until a revision is published, they stay exposed.
