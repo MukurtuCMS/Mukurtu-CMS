@@ -306,6 +306,7 @@ jobs:
         env:
           TUGBOAT_API_TOKEN: ${{ secrets.TUGBOAT_API_TOKEN }}
           TUGBOAT_MAIN_PREVIEW_ID: ${{ vars.TUGBOAT_MAIN_PREVIEW_ID }}
+          TUGBOAT_MAIN_URL: ${{ vars.TUGBOAT_MAIN_URL }}
           TARGET_SHA: ${{ github.sha }}
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -352,6 +353,8 @@ jobs:
           # When the last refresh was asked for, while Tugboat may still show
           # the preview as ready on the old commit; empty once it has started.
           REFRESH_ASKED_AT=""
+          # When the suspended preview was last asked to wake up.
+          WOKEN_AT=""
 
           while [ "$ELAPSED" -lt "$MAX_WAIT" ]; do
             if [ "$STATUS" != "200" ]; then
@@ -397,6 +400,14 @@ jobs:
               REFRESHES=$((REFRESHES + 1))
               REFRESH_ASKED_AT=$ELAPSED
               echo "Refreshing the base preview, built from ${SHA:0:9}, to ${TARGET_SHA:0:9}..."
+            elif [ "$STATE" = "suspended" ] && [ -n "${TUGBOAT_MAIN_URL:-}" ] \
+              && { [ -z "$WOKEN_AT" ] || [ $((ELAPSED - WOKEN_AT)) -ge 300 ]; }; then
+              # Tugboat suspends a preview nobody has visited for a while, and
+              # only a request to the preview wakes it: waiting alone never
+              # does. Ask again every 5 minutes while it stays suspended.
+              echo "Base preview is suspended, waking it up..."
+              curl -s -o /dev/null --max-time 60 "$TUGBOAT_MAIN_URL" || true
+              WOKEN_AT=$ELAPSED
             else
               echo "Base preview is ${STATE:-in an unknown state}, waiting..."
             fi
