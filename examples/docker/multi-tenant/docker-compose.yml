@@ -82,7 +82,7 @@ services:
     networks: [proxy]
 
   db:
-    image: mariadb:11.8
+    image: mariadb:13.1
     restart: unless-stopped
     logging: *logging
     command:
