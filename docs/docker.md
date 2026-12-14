@@ -528,6 +528,19 @@ ERROR: the site has modules or themes turned on whose code isn't in the containe
 Put the code back and start the container again. To remove a module for good,
 uninstall it in Drupal first, then delete its code.
 
+Drupal also reads the `.info.yml` file of every module and theme it finds, including
+ones that aren't turned on. If it can't read one, for example because the `type:` line
+is missing, the container stops before it changes anything, and the log gives Drupal's
+reason and the file:
+
+```
+ERROR: Drupal can't read these modules' or themes' .info.yml files, so the site can't start: Missing required keys (type) in modules/custom/my_module/my_module.info.yml. Nothing was changed. Fix or remove each file (see "Adding modules and themes" in docs/docker.md), then start the container again.
+```
+
+The path is the one inside the site: `modules/custom` is the `custom/modules` folder
+next to `docker-compose.yml`, and `themes/custom` is `custom/themes`. Fix the file, or
+remove the module or theme, and start the container again.
+
 ### Custom folders
 
 Each Compose example has a `custom` folder that is mounted, read-only, into the site:
@@ -958,6 +971,7 @@ warmed, request the home page once after starting.
 | `ERROR: database <name> contains tables but not a complete Drupal installation` | The container refuses to install over unknown data. Empty the database, or restore a backup. |
 | `ERROR: MUKURTU_ADMIN_PASSWORD is required` | The database is empty and `MUKURTU_AUTO_INSTALL` is `true`; give the first administrator a password, or set `MUKURTU_AUTO_INSTALL=false`. |
 | `ERROR: the site has modules or themes turned on whose code isn't in the container` | Put the code back in the custom folders or the site image. See [Adding modules and themes](#adding-modules-and-themes). |
+| `ERROR: Drupal can't read these modules' or themes' .info.yml files` | A module's or theme's `.info.yml` file is incomplete or isn't valid YAML. The message names each file. Fix it or remove the module. See [Adding modules and themes](#adding-modules-and-themes). |
 | `ERROR: <path> is not writable by uid 1000` | A volume or `MUKURTU_FILE_TEMP_PATH` cannot be written. See [Volumes and permissions](#volumes-and-permissions). |
 | `WARNING: MUKURTU_SMTP_HOST is not set` | The site cannot send mail. See [Mail](#mail). |
 | The first page after a start takes several seconds and the log warns about `max_children` | Normal on a cold start; see [Reading the start-up log](#reading-the-start-up-log). |

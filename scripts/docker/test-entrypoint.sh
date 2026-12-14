@@ -390,6 +390,23 @@ assert_not_contains "$out" "module hello_site" "a module the profile lists as re
 assert_contains "$out" "theme hello_theme" "the other missing theme still stops it"
 docker rmi -f "$REMOVED_IMAGE" >/dev/null 2>&1
 
+# A module that isn't turned on, but whose .info.yml Drupal can't read (no type: line,
+# #2735), stops the start before the database is touched, naming the file. One inside a
+# tests folder doesn't, because Drupal doesn't read it either.
+mkdir -p "$EXT/modules/broken_info" "$EXT/modules/hello_site/tests/modules/test_only"
+printf 'name: Broken info\ncore_version_requirement: ^11\n' > "$EXT/modules/broken_info/broken_info.info.yml"
+printf 'name: Test only\n' > "$EXT/modules/hello_site/tests/modules/test_only/test_only.info.yml"
+chmod -R a+rX "$EXT"
+out="$(run_to_exit "$FULL" "${COMMON_ENV[@]}" "${SITE_VOLUMES[@]}" "${MOUNTS[@]}")"
+[[ "$out" =~ ^EXIT=[1-9][0-9]* ]] && pass "broken .info.yml: the container stops with an error" || fail "broken .info.yml: the container stops with an error (got ${out%%$'\n'*})"
+assert_contains "$out" "Missing required keys (type) in modules/custom/broken_info/broken_info.info.yml" "broken .info.yml: the message gives Drupal's reason and the file"
+assert_not_contains "$out" "test_only" "broken .info.yml: a file in a tests folder is left out, as Drupal leaves it out"
+assert_contains "$out" "Nothing was changed" "broken .info.yml: the message says nothing was changed"
+assert_not_contains "$out" "waiting for the database" "broken .info.yml: it stops before the database"
+assert_eq "$extension_before" "$(sql "select data from config where name='core.extension'")" "broken .info.yml: the enabled modules and themes are unchanged"
+assert_eq "$updates_before" "$(sql "select count(*) from key_value where collection='system.schema'")" "broken .info.yml: the schema records are unchanged"
+rm -rf "$EXT/modules/broken_info" "$EXT/modules/hello_site/tests"
+
 if ext_up "${MOUNTS[@]}"; then pass "with the code back, the site starts again"; else fail "with the code back, the site starts again"; docker logs "$EXT_SITE" 2>&1 | tail -20; fi
 assert_eq "200" "$(ext_code /hello-site)" "with the code back, the custom module's page works again"
 docker rm -f "$EXT_SITE" >/dev/null
