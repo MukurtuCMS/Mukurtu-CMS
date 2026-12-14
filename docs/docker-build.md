@@ -411,6 +411,9 @@ modules at build time (the template ships no lock file), so two builds of one ta
 different module versions. The temporary `build-*` tags stay in the registry; they are not
 release tags and need no attention.
 
+**Approval.** For a release, the last job waits for approval from the `mukurtu-cms-developers` team
+(the `release` environment, which only release tags and `main` may use). Development images skip it.
+
 ### Development images
 
 To try the image before a release, run the workflow by hand with `dev` ticked and `ref` set to a

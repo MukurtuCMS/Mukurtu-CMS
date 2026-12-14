@@ -7,7 +7,8 @@ name: Publish Docker image
 # Each architecture is built natively, on a runner of that architecture. The image
 # that is pushed is the image that was tested and scanned: the job builds it, runs the
 # whole test suite against it, scans it, and only then pushes that same image. A last
-# job joins the two images into one multi-architecture tag.
+# job joins the two images into one multi-architecture tag; for a release, it waits for a
+# reviewer's approval first (the `release` environment).
 #
 #  - release published: build that release.
 #  - workflow_dispatch: build a named release tag by hand (use this if the release was
@@ -256,6 +257,12 @@ jobs:
     name: Publish the multi-architecture tags
     needs: [resolve, build]
     runs-on: ubuntu-26.04
+    # A release image waits here, after both architectures are built, tested and scanned,
+    # until a reviewer approves it: the `release` environment requires one, and only
+    # release tags and `main` may use it (repository settings, #2753). Development images
+    # (`edge`, `4.x-dev-<commit>`, never a release tag) skip it, so the weekly
+    # docker-edge.yml run needs nobody.
+    environment: ${{ needs.resolve.outputs.kind != 'dev' && 'release' || '' }}
     timeout-minutes: 15
     permissions:
       contents: read
