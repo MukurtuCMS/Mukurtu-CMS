@@ -173,8 +173,9 @@ To release one:
    turned off (`gh release create 4.0.5-r1 --latest=false`, or untick it on the release
    page) and a title that starts with "Image-only". The Releases page then keeps pointing
    at the newest Mukurtu release. Say what changed, for example "No change to Mukurtu
-   4.0.5. Updates the base image to Alpine 3.24.3." The workflow tests, scans and pushes
-   it. `4.0`, `4` and `latest` move only if it is the newest in their scope, so a backport
+   4.0.5. Updates the base image to Alpine 3.24.3." The workflow tests and scans it, then
+   pushes it once a member of `mukurtu-cms-developers` approves the run (see step 9 of the
+   release steps). `4.0`, `4` and `latest` move only if it is the newest in their scope, so a backport
    (`4.0.4-r1` after `4.0.5`) never pulls `latest` backwards. `4.0.5` itself never changes.
 6. **Make sure the same fix is on `main`** (merging Dependabot's pull request does it),
    so the next Mukurtu release has it too.
