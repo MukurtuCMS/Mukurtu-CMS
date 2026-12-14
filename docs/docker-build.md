@@ -27,6 +27,10 @@ is pinned or explicit.
   guarantees which bytes were used. Dependabot's `docker` ecosystem reads these lines and
   proposes updates as pull requests. To refresh one by hand, pull the new tag and copy
   `docker image inspect <image> --format '{{index .RepoDigests 0}}'` into the `FROM` line.
+  The `php-base` stage then runs `apk upgrade`, because the official PHP image is rebuilt only
+  now and then and its Alpine packages can lag security fixes Alpine has already published.
+  So two builds of the same `Dockerfile` can differ in those packages; the SBOM records the
+  exact versions in each image.
 
 Build arguments decide what is *inside* the image. The running container is configured by
 `MUKURTU_*` environment variables (see [docker.md](docker.md)).

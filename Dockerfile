@@ -12,18 +12,21 @@
 #
 # The base images are pinned by version and digest in the FROM lines so that
 # Dependabot can update them and a rebuild of the same tag starts from the same
-# bytes.
+# bytes. The php-base stage then applies Alpine's security updates on top.
 
 # ---------------------------------------------------------------------------
 # php-base: PHP with the extensions Drupal and Mukurtu need. Shared by `build`
 # (so Composer resolves against the real platform instead of ignoring it) and
 # by `runtime`, so the extensions are compiled once.
 # ---------------------------------------------------------------------------
-FROM php:8.4.26-fpm-alpine3.24@sha256:78cd8de9970a9cd6ff4d98860a94eb5bf37dd2d5776b4785562dbfad01c29d5a AS php-base
+FROM php:8.4.28-fpm-alpine3.24@sha256:c0e41e0c856bf97b2e749f40a804031ce938d0d496c4c7d91ad416d993172826 AS php-base
 
-# Runtime libraries stay; the -dev packages and compilers are removed in the
-# same layer so they never reach the image.
+# Alpine's security updates first: the official PHP image is rebuilt only now and
+# then, so its packages (OpenSSL, curl, musl, ...) can lag fixes Alpine has already
+# published, and the Trivy gate rejects the image. Runtime libraries stay; the -dev
+# packages and compilers are removed in the same layer so they never reach the image.
 RUN set -eux; \
+    apk upgrade --no-cache; \
     apk add --no-cache \
       freetype \
       icu-libs \
