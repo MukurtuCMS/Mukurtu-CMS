@@ -272,10 +272,12 @@ jobs:
     environment: ${{ needs.resolve.outputs.kind != 'dev' && 'release' || 'edge' }}
     timeout-minutes: 15
     # No packages permission: this job writes to the registry as mukurtu-release-bot.
+    # artifact-metadata lets the attest actions record where each attestation is stored.
     permissions:
       contents: read
       id-token: write
       attestations: write
+      artifact-metadata: write
     steps:
       - name: Checkout
         uses: actions/checkout@v7
