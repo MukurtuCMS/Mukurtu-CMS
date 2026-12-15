@@ -58,6 +58,7 @@ class ImportFieldDescriptionListForm extends ImportBaseForm {
       // (see MukurtuImportStrategy::toDefinition()).
       $parent_description = $this->t("Export only. Shows which item this paragraph is on. It's ignored on import: to add a paragraph to an item, list it in that item's own paragraph column.");
       $field_description_overrides += array_fill_keys(MukurtuImportStrategy::PARAGRAPH_PARENT_FIELDS, $parent_description);
+      $field_format_overrides += array_fill_keys(MukurtuImportStrategy::PARAGRAPH_PARENT_FIELDS, $this->t('Ignored on import.'));
     }
     elseif ($entity_type === 'user') {
       $field_description_overrides = [

@@ -364,6 +364,7 @@ class ImportParagraphSnagsTest extends MukurtuImportTestBase {
     foreach (['parent_id', 'parent_type', 'parent_field_name'] as $field_name) {
       $this->assertArrayHasKey($field_name, $options);
       $this->assertSame("Export only. Shows which item this paragraph is on. It's ignored on import: to add a paragraph to an item, list it in that item's own paragraph column.", (string) $options[$field_name]['description']);
+      $this->assertSame('Ignored on import.', (string) $options[$field_name]['format']);
     }
     $this->assertStringContainsString('give each new paragraph a UUID here', (string) $form['paragraph_note']['#markup']);
 
