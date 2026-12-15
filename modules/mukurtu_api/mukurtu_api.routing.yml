@@ -7,3 +7,6 @@ mukurtu_api.site_manifest:
     # Public on purpose: an app needs the site's name, logo and languages to
     # draw its sign-in screen before anyone has signed in.
     _access: 'TRUE'
+
+route_callbacks:
+  - '\Drupal\mukurtu_api\Routing\ItemRoutes::routes'
