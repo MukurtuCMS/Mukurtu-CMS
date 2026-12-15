@@ -78,10 +78,25 @@ class ImportBatchExecutable extends MigrateBatchExecutable {
    */
   protected function batchFromDefinitionOperations(array $migration_definitons, string $operation, array $options = []): array {
     $operations = [];
+    $attach = NULL;
     foreach ($migration_definitons as $migration_definition) {
       $operations[] = [
         sprintf('%s::%s', self::class, 'batchProcessImportDefinition'),
         [$migration_definition, $options],
+      ];
+      if (($migration_definition['mukurtu_import_entity_type_id'] ?? NULL) === 'paragraph' && isset($migration_definition['mukurtu_import_id'])) {
+        $attach = [
+          (string) $migration_definition['mukurtu_import_id'],
+          (string) ($migration_definition['mukurtu_import_message'] ?? ''),
+        ];
+      }
+    }
+    // Paragraphs are added to the items their Parent ID names only after
+    // every sheet has run. See ParagraphParentAttacher.
+    if ($operations && $attach) {
+      $operations[] = [
+        sprintf('%s::%s', self::class, 'batchAttachParagraphs'),
+        $attach,
       ];
     }
     return $operations;
@@ -274,6 +289,46 @@ class ImportBatchExecutable extends MigrateBatchExecutable {
         ]);
       }
     }
+  }
+
+  /**
+   * Batch callback that adds imported paragraphs to their parents.
+   *
+   * Runs after every sheet. A paragraph that couldn't be added fails its own
+   * row in its sheet's results, and a new one is deleted again.
+   *
+   * @param string $import_id
+   *   The import the paragraphs were recorded under.
+   * @param string $revision_message
+   *   The import's revision log message.
+   * @param array $context
+   *   The batch context.
+   */
+  public static function batchAttachParagraphs(string $import_id, string $revision_message, &$context): void {
+    $failures = \Drupal::service('mukurtu_import.paragraph_parent_attacher')
+      ->attachDeferred($import_id, $revision_message, \Drupal::currentUser());
+    foreach ($failures as $failure) {
+      $migration_id = $failure['migration_id'];
+      if (!isset($context['results'][$migration_id]['@numitems'])) {
+        continue;
+      }
+      $result = &$context['results'][$migration_id];
+      $result['messages'][] = (object) [
+        'message' => $failure['message'],
+        'src__record_number' => $failure['record_number'],
+      ];
+      $result['@failures']++;
+      // The row was counted when its paragraph was saved.
+      foreach ($result['row_details'] as $index => $detail) {
+        if ($detail['entity_type_id'] === 'paragraph' && $detail['entity_id'] === (string) $failure['paragraph_id']) {
+          $result['@' . $detail['status']] = max(0, $result['@' . $detail['status']] - 1);
+          unset($result['row_details'][$index]);
+        }
+      }
+      $result['row_details'] = array_values($result['row_details']);
+      unset($result);
+    }
+    $context['finished'] = 1;
   }
 
   /**
