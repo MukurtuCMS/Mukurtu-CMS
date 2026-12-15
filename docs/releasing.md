@@ -182,10 +182,15 @@ To release one:
 
 ## Who looks after the image
 
-- **Owner:** the Mukurtu CMS development team, who maintain this repository. The
-  team checks each publish run, merges Dependabot's `docker` pull requests, and
-  publishes an [image revision](#releasing-an-image-revision) when the advisory
-  watch (`.github/workflows/docker-watch.yml`) opens an issue.
+- **Owner:** Michael Wynne (`michael-wynne-wsu` on GitHub). The owner checks each
+  publish run, merges Dependabot's `docker` pull requests, and publishes an [image
+  revision](#releasing-an-image-revision) when the advisory watch
+  (`.github/workflows/docker-watch.yml`) opens an issue. The watch assigns its issues
+  to the owner. When the owner is away, the `mukurtu-cms-developers` team covers.
+- **Response time:** a new image within 3 business days of a high or critical
+  advisory. The time starts when the advisory watch opens its issue, or when Drupal
+  announces a Critical or Highly critical advisory for code Mukurtu uses, whichever is
+  first. Lower-severity fixes ship with the next monthly release.
 - **Release schedule:** a feature release every month, and security releases as
   needed. Each release publishes a new image.
 
