@@ -136,6 +136,13 @@ class ImportFieldDescriptionListForm extends ImportBaseForm {
       '#markup' => '<p>' . $this->t('At least one of the following must be mapped to uniquely identify each row: ID, UUID, or a unique field such as the title or name below. If none are mapped, every imported row will be treated as new content.') . '</p>',
     ];
 
+    // A paragraph sheet can't attach its paragraphs by itself (see #2975).
+    if ($entity_type === 'paragraph') {
+      $form['paragraph_note'] = [
+        '#markup' => '<p>' . $this->t("A paragraph appears on an item only when the item's own paragraph column lists it. To add new paragraphs, import this sheet with the item's sheet: give each new paragraph a UUID here, and list those UUIDs in the item's paragraph column, along with the paragraphs it already has.") . '</p>',
+      ];
+    }
+
     $table_header = [
       'label' => ['data' => $this->t('Field'), 'scope' => 'col'],
       'description' => ['data' => $this->t('Field Description'), 'scope' => 'col'],

@@ -332,7 +332,7 @@ class ImportParagraphSnagsTest extends MukurtuImportTestBase {
   }
 
   /**
-   * The field reference page says the parent columns are export only.
+   * The field reference page explains how paragraphs attach.
    */
   public function testParentColumnDescriptions(): void {
     $form = ImportFieldDescriptionListForm::create($this->container)->buildForm([], new FormState(), 'paragraph', 'simple_paragraph');
@@ -341,6 +341,15 @@ class ImportParagraphSnagsTest extends MukurtuImportTestBase {
       $this->assertArrayHasKey($field_name, $options);
       $this->assertSame("Export only. Shows which item this paragraph is on. It's ignored on import: to add a paragraph to an item, list it in that item's own paragraph column.", (string) $options[$field_name]['description']);
     }
+    $this->assertStringContainsString('give each new paragraph a UUID here', (string) $form['paragraph_note']['#markup']);
+
+    // Only paragraph pages get the note.
+    $form = ImportFieldDescriptionListForm::create($this->container)->buildForm([], new FormState(), 'node', 'protocol_aware_content');
+    $this->assertArrayNotHasKey('paragraph_note', $form);
+
+    // An item's paragraph column explains that it replaces the list.
+    $options = ($form['table_required']['#options'] ?? []) + ($form['table_optional']['#options'] ?? []);
+    $this->assertStringContainsString('This replaces the item\'s paragraphs', (string) $options['field_paragraphs']['format']);
   }
 
 }
