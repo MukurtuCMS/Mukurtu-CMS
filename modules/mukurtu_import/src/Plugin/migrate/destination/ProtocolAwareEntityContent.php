@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\mukurtu_import\Plugin\migrate\destination;
 
 use Drupal\Component\Datetime\TimeInterface;
+use Drupal\Component\Utility\Html;
 use Drupal\Component\Uuid\Uuid;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Entity\EntityChangedInterface;
@@ -183,6 +184,9 @@ class ProtocolAwareEntityContent extends EntityContentBase {
       throw new MigrateException('Unable to get entity');
     }
     assert($entity instanceof ContentEntityInterface);
+    if (!empty($this->configuration['csv_import'])) {
+      $this->assertIdExists($entity, $row);
+    }
     $this->applyRoles($entity, $role_updates);
 
     // A new entity with no mapped/available "created" value is left with an
@@ -233,6 +237,10 @@ class ProtocolAwareEntityContent extends EntityContentBase {
       }
 
       $this->assertCanApplyAddedProtocols($entity, $was_new);
+    }
+
+    if (!empty($this->configuration['csv_import'])) {
+      $this->assertParagraphsNotOnOtherItems($entity);
     }
 
     if ($this->isEntityValidationRequired($entity)) {
@@ -757,6 +765,107 @@ class ProtocolAwareEntityContent extends EntityContentBase {
       }
       $container->save();
     }
+  }
+
+  /**
+   * Fails a row whose ID column names an item that doesn't exist.
+   *
+   * Core would create a new item with that ID. In a CSV import, an ID only
+   * ever means an existing item, and a new one leaves the column blank, so a
+   * mistyped ID can't create an item or take an ID meant for another one.
+   *
+   * @param \Drupal\Core\Entity\ContentEntityInterface $entity
+   *   The row's entity.
+   * @param \Drupal\migrate\Row $row
+   *   The row.
+   *
+   * @throws \Drupal\migrate\MigrateException
+   */
+  protected function assertIdExists(ContentEntityInterface $entity, Row $row): void {
+    if (!$entity->isNew()) {
+      return;
+    }
+    $id = trim((string) $row->getDestinationProperty($this->getKey('id')));
+    if ($id === '') {
+      return;
+    }
+    // Row messages are escaped when shown, so decode what t() escaped.
+    throw new MigrateException(Html::decodeEntities((string) $this->t('No @type matches the ID "@id". Check that the ID is correct, or leave it blank to add a new @type.', [
+      '@type' => $entity->getEntityType()->getSingularLabel(),
+      '@id' => $id,
+    ])));
+  }
+
+  /**
+   * Fails a row that would put another item's paragraph on this one.
+   *
+   * A paragraph belongs to one item. Listing one that's already on another
+   * item, or in another field of this one, would make both show it, and an
+   * edit to it on either would change the other. A paragraph whose recorded
+   * parent no longer lists it, or no longer exists, is free to use.
+   *
+   * @param \Drupal\Core\Entity\ContentEntityInterface $entity
+   *   The row's entity, before it's saved.
+   *
+   * @throws \Drupal\migrate\MigrateException
+   */
+  protected function assertParagraphsNotOnOtherItems(ContentEntityInterface $entity): void {
+    $paragraph_storage = NULL;
+    foreach ($entity->getFieldDefinitions() as $field_name => $definition) {
+      if ($definition->getType() !== 'entity_reference_revisions' || $definition->getSetting('target_type') !== 'paragraph') {
+        continue;
+      }
+      $ids = array_filter(array_column($entity->get($field_name)->getValue(), 'target_id'));
+      if (!$ids) {
+        continue;
+      }
+      $paragraph_storage ??= $this->entityTypeManager->getStorage('paragraph');
+      foreach ($paragraph_storage->loadMultiple($ids) as $paragraph) {
+        if (!$this->isOnOtherItem($paragraph, $entity, $field_name)) {
+          continue;
+        }
+        throw new MigrateException(Html::decodeEntities((string) $this->t('Paragraph "@id" is already on another item, and a paragraph can only be on one. To reuse its content, import it as a new paragraph.', [
+          '@id' => $paragraph->id(),
+        ])));
+      }
+    }
+  }
+
+  /**
+   * Returns whether a paragraph is on an item other than this field's.
+   *
+   * @param \Drupal\Core\Entity\EntityInterface $paragraph
+   *   The paragraph.
+   * @param \Drupal\Core\Entity\ContentEntityInterface $entity
+   *   The item the row is saving.
+   * @param string $field_name
+   *   The field on that item that lists the paragraph.
+   */
+  protected function isOnOtherItem(EntityInterface $paragraph, ContentEntityInterface $entity, string $field_name): bool {
+    $parent_type = $paragraph->get('parent_type')->value;
+    $parent_id = $paragraph->get('parent_id')->value;
+    $parent_field = $paragraph->get('parent_field_name')->value;
+    if (!$parent_type || !$parent_id || !$parent_field) {
+      return FALSE;
+    }
+    if (!$entity->isNew() && $parent_type === $entity->getEntityTypeId() && (string) $parent_id === (string) $entity->id() && $parent_field === $field_name) {
+      return FALSE;
+    }
+    if (!$this->entityTypeManager->hasDefinition($parent_type)) {
+      return FALSE;
+    }
+    $parent = $this->entityTypeManager->getStorage($parent_type)->load($parent_id);
+    if (!$parent instanceof ContentEntityInterface || !$parent->hasField($parent_field)) {
+      return FALSE;
+    }
+    // Only a parent that still lists the paragraph holds it.
+    foreach ($parent->getTranslationLanguages() as $langcode => $language) {
+      $ids = array_column($parent->getTranslation($langcode)->get($parent_field)->getValue(), 'target_id');
+      if (in_array((string) $paragraph->id(), array_map('strval', $ids), TRUE)) {
+        return TRUE;
+      }
+    }
+    return FALSE;
   }
 
   /**

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\mukurtu_import\Form;
 
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\mukurtu_import\Entity\MukurtuImportStrategy;
 use Symfony\Component\HttpFoundation\Response;
 
 class ImportFieldDescriptionListForm extends ImportBaseForm {
@@ -51,6 +52,12 @@ class ImportFieldDescriptionListForm extends ImportBaseForm {
         'uuid'        => $this->t('Unique identifier usually assigned by the system.'),
         'weight'      => $this->t('Not usually used as most sites will default to alphabetical ordering. The weight of this term in relation to other terms in the taxonomy.'),
       ];
+    }
+    elseif ($entity_type === 'paragraph') {
+      // Exports include a paragraph's parent fields, but imports ignore them
+      // (see MukurtuImportStrategy::toDefinition()).
+      $parent_description = $this->t("Export only. Shows which item this paragraph is on. It's ignored on import: to add a paragraph to an item, list it in that item's own paragraph column.");
+      $field_description_overrides += array_fill_keys(MukurtuImportStrategy::PARAGRAPH_PARENT_FIELDS, $parent_description);
     }
     elseif ($entity_type === 'user') {
       $field_description_overrides = [
