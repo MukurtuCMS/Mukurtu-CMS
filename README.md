@@ -25,7 +25,8 @@ To learn more about Mukurtu CMS and the larger Mukurtu community, visit [mukurtu
 > examples and settings may change in later releases; the release notes will say
 > how. Mukurtu publishes feature updates monthly, each with a new image, and aims to
 > publish a new image within 3 business days of a high or critical security advisory.
-> A site gets those fixes only when you upgrade it to the new image. Not yet tested: HTTPS with a real domain, and mail through a real provider.
+> A site gets those fixes only when you upgrade it to the new image. Not yet tested:
+> HTTPS with a real domain, and mail through a real provider.
 > Keep backups, and report problems in [GitHub issues](https://github.com/MukurtuCMS/Mukurtu-CMS/issues).
 
 A ready-to-run container image is published to the GitHub Container Registry when

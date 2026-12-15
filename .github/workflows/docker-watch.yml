@@ -98,8 +98,12 @@ jobs:
           number="$(gh issue list --repo "$REPO" --state open --search "\"$title\" in:title" \
             --json number,title --jq "map(select(.title == \"$title\")) | .[0].number // empty")"
           if [[ -z "$number" ]]; then
-            gh issue create --repo "$REPO" --title "$title" --label "packaging and deployment" --assignee "$OWNER" --body-file report.md
+            url="$(gh issue create --repo "$REPO" --title "$title" --label "packaging and deployment" --body-file report.md)"
+            number="${url##*/}"
           elif [[ "$(gh issue view "$number" --repo "$REPO" --json body --jq .body)" != "$(cat report.md)" ]]; then
             gh issue edit "$number" --repo "$REPO" --body-file report.md
             gh issue comment "$number" --repo "$REPO" --body "The findings changed. The description above is up to date."
           fi
+          # Assigning is separate, so the issue still opens if the owner can't be assigned.
+          gh issue edit "$number" --repo "$REPO" --add-assignee "$OWNER" \
+            || echo "::warning::Could not assign issue #$number to $OWNER."
