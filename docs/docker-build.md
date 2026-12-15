@@ -268,13 +268,17 @@ the setting or path at fault if any step fails:
 3. **Check the volumes:** `/var/www/files/public`, `/var/www/files/private` and
    `MUKURTU_FILE_TEMP_PATH` must be writable by uid 1000. A fresh named volume works without
    preparation, because Docker gives it the image directory's ownership.
-4. **Make a hash salt** if `MUKURTU_HASH_SALT` is unset: generated once into the private volume
+4. **Check every module's and theme's `.info.yml` file** with Drupal's own discovery rules and
+   parser (`docker/info-check.php`). Drupal reads each one, turned on or not, and can't start
+   if one won't parse, so the container stops here, naming the file, before it changes
+   anything.
+5. **Make a hash salt** if `MUKURTU_HASH_SALT` is unset: generated once into the private volume
    (mode `0600`) and reused.
-5. **Warn** if `MUKURTU_SMTP_HOST` is unset, because the site then cannot send mail.
-6. **Wait for the database** up to `MUKURTU_DB_WAIT_TIMEOUT` seconds, which removes the usual
+6. **Warn** if `MUKURTU_SMTP_HOST` is unset, because the site then cannot send mail.
+7. **Wait for the database** up to `MUKURTU_DB_WAIT_TIMEOUT` seconds, which removes the usual
    race in which the site starts before the database accepts connections; on timeout the error
    shows the host, port and the database's last message.
-7. **Install or update**, by the database's state:
+8. **Install or update**, by the database's state:
    - *empty* and `MUKURTU_AUTO_INSTALL=true`: `drush site:install mukurtu` with the admin account
      from the environment. `MUKURTU_ADMIN_PASSWORD` and `MUKURTU_ADMIN_EMAIL` are required, with
      no default (a well-known default password would be an open door). The password is an
@@ -284,7 +288,7 @@ the setting or path at fault if any step fails:
      the old code.
    - *partial* (tables, but no complete Drupal): refuse to continue, because installing over
      unknown data could destroy it.
-8. **Hand over to the supervisor.**
+9. **Hand over to the supervisor.**
 
 **Supervision.** `supervise.sh` runs php-fpm, nginx and the cron loop. If any stops unexpectedly
 it stops the others and exits non-zero, so the container restarts (or stops, visibly) instead of

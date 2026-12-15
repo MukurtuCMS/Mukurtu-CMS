@@ -6,10 +6,11 @@
 #                                status`) with the same configuration and
 #                                environment, without installing or updating.
 #
-# Boot sequence: validate and render configuration, check the volumes, wait for
-# the database, install an empty database, run updates, then hand over to the
-# supervisor. Every failure names the setting or path at fault and exits
-# non-zero, so the container restarts or stops visibly instead of half-working.
+# Boot sequence: validate and render configuration, check the volumes and the
+# modules' and themes' info files, wait for the database, install an empty
+# database, run updates, then hand over to the supervisor. Every failure names
+# the setting or path at fault and exits non-zero, so the container restarts or
+# stops visibly instead of half-working.
 set -eu
 
 LIB=/usr/local/lib/mukurtu
@@ -72,7 +73,16 @@ done
 mkdir -p "$MUKURTU_FILE_TEMP_PATH" 2>/dev/null || true
 [ -w "$MUKURTU_FILE_TEMP_PATH" ] || die "MUKURTU_FILE_TEMP_PATH ($MUKURTU_FILE_TEMP_PATH) is not writable by uid $uid. Mount a tmpfs or volume there, or point the variable at a writable directory."
 
-# --- 4. hash salt ---------------------------------------------------------
+# --- 4. modules and themes -------------------------------------------------
+# Drupal reads the .info.yml file of every module and theme it finds, turned on or
+# not, and one it can't parse stops the site with only Drupal's parser error. Stop
+# here instead, before the database is touched, and say which file.
+broken=$(php "$LIB/info-check.php") || die "could not check the .info.yml files of the site's modules and themes"
+if [ -n "$broken" ]; then
+  die "Drupal can't read these modules' or themes' .info.yml files, so the site can't start: $(printf '%s' "$broken" | tr '\n' ';' | sed 's/;$//; s/;/; /g'). Nothing was changed. Fix or remove each file (see \"Adding modules and themes\" in docs/docker.md), then start the container again."
+fi
+
+# --- 5. hash salt ---------------------------------------------------------
 # An explicit salt is best for production. Without one, make one and keep it in
 # the private volume so it survives restarts.
 if [ -z "${MUKURTU_HASH_SALT:-}" ]; then
@@ -83,7 +93,7 @@ if [ -z "${MUKURTU_HASH_SALT:-}" ]; then
 fi
 mkdir -p "${MUKURTU_CONFIG_SYNC_DIR:-$PRIVATE_DIR/config-sync}" 2>/dev/null || true
 
-# --- 5. database ----------------------------------------------------------
+# --- 6. database ----------------------------------------------------------
 log "waiting for the database at $MUKURTU_DB_HOST:$MUKURTU_DB_PORT (up to ${MUKURTU_DB_WAIT_TIMEOUT}s)"
 waited=0
 until _db_error=$(php "$LIB/db.php" ping 2>&1); do
@@ -95,7 +105,7 @@ until _db_error=$(php "$LIB/db.php" ping 2>&1); do
 done
 log "database is reachable"
 
-# --- 6. install or update -------------------------------------------------
+# --- 7. install or update -------------------------------------------------
 state=$(php "$LIB/db.php" state)
 case "$state" in
   installed)
@@ -147,6 +157,6 @@ case "$state" in
     ;;
 esac
 
-# --- 7. run ---------------------------------------------------------------
+# --- 8. run ---------------------------------------------------------------
 log "starting"
 exec "$LIB/supervise.sh"
