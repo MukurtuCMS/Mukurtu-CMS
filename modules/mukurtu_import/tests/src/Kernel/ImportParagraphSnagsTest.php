@@ -332,6 +332,30 @@ class ImportParagraphSnagsTest extends MukurtuImportTestBase {
   }
 
   /**
+   * An item that already shares a paragraph can still be re-imported.
+   *
+   * Imports before #2975 could leave one paragraph on two items. Listing it
+   * again on an item that already has it adds nothing, so it isn't blocked.
+   */
+  public function testAlreadySharedParagraphIsGrandfathered(): void {
+    $shared = $this->paragraph('Shared');
+    $item_a = $this->item('Item A', [$shared]);
+    // Item B takes it too, as an old import could, and becomes its parent.
+    $item_b = $this->item('Item B', [$shared]);
+    $this->assertSame(['node', (string) $item_b->id(), 'field_paragraphs'], $this->parentOf($shared->id()));
+
+    $this->importItems([['nid', 'Title', 'Paragraphs'], [$item_a->id(), 'Item A edited', $shared->id()]], [
+      ['target' => 'nid', 'source' => 'nid'],
+      ['target' => 'title', 'source' => 'Title'],
+      ['target' => 'field_paragraphs', 'source' => 'Paragraphs'],
+    ]);
+
+    $this->assertSame([], $this->messages());
+    $this->assertSame('Item A edited', $this->reload('node', $item_a->id())->label());
+    $this->assertSame([(int) $shared->id()], $this->listed($item_a));
+  }
+
+  /**
    * The field reference page explains how paragraphs attach.
    */
   public function testParentColumnDescriptions(): void {

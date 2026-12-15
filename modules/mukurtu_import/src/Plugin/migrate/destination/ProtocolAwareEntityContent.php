@@ -802,7 +802,9 @@ class ProtocolAwareEntityContent extends EntityContentBase {
    * A paragraph belongs to one item. Listing one that's already on another
    * item, or in another field of this one, would make both show it, and an
    * edit to it on either would change the other. A paragraph whose recorded
-   * parent no longer lists it, or no longer exists, is free to use.
+   * parent no longer lists it, or no longer exists, is free to use. A
+   * paragraph the item already lists is left alone, so re-importing an item
+   * that older imports left sharing a paragraph doesn't fail.
    *
    * @param \Drupal\Core\Entity\ContentEntityInterface $entity
    *   The row's entity, before it's saved.
@@ -811,11 +813,16 @@ class ProtocolAwareEntityContent extends EntityContentBase {
    */
   protected function assertParagraphsNotOnOtherItems(ContentEntityInterface $entity): void {
     $paragraph_storage = NULL;
+    $original = $entity->isNew() ? NULL : $this->storage->loadUnchanged($entity->id());
     foreach ($entity->getFieldDefinitions() as $field_name => $definition) {
       if ($definition->getType() !== 'entity_reference_revisions' || $definition->getSetting('target_type') !== 'paragraph') {
         continue;
       }
       $ids = array_filter(array_column($entity->get($field_name)->getValue(), 'target_id'));
+      if ($original instanceof ContentEntityInterface && $original->hasField($field_name)) {
+        $listed = array_map('strval', array_column($original->get($field_name)->getValue(), 'target_id'));
+        $ids = array_filter($ids, fn($id) => !in_array((string) $id, $listed, TRUE));
+      }
       if (!$ids) {
         continue;
       }
