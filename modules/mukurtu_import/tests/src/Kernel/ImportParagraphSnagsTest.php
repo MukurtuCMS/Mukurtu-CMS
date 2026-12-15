@@ -165,7 +165,11 @@ class ImportParagraphSnagsTest extends MukurtuImportTestBase {
    */
   protected function parentOf(int|string $paragraph_id): array {
     $paragraph = $this->reload('paragraph', $paragraph_id);
-    return [$paragraph->get('parent_type')->value, $paragraph->get('parent_id')->value, $paragraph->get('parent_field_name')->value];
+    return [
+      $paragraph->get('parent_type')->value,
+      $paragraph->get('parent_id')->value,
+      $paragraph->get('parent_field_name')->value,
+    ];
   }
 
   /**
@@ -247,7 +251,11 @@ class ImportParagraphSnagsTest extends MukurtuImportTestBase {
         'data_rows' => [['id' => '77', 'text' => 'Kept ID']],
         'ids' => ['id' => ['type' => 'string']],
       ],
-      'process' => ['id' => 'id', 'field_paragraph_text' => 'text', 'type' => ['plugin' => 'default_value', 'default_value' => 'simple_paragraph']],
+      'process' => [
+        'id' => 'id',
+        'field_paragraph_text' => 'text',
+        'type' => ['plugin' => 'default_value', 'default_value' => 'simple_paragraph'],
+      ],
       'destination' => ['plugin' => 'entity:paragraph'],
     ]);
     (new MigrateExecutable($migration, new MigrateMessage()))->import();
@@ -276,7 +284,10 @@ class ImportParagraphSnagsTest extends MukurtuImportTestBase {
     }
 
     // A new item.
-    $this->importItems([['Title', 'Protocols', 'Sharing', 'Paragraphs'], ['Item C', $this->protocol->id(), 'any', $shared->id()]], [
+    $this->importItems([
+      ['Title', 'Protocols', 'Sharing', 'Paragraphs'],
+      ['Item C', $this->protocol->id(), 'any', $shared->id()],
+    ], [
       ['target' => 'title', 'source' => 'Title'],
       ['target' => 'field_cultural_protocols/protocols', 'source' => 'Protocols'],
       ['target' => 'field_cultural_protocols/sharing_setting', 'source' => 'Sharing'],
