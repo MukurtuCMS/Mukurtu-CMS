@@ -213,23 +213,37 @@ for flag in ("HIGH,CRITICAL", "ignore-unfixed", "exit-code"):
 # Permissions: read-only by default, write only where it is needed.
 if wf.get("permissions") != {"contents": "read"}:
     errors.append("the workflow default must be permissions: contents: read")
-for jname in ("build", "publish"):
-    if jobs[jname].get("permissions", {}).get("packages") != "write":
-        errors.append(f"{jname} needs packages: write")
-if jobs["resolve"].get("permissions", {}).get("packages"):
-    errors.append("resolve must not have packages permission")
+# build writes only to the staging package, with GITHUB_TOKEN. publish writes to mukurtu as
+# mukurtu-release-bot, with a token only the release and edge environments hold (#2976).
+if build.get("permissions", {}).get("packages") != "write":
+    errors.append("build needs packages: write for the staging package")
+for jname in ("resolve", "publish"):
+    if jobs[jname].get("permissions", {}).get("packages"):
+        errors.append(f"{jname} must not have packages permission")
+build_text = yaml.dump(build)
+if "GHCR_PUBLISH_TOKEN" in build_text or "GHCR_PUBLISH_TOKEN" in yaml.dump(jobs["resolve"]):
+    errors.append("only publish may use GHCR_PUBLISH_TOKEN")
+if "secrets.GHCR_PUBLISH_TOKEN" not in yaml.dump(publish) or "GITHUB_TOKEN" in yaml.dump(publish.get("steps", [])).replace("github.token", ""):
+    errors.append("publish must log in with GHCR_PUBLISH_TOKEN, not GITHUB_TOKEN")
+push_step = steps[i_push]["run"] if i_push is not None else ""
+if "$BUILD_IMAGE:" not in push_step or "$IMAGE:" in push_step:
+    errors.append("build must push to the staging package (BUILD_IMAGE), never to mukurtu")
+if not str(build.get("env", {}).get("BUILD_IMAGE", "")).endswith("/mukurtu-build"):
+    errors.append("BUILD_IMAGE must be the mukurtu-build staging package")
 
 # The multi-arch tag is made by joining the two pushed images, and attested.
 pub_text = yaml.dump(publish)
 for needle in ("imagetools create", "attest-build-provenance"):
     if needle not in pub_text:
         errors.append(f"publish lacks {needle}")
-if "attest-sbom" not in yaml.dump(build):
-    errors.append("build must attest an SBOM for each architecture's image")
+if pub_text.count("attest-sbom") != 2:
+    errors.append("publish must attest an SBOM for each architecture's image")
 # A release waits for a reviewer, but only after it is built, tested and scanned: the
-# `release` environment is on the publish job, never on build.
-if "'release'" not in str(publish.get("environment", "")):
-    errors.append("publish must use the release environment")
+# `release` environment is on the publish job, never on build. Development images use
+# `edge`, which needs no reviewer; both hold the publish token and allow only main.
+env_expr = str(publish.get("environment", ""))
+if "'release'" not in env_expr or "'edge'" not in env_expr:
+    errors.append("publish must use the release environment, or edge for development images")
 if "environment" in build:
     errors.append("build must not use an environment: approval comes after the tests")
 if "needs" not in publish or "build" not in (publish["needs"] if isinstance(publish["needs"], list) else [publish["needs"]]):

@@ -191,6 +191,13 @@ To release one:
   advisory. The time starts when the advisory watch opens its issue, or when Drupal
   announces a Critical or Highly critical advisory for code Mukurtu uses, whichever is
   first. Lower-severity fixes ship with the next monthly release.
+- **Publishing token:** the publish job signs in as `mukurtu-release-bot` with a
+  personal access token (classic) that has only the `write:packages` scope and expires
+  after a year. It's the `GHCR_PUBLISH_TOKEN` secret in the `release` and `edge`
+  environments. Before it expires, the owner signs in as the bot, creates a new token
+  with the same scope, and replaces the secret in both environments (**Settings >
+  Environments**). An expired token stops publishing at the login step. The owner keeps
+  the bot's password and recovery codes.
 - **Release schedule:** a feature release every month, and security releases as
   needed. Each release publishes a new image.
 

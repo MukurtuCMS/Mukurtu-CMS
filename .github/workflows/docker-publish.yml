@@ -10,6 +10,12 @@ name: Publish Docker image
 # job joins the two images into one multi-architecture tag; for a release, it waits for a
 # reviewer's approval first (the `release` environment).
 #
+# Only the publish job can write to ghcr.io/<owner>/mukurtu. It signs in as the
+# mukurtu-release-bot account with a token (GHCR_PUBLISH_TOKEN) stored in the `release`
+# and `edge` environments, which only release tags and `main` may use (#2976). The build
+# jobs push to a staging package, ghcr.io/<owner>/mukurtu-build, with GITHUB_TOKEN; nobody
+# installs from it.
+#
 #  - release published: build that release.
 #  - workflow_dispatch: build a named release tag by hand (use this if the release was
 #    created by another workflow with GITHUB_TOKEN, which does not trigger
@@ -109,9 +115,8 @@ jobs:
     timeout-minutes: 120
     permissions:
       contents: read
+      # Only for the staging package, mukurtu-build.
       packages: write
-      id-token: write
-      attestations: write
     strategy:
       fail-fast: false
       matrix:
@@ -122,6 +127,7 @@ jobs:
             runner: ubuntu-26.04-arm
     env:
       IMAGE: ghcr.io/${{ github.repository_owner }}/mukurtu
+      BUILD_IMAGE: ghcr.io/${{ github.repository_owner }}/mukurtu-build
       VERSION: ${{ needs.resolve.outputs.version }}
       ARCH: ${{ matrix.arch }}
       # Empty unless a person ticked the box on a manual run; a release is always strict.
@@ -219,33 +225,32 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # Pushed under a temporary name that only the publish job uses; the release
-      # tags are made from the two digests there.
-      - name: Push the tested image
+      # Pushed to the staging package, not to mukurtu: the publish job copies it from
+      # there by digest, so the image published is still the image tested here.
+      - name: Push the tested image to the staging package
         id: push
         run: |
           set -euo pipefail
-          IMAGE="${IMAGE,,}"
-          docker tag mukurtu-ci:image "$IMAGE:build-$VERSION-$ARCH"
-          docker push "$IMAGE:build-$VERSION-$ARCH"
-          digest="$(docker buildx imagetools inspect "$IMAGE:build-$VERSION-$ARCH" --format '{{json .Manifest}}' | jq -r .digest)"
+          BUILD_IMAGE="${BUILD_IMAGE,,}"
+          docker tag mukurtu-ci:image "$BUILD_IMAGE:build-$VERSION-$ARCH"
+          docker push "$BUILD_IMAGE:build-$VERSION-$ARCH"
+          digest="$(docker buildx imagetools inspect "$BUILD_IMAGE:build-$VERSION-$ARCH" --format '{{json .Manifest}}' | jq -r .digest)"
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
           mkdir digests
           echo "$digest" > "digests/$ARCH"
-
-      - name: Attest the SBOM
-        uses: actions/attest-sbom@v4
-        with:
-          subject-name: ghcr.io/${{ github.repository_owner }}/mukurtu
-          subject-digest: ${{ steps.push.outputs.digest }}
-          sbom-path: sbom.spdx.json
-          push-to-registry: true
 
       - name: Keep the digest for the publish job
         uses: actions/upload-artifact@v7
         with:
           name: digest-${{ matrix.arch }}
           path: digests/${{ matrix.arch }}
+
+      # The publish job attests it once the image is in mukurtu.
+      - name: Keep the SBOM for the publish job
+        uses: actions/upload-artifact@v7
+        with:
+          name: sbom-${{ matrix.arch }}
+          path: sbom.spdx.json
 
       - name: Keep composer.lock with the run
         uses: actions/upload-artifact@v7
@@ -260,13 +265,15 @@ jobs:
     # A release image waits here, after both architectures are built, tested and scanned,
     # until a reviewer approves it: the `release` environment requires one, and only
     # release tags and `main` may use it (repository settings, #2753). Development images
-    # (`edge`, `4.x-dev-<commit>`, never a release tag) skip it, so the weekly
-    # docker-edge.yml run needs nobody.
-    environment: ${{ needs.resolve.outputs.kind != 'dev' && 'release' || '' }}
+    # (`edge`, `4.x-dev-<commit>`, never a release tag) use the `edge` environment, which
+    # needs no reviewer but also only allows `main`, so the weekly docker-edge.yml run
+    # needs nobody. Both environments hold GHCR_PUBLISH_TOKEN, so a workflow run from any
+    # other branch can't publish (#2976).
+    environment: ${{ needs.resolve.outputs.kind != 'dev' && 'release' || 'edge' }}
     timeout-minutes: 15
+    # No packages permission: this job writes to the registry as mukurtu-release-bot.
     permissions:
       contents: read
-      packages: write
       id-token: write
       attestations: write
     steps:
@@ -282,12 +289,20 @@ jobs:
           path: digests
           merge-multiple: true
 
+      - name: Download the SBOMs
+        uses: actions/download-artifact@v8
+        with:
+          pattern: sbom-*
+          path: sboms
+
+      # The bot can read the staging package (it has read access to this repository)
+      # and write to mukurtu. Renewing the token: docs/releasing.md.
       - name: Log in to the GitHub Container Registry
         uses: docker/login-action@v4
         with:
           registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          username: mukurtu-release-bot
+          password: ${{ secrets.GHCR_PUBLISH_TOKEN }}
 
       - name: Work out the tags
         id: meta
@@ -301,6 +316,7 @@ jobs:
         run: |
           set -euo pipefail
           image="ghcr.io/${OWNER,,}/mukurtu"
+          build_image="ghcr.io/${OWNER,,}/mukurtu-build"
           if [[ "$KIND" == dev ]]; then
             tags="$(scripts/docker/compute-tags.sh --dev "$SHA")"
           else
@@ -312,15 +328,18 @@ jobs:
           fi
           {
             echo "image=$image"
+            echo "build_image=$build_image"
             echo "tags<<TAGS"
             printf '%s\n' "$tags" | sed "s|^|$image:|"
             echo "TAGS"
           } >> "$GITHUB_OUTPUT"
 
+      # Copies the two tested images from the staging package into mukurtu, by digest,
+      # under one multi-architecture tag list.
       - name: Join the two images under the release tags
         id: join
         env:
-          IMAGE: ${{ steps.meta.outputs.image }}
+          BUILD_IMAGE: ${{ steps.meta.outputs.build_image }}
           TAGS: ${{ steps.meta.outputs.tags }}
         run: |
           set -euo pipefail
@@ -329,13 +348,35 @@ jobs:
             [[ -n "$tag" ]] && args+=(--tag "$tag")
           done <<< "$TAGS"
           docker buildx imagetools create "${args[@]}" \
-            "$IMAGE@$(<digests/amd64)" "$IMAGE@$(<digests/arm64)"
+            "$BUILD_IMAGE@$(<digests/amd64)" "$BUILD_IMAGE@$(<digests/arm64)"
           first="$(head -1 <<< "$TAGS")"
-          echo "digest=$(docker buildx imagetools inspect "$first" --format '{{json .Manifest}}' | jq -r .digest)" >> "$GITHUB_OUTPUT"
+          {
+            echo "digest=$(docker buildx imagetools inspect "$first" --format '{{json .Manifest}}' | jq -r .digest)"
+            echo "digest_amd64=$(<digests/amd64)"
+            echo "digest_arm64=$(<digests/arm64)"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Attest the build provenance
         uses: actions/attest-build-provenance@v4
         with:
           subject-name: ${{ steps.meta.outputs.image }}
           subject-digest: ${{ steps.join.outputs.digest }}
+          push-to-registry: true
+
+      # Each architecture's image keeps its digest when copied, so its SBOM attaches to
+      # the image in mukurtu.
+      - name: Attest the SBOM (amd64)
+        uses: actions/attest-sbom@v4
+        with:
+          subject-name: ${{ steps.meta.outputs.image }}
+          subject-digest: ${{ steps.join.outputs.digest_amd64 }}
+          sbom-path: sboms/sbom-amd64/sbom.spdx.json
+          push-to-registry: true
+
+      - name: Attest the SBOM (arm64)
+        uses: actions/attest-sbom@v4
+        with:
+          subject-name: ${{ steps.meta.outputs.image }}
+          subject-digest: ${{ steps.join.outputs.digest_arm64 }}
+          sbom-path: sboms/sbom-arm64/sbom.spdx.json
           push-to-registry: true
