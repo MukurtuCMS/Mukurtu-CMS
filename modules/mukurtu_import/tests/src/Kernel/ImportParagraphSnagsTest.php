@@ -243,8 +243,9 @@ class ImportParagraphSnagsTest extends MukurtuImportTestBase {
       'id' => 'set_id_paragraphs',
       'source' => [
         'plugin' => 'embedded_data',
-        'data_rows' => [['id' => 77, 'text' => 'Kept ID']],
-        'ids' => ['id' => ['type' => 'integer']],
+        // The destination reads IDs as strings, as a CSV source gives them.
+        'data_rows' => [['id' => '77', 'text' => 'Kept ID']],
+        'ids' => ['id' => ['type' => 'string']],
       ],
       'process' => ['id' => 'id', 'field_paragraph_text' => 'text', 'type' => ['plugin' => 'default_value', 'default_value' => 'simple_paragraph']],
       'destination' => ['plugin' => 'entity:paragraph'],
