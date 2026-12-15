@@ -85,7 +85,7 @@ jobs:
           REF: ${{ steps.image.outputs.ref }}
           VERSION: ${{ steps.image.outputs.version }}
           # The image's owner (docs/releasing.md, "Who looks after the image").
-          OWNER: michael-wynne-wsu
+          ASSIGNEE: michael-wynne-wsu
         run: |
           set -euo pipefail
           scripts/docker/watch-report.py composer-audit.json trivy.json "$REF" > report.md
@@ -105,5 +105,5 @@ jobs:
             gh issue comment "$number" --repo "$REPO" --body "The findings changed. The description above is up to date."
           fi
           # Assigning is separate, so the issue still opens if the owner can't be assigned.
-          gh issue edit "$number" --repo "$REPO" --add-assignee "$OWNER" \
-            || echo "::warning::Could not assign issue #$number to $OWNER."
+          gh issue edit "$number" --repo "$REPO" --add-assignee "$ASSIGNEE" \
+            || echo "::warning::Could not assign issue #$number to $ASSIGNEE."
