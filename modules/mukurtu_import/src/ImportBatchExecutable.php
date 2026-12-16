@@ -614,7 +614,7 @@ class ImportBatchExecutable extends MigrateBatchExecutable {
     // Clean up process pipeline error messages for easier reading by our
     // intended audience.
     if (preg_match(sprintf('/^%s:.*?:.*?:(.*)$/im', preg_quote($this->migration->getPluginId())), $message, $matches)) {
-      $message = $matches[1];
+      $message = trim($matches[1]);
     }
     parent::saveMessage($message, $level);
   }

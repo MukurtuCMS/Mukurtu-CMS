@@ -58,7 +58,7 @@ RUN set -eux; \
 # `COPY --from=composer:2.x`, so that Dependabot (which reads FROM lines) can
 # update the pinned version and digest.
 # ---------------------------------------------------------------------------
-FROM composer:2.10.3@sha256:af98f42dfff7c68ba8d53c2164fd9fde1087b7d449514baa38c418b1f6bc4bac AS composer
+FROM composer:2.11.3@sha256:7300b1d7254fa3d1db0d6b30f006f7898fc768f28db6720607cb66e59566032f AS composer
 
 # ---------------------------------------------------------------------------
 # lock-seed: empty by default. An image revision replaces this stage with the image
