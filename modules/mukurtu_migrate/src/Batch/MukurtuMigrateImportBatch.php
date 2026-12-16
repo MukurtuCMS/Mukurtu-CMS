@@ -139,6 +139,12 @@ class MukurtuMigrateImportBatch extends MigrateUpgradeImportBatch {
       $migration_name = $migration->label() ? $migration->label() : $migration_id;
 
       $tracking_indexes = static::startSearchApiBatchTracking();
+      // Migrated content, accounts and memberships aren't new activity, so
+      // they don't send notifications.
+      // @see _mukurtu_notifications_all_suppressed()
+      $notifications_suppressed = &drupal_static('mukurtu_notifications_suppress_all', FALSE);
+      $notifications_were_suppressed = $notifications_suppressed;
+      $notifications_suppressed = TRUE;
       try {
         $migration_status = $executable->import();
       }
@@ -147,6 +153,7 @@ class MukurtuMigrateImportBatch extends MigrateUpgradeImportBatch {
         $migration_status = MigrationInterface::RESULT_FAILED;
       }
       finally {
+        $notifications_suppressed = $notifications_were_suppressed;
         foreach ($tracking_indexes as $index) {
           $index->stopBatchTracking();
         }
