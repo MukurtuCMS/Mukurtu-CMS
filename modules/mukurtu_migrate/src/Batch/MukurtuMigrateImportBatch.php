@@ -138,12 +138,18 @@ class MukurtuMigrateImportBatch extends MigrateUpgradeImportBatch {
 
       $migration_name = $migration->label() ? $migration->label() : $migration_id;
 
+      $tracking_indexes = static::startSearchApiBatchTracking();
       try {
         $migration_status = $executable->import();
       }
       catch (\Exception $e) {
         \Drupal::logger('mukurtu_migrate')->error($e->getMessage());
         $migration_status = MigrationInterface::RESULT_FAILED;
+      }
+      finally {
+        foreach ($tracking_indexes as $index) {
+          $index->stopBatchTracking();
+        }
       }
 
       // Roll up row-level outcomes regardless of the overall migration
@@ -390,6 +396,32 @@ class MukurtuMigrateImportBatch extends MigrateUpgradeImportBatch {
           ->addStatus(t('The front page was set to the Drupal default of "/node". You will likely want to update this by navigating to <a href="/admin/config/system/site-information">Configuration > System > Basic Site Settings</a>.'));
       }
     }
+  }
+
+  /**
+   * Stops Search API from indexing each migrated item as soon as it's saved.
+   *
+   * Saved items are still marked as needing indexing, and the migration
+   * queues indexing for every index once it finishes, so indexing each item
+   * during the run only repeats that work. Batch tracking lasts until
+   * stopBatchTracking() is called or the PHP process ends.
+   *
+   * @return \Drupal\search_api\IndexInterface[]
+   *   The indexes put into batch tracking mode. Pass each one to
+   *   stopBatchTracking() when the import ends.
+   *
+   * @see \Drupal\mukurtu_migrate\SearchApiIndexer::queueIndexingForAllIndexes()
+   */
+  public static function startSearchApiBatchTracking(): array {
+    if (!\Drupal::entityTypeManager()->hasDefinition('search_api_index')) {
+      return [];
+    }
+    /** @var \Drupal\search_api\IndexInterface[] $indexes */
+    $indexes = \Drupal::entityTypeManager()->getStorage('search_api_index')->loadMultiple();
+    foreach ($indexes as $index) {
+      $index->startBatchTracking();
+    }
+    return $indexes;
   }
 
   /**
