@@ -405,18 +405,22 @@ architecture (`amd64` and `arm64`; no emulation), in one job:
 2. Run every `scripts/docker/test-*.sh` against **that image** (`MUKURTU_TEST_IMAGE`), so the tests
    do not build a second copy.
 3. Scan it with Trivy, and write an SBOM.
-4. Push **that same image**, under a temporary name `build-<version>-<arch>`, and attest its SBOM.
+4. Push **that same image** to a staging package, `ghcr.io/mukurtucms/mukurtu-build`, under a
+   temporary name `build-<version>-<arch>`.
 
-A last job reads the two digests and creates the release tags as one multi-architecture
-manifest with `docker buildx imagetools create`, then attests the build provenance of the
-result. The consequence: the image a user pulls is the image whose tests passed, not a second
+A last job copies the two images from the staging package into `ghcr.io/mukurtucms/mukurtu` by
+digest, as one multi-architecture manifest with `docker buildx imagetools create`, and attests
+each architecture's SBOM and the build provenance of the result. The consequence: the image a user pulls is the image whose tests passed, not a second
 build of the same source. This matters because the Composer build resolves Drupal and its
 modules at build time (the template ships no lock file), so two builds of one tag could contain
-different module versions. The temporary `build-*` tags stay in the registry; they are not
-release tags and need no attention.
+different module versions. The temporary `build-*` tags stay in the staging package; nobody
+installs from it, and they need no attention.
 
-**Approval.** For a release, the last job waits for approval from the `mukurtu-cms-developers` team
-(the `release` environment, which only release tags and `main` may use). Development images skip it.
+**Approval and the publishing token.** Only the last job can write to `ghcr.io/mukurtucms/mukurtu`.
+It signs in as the `mukurtu-release-bot` account, with a token stored in the `release` and `edge`
+environments, and only release tags and `main` can use those environments. A workflow changed and
+run on another branch can't publish. For a release, the job also waits for approval from the
+`mukurtu-cms-developers` team (`release`). Development images use `edge`, which needs no approval.
 
 ### Development images
 
@@ -528,8 +532,9 @@ published, the job finds nothing to check and passes.
 - **Provenance and SBOM.** Each architecture's image has an SBOM attestation (SPDX, made by Trivy),
   and the published tag has a build-provenance attestation from `actions/attest-build-provenance`.
   Verify with `gh attestation verify oci://ghcr.io/mukurtucms/mukurtu:<tag> --owner mukurtucms`.
-- **Least privilege.** Default permission is read-only; only `build` and `publish` can write
-  packages and create attestations, and `build` pushes only after its tests and scan passed. Event data (tag names, inputs) reaches scripts through environment
+- **Least privilege.** Default permission is read-only. `build` can write only the staging package,
+  and pushes only after its tests and scan passed. `publish` writes to `mukurtu` with the bot's
+  token, which only the `release` and `edge` environments hold. Event data (tag names, inputs) reaches scripts through environment
   variables, never interpolated into script text, which would allow script injection.
 - **Fixes arrive as releases.** Because published tags never change, a fix to a base image, nginx
   or Drupal reaches users only when released: a new Mukurtu release if the fix is in Mukurtu or
