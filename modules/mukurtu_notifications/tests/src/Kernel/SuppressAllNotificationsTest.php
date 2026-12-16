@@ -13,7 +13,7 @@ use Drupal\user\Entity\User;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
- * Tests turning off every notification with 'mukurtu_notifications_suppress_all'.
+ * Tests the 'mukurtu_notifications_suppress_all' flag.
  *
  * The Mukurtu 3 migration turns notifications off while it saves migrated
  * content, accounts and memberships, which aren't new activity.
