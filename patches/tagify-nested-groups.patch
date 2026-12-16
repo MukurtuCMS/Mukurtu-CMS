@@ -1,8 +1,8 @@
 diff --git a/css/tagify.css b/css/tagify.css
-index cb29760..9dd8054 100644
+index 8c07cef..1ad4988 100644
 --- a/css/tagify.css
 +++ b/css/tagify.css
-@@ -406,8 +406,35 @@ select.tagify-select-widget {
+@@ -548,8 +548,35 @@ select.tagify-select-widget {
    height: 30px;
  }
  
@@ -39,9 +39,13 @@ index cb29760..9dd8054 100644
  }
  
  .tagify__tag-text .tagify__tag-text-child {
-@@ -416,6 +443,10 @@ select.tagify-select-widget {
+diff --git a/css/tagify.dropdown.css b/css/tagify.dropdown.css
+index ac06990..26cfcf7 100644
+--- a/css/tagify.dropdown.css
++++ b/css/tagify.dropdown.css
+@@ -118,6 +118,10 @@
  
- /* Group suggestions */
+ /* Grouped options, indented under their parent. */
  
 +.tagify__dropdown__itemsGroup--nested {
 +  padding-inline-start: 1rem;
@@ -51,7 +55,7 @@ index cb29760..9dd8054 100644
    display: flex;
    flex-direction: column;
 diff --git a/js/tagify.js b/js/tagify.js
-index bd5c25b..f9a0757 100644
+index 0c62f57..963e74a 100644
 --- a/js/tagify.js
 +++ b/js/tagify.js
 @@ -108,15 +108,20 @@
@@ -270,10 +274,10 @@ index bd5c25b..f9a0757 100644
                  label: current.label,
                  editable: current.editable,
 diff --git a/src/Element/EntityAutocompleteTagify.php b/src/Element/EntityAutocompleteTagify.php
-index b4c2586..db99cde 100644
+index 0839b1a..613850b 100644
 --- a/src/Element/EntityAutocompleteTagify.php
 +++ b/src/Element/EntityAutocompleteTagify.php
-@@ -338,7 +338,9 @@ class EntityAutocompleteTagify extends Textfield {
+@@ -344,7 +344,9 @@ class EntityAutocompleteTagify extends Textfield {
        // string and never matched, so this branch was dead. Attach the parent
        // name to the item (not the outer list) to keep the JSON an array.
        if ($entity_id && $entity->getEntityTypeId() === 'taxonomy_term') {
