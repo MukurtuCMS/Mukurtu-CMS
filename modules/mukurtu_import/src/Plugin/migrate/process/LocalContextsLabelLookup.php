@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\mukurtu_import\Plugin\migrate\process;
 
+use Drupal\mukurtu_import\ImportMessageTrait;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\migrate\Attribute\MigrateProcess;
 use Drupal\migrate\MigrateException;
@@ -19,6 +20,8 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 #[MigrateProcess('local_contexts_label_lookup')]
 class LocalContextsLabelLookup extends ProcessPluginBase implements ContainerFactoryPluginInterface {
+
+  use ImportMessageTrait;
 
   /**
    * Constructs a LocalContextsLabelLookup object.
@@ -120,11 +123,17 @@ class LocalContextsLabelLookup extends ProcessPluginBase implements ContainerFac
     $project_matches = $project_title_map[$project_key] ?? [];
 
     if (count($project_matches) === 0) {
-      throw new MigrateException(sprintf('Project "%s" not found in "%s".', $project_title, $original_value));
+      throw $this->importError($this->t('Project "@project" not found in "@value".', [
+        '@project' => $project_title,
+        '@value' => $original_value,
+      ]));
     }
 
     if (count($project_matches) > 1) {
-      throw new MigrateException(sprintf('"%s" is ambiguous in "%s", multiple projects share this title. Use the stored compound value instead.', $project_title, $original_value));
+      throw $this->importError($this->t('"@project" is ambiguous in "@value", multiple projects share this title. Use the stored compound value instead.', [
+        '@project' => $project_title,
+        '@value' => $original_value,
+      ]));
     }
 
     $project_id = reset($project_matches);
@@ -152,7 +161,10 @@ class LocalContextsLabelLookup extends ProcessPluginBase implements ContainerFac
     $matches = $name_map[$needle] ?? [];
 
     if (count($matches) > 1) {
-      throw new MigrateException(sprintf('"%s" is ambiguous in "%s", multiple labels/notices in this project share this name. Use the stored compound value instead.', $label_name, $original_value));
+      throw $this->importError($this->t('"@label" is ambiguous in "@value", multiple labels/notices in this project share this name. Use the stored compound value instead.', [
+        '@label' => $label_name,
+        '@value' => $original_value,
+      ]));
     }
 
     if (count($matches) === 1) {
@@ -196,7 +208,7 @@ class LocalContextsLabelLookup extends ProcessPluginBase implements ContainerFac
     $matches = $name_map[mb_strtolower($needle)] ?? [];
 
     if (count($matches) > 1) {
-      throw new MigrateException(sprintf('"%s" is ambiguous, multiple labels/notices share this name. Use the stored compound value instead.', $original_value));
+      throw $this->importError($this->t('"@value" is ambiguous, multiple labels/notices share this name. Use the stored compound value instead.', ['@value' => $original_value]));
     }
 
     if (count($matches) === 1) {

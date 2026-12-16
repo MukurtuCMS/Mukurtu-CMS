@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Drupal\mukurtu_import;
 
 use Drupal\Component\Datetime\TimeInterface;
-use Drupal\Component\Utility\Html;
 use Drupal\Component\Uuid\Uuid;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityChangedInterface;
@@ -19,6 +18,7 @@ use Drupal\Core\KeyValueStore\KeyValueStoreExpirableInterface;
 use Drupal\Core\Logger\LoggerChannelFactoryInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Utility\Error;
 use Drupal\migrate\MigrateException;
 use Drupal\paragraphs\ParagraphInterface;
@@ -64,6 +64,7 @@ class ParagraphParentAttacher {
     protected KeyValueExpirableFactoryInterface $keyValueExpirable,
     protected TimeInterface $time,
     protected LoggerChannelFactoryInterface $loggerFactory,
+    protected ImportMessageLanguage $messageLanguage,
   ) {}
 
   /**
@@ -395,7 +396,7 @@ class ParagraphParentAttacher {
   /**
    * Builds the message for a Parent ID that matches nothing.
    */
-  protected function notFound(string $parent_type, string $parent_id): \Stringable {
+  protected function notFound(string $parent_type, string $parent_id): TranslatableMarkup {
     return $this->t('No @type matches the Parent ID "@id". Check that the ID or UUID is correct.', [
       '@type' => $this->entityTypeManager->getDefinition($parent_type)->getSingularLabel(),
       '@id' => $parent_id,
@@ -436,16 +437,16 @@ class ParagraphParentAttacher {
   /**
    * Converts a translated message to row message text.
    *
-   * Row messages are escaped when shown, so decode what t() escaped.
+   * @see \Drupal\mukurtu_import\ImportMessageLanguage::render()
    */
-  protected function text(\Stringable $message): string {
-    return Html::decodeEntities((string) $message);
+  protected function text(TranslatableMarkup $message): string {
+    return $this->messageLanguage->render($message);
   }
 
   /**
    * Builds a row error from a translated message.
    */
-  protected function error(\Stringable $message): MigrateException {
+  protected function error(TranslatableMarkup $message): MigrateException {
     return new MigrateException($this->text($message));
   }
 

@@ -57,7 +57,7 @@ class ProtocolAwareUserContent extends ProtocolAwareEntityContent {
     // at the point where user accounts are actually created/updated,
     // regardless of how the migration definition was assembled.
     if (!$this->currentUser->hasPermission('import mukurtu users')) {
-      throw new MigrateException('The current user does not have permission to import user accounts.');
+      throw $this->importError($this->t('The current user does not have permission to import user accounts.'));
     }
 
     // Plaintext passwords are never imported. New accounts get a standard
@@ -82,7 +82,7 @@ class ProtocolAwareUserContent extends ProtocolAwareEntityContent {
 
     $existing_id = $this->getEntityId($row);
     if ($existing_id && (int) $existing_id === 1) {
-      throw new MigrateException('The main administrator account (user 1) is protected and cannot be changed by import. Edit the account directly under People instead.');
+      throw $this->importError($this->t('The main administrator account (user 1) is protected and cannot be changed by import. Edit the account directly under People instead.'));
     }
 
     $is_new = !$existing_id;
@@ -191,7 +191,10 @@ class ProtocolAwareUserContent extends ProtocolAwareEntityContent {
         // isAllowed(), not merely "not forbidden".
         $access = $og_access->userAccess($group, 'manage members', $this->currentUser);
         if (!$access->isAllowed()) {
-          throw new MigrateException(sprintf('The current user does not have permission to manage membership for the %s "%s".', $group_entity_type, $group->label()));
+          throw $this->importError($this->t('The current user does not have permission to manage membership for the @type "@group".', [
+            '@type' => $group_entity_type,
+            '@group' => $group->label(),
+          ]));
         }
       }
     }

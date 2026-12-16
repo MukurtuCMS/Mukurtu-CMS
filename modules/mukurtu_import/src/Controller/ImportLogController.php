@@ -232,14 +232,25 @@ class ImportLogController extends ControllerBase {
    */
   protected function buildFailedTable(array $entries): array {
     $rows = [];
+    $page_langcode = $this->languageManager()->getCurrentLanguage()->getId();
     foreach ($entries as $entry) {
-      $lines = array_filter(explode("\n", (string) ($entry['message'] ?? '')));
+      $lines = array_values(array_filter(explode("\n", (string) ($entry['message'] ?? '')), fn($line) => trim($line) !== ''));
+      $items = [];
+      foreach ($lines as $delta => $line) {
+        $item = ['#plain_text' => $line];
+        // Logs from before #2972 have no languages, and are left unmarked.
+        $langcode = $entry['langcodes'][$delta] ?? NULL;
+        if ($langcode && $langcode !== $page_langcode) {
+          $item['#wrapper_attributes'] = ['lang' => $langcode];
+        }
+        $items[] = $item;
+      }
       $rows[] = [
         $entry['source_id'] ?? $this->t('(unknown)'),
         [
           'data' => [
             '#theme' => 'item_list',
-            '#items' => $lines,
+            '#items' => $items,
           ],
         ],
       ];

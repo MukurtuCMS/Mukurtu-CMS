@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Drupal\mukurtu_import\Plugin\migrate\destination;
 
 use Drupal\Component\Datetime\TimeInterface;
-use Drupal\Component\Utility\Html;
 use Drupal\Component\Uuid\Uuid;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Entity\EntityChangedInterface;
@@ -23,6 +22,7 @@ use Drupal\migrate\Plugin\migrate\destination\EntityContentBase;
 use Drupal\mukurtu_core\ContainerMembershipFields;
 use Drupal\mukurtu_core\Plugin\Field\FieldType\EntityReferenceRoleItem;
 use Drupal\mukurtu_import\Entity\MukurtuImportStrategy;
+use Drupal\mukurtu_import\ImportMessageTrait;
 use Drupal\mukurtu_import\ParagraphImportAccess;
 use Drupal\mukurtu_import\ParagraphParentAttacher;
 use Drupal\paragraphs\ParagraphInterface;
@@ -55,6 +55,7 @@ use Symfony\Component\Validator\ConstraintViolationInterface;
  */
 class ProtocolAwareEntityContent extends EntityContentBase {
 
+  use ImportMessageTrait;
   use StringTranslationTrait;
 
   /**
@@ -230,15 +231,18 @@ class ProtocolAwareEntityContent extends EntityContentBase {
         $access = AccessResult::forbidden();
       }
       if (!$access->isAllowed()) {
-        $reason = $access->getReason();
-        throw new MigrateException(
-          sprintf('The current user does not have %s access for this %s (ID: %s).%s',
-            $operation,
-            mb_strtolower((string)$entity->getEntityType()->getLabel()),
-            $was_new ? 'new' : $entity->id(),
-            $reason ? ' ' . $reason : '',
-          )
-        );
+        $args = [
+          '@type' => mb_strtolower((string) $entity->getEntityType()->getLabel()),
+          // A new entity has no ID yet, and t() needs strings.
+          '@id' => (string) $entity->id(),
+          '@reason' => (string) $access->getReason(),
+        ];
+        throw $this->importError(match (TRUE) {
+          $was_new && $args['@reason'] !== '' => $this->t('The current user does not have create access for this @type (ID: new). @reason', $args),
+          $was_new => $this->t('The current user does not have create access for this @type (ID: new).', $args),
+          $args['@reason'] !== '' => $this->t('The current user does not have update access for this @type (ID: @id). @reason', $args),
+          default => $this->t('The current user does not have update access for this @type (ID: @id).', $args),
+        });
       }
 
       $this->assertCanApplyAddedProtocols($entity, $was_new);
@@ -356,7 +360,7 @@ class ProtocolAwareEntityContent extends EntityContentBase {
         ? sprintf('%s (ID %s)', $entity_repository->getTranslationFromContext($protocol)->label(), $id)
         : sprintf('ID %s', $id);
     }
-    throw new MigrateException(sprintf("You can't apply these cultural protocols: %s. Remove them from this row, or ask a protocol steward to give you a role in them.", implode(', ', $labels)));
+    throw $this->importError($this->t("You can't apply these cultural protocols: @protocols. Remove them from this row, or ask a protocol steward to give you a role in them.", ['@protocols' => implode(', ', $labels)]));
   }
 
   /**
@@ -591,7 +595,7 @@ class ProtocolAwareEntityContent extends EntityContentBase {
         continue;
       }
       if (!$this->currentUserBypassesAccessChecks() && !$media->access('update', $this->currentUser)) {
-        throw new MigrateException(sprintf("The current user does not have update access for media item %s, so its alternative text can't be changed.", $media->id()));
+        throw $this->importError($this->t("The current user does not have update access for media item @id, so its alternative text can't be changed.", ['@id' => $media->id()]));
       }
       $changes[] = ['media' => $media, 'field_name' => $image_field_name, 'alt' => $alt_text];
     }
@@ -736,7 +740,10 @@ class ProtocolAwareEntityContent extends EntityContentBase {
           }
         }
         if (!$this->currentUserBypassesAccessChecks() && !$container->access('update', $this->currentUser)) {
-          throw new MigrateException(sprintf('The current user does not have permission to add items to the %s "%s".', $definition['noun'], $value));
+          throw $this->importError($this->t('The current user does not have permission to add items to the @noun "@value".', [
+            '@noun' => $definition['noun'],
+            '@value' => $value,
+          ]));
         }
         $changes[$container->id()] = [
           'container' => $container,
@@ -785,11 +792,14 @@ class ProtocolAwareEntityContent extends EntityContentBase {
       ->condition('title', $value)
       ->execute();
     if (count($ids) > 1) {
-      throw new MigrateException(sprintf('"%s" is ambiguous, multiple items share the same label. Try referencing the item\'s ID.', $value));
+      throw $this->importError($this->t('"@value" is ambiguous, multiple items share the same label. Try referencing the item\'s ID.', ['@value' => $value]));
     }
     $node = $ids ? $storage->load(reset($ids)) : NULL;
     if (!$node instanceof ContentEntityInterface) {
-      throw new MigrateException(sprintf('No %s matches "%s". Use the %s\'s title, ID, or UUID.', $noun, $value, $noun));
+      throw $this->importError($this->t('No @noun matches "@value". Use the @noun\'s title, ID, or UUID.', [
+        '@noun' => $noun,
+        '@value' => $value,
+      ]));
     }
     return $node;
   }
@@ -809,7 +819,11 @@ class ProtocolAwareEntityContent extends EntityContentBase {
 
       $violations = $items->validate();
       if ($violations->count()) {
-        throw new MigrateException(sprintf('Could not add this item to the %s "%s": %s', $change['noun'], $change['value'], strip_tags((string) $violations->get(0)->getMessage())));
+        throw $this->importError($this->t('Could not add this item to the @noun "@value": @reason', [
+          '@noun' => $change['noun'],
+          '@value' => $change['value'],
+          '@reason' => strip_tags((string) $violations->get(0)->getMessage()),
+        ]));
       }
 
       // Recorded like ContainerMembershipActionBase, with the same revision
@@ -849,11 +863,10 @@ class ProtocolAwareEntityContent extends EntityContentBase {
     if ($id === '') {
       return;
     }
-    // Row messages are escaped when shown, so decode what t() escaped.
-    throw new MigrateException(Html::decodeEntities((string) $this->t('No @type matches the ID "@id". Check that the ID is correct, or leave it blank to add a new @type.', [
+    throw $this->importError($this->t('No @type matches the ID "@id". Check that the ID is correct, or leave it blank to add a new @type.', [
       '@type' => $entity->getEntityType()->getSingularLabel(),
       '@id' => $id,
-    ])));
+    ]));
   }
 
   /**
@@ -891,9 +904,9 @@ class ProtocolAwareEntityContent extends EntityContentBase {
         if (!$this->isOnOtherItem($paragraph, $entity, $field_name)) {
           continue;
         }
-        throw new MigrateException(Html::decodeEntities((string) $this->t('Paragraph "@id" is already on another item, and a paragraph can only be on one. To reuse its content, import it as a new paragraph.', [
+        throw $this->importError($this->t('Paragraph "@id" is already on another item, and a paragraph can only be on one. To reuse its content, import it as a new paragraph.', [
           '@id' => $paragraph->id(),
-        ])));
+        ]));
       }
     }
   }
@@ -988,7 +1001,8 @@ class ProtocolAwareEntityContent extends EntityContentBase {
     if (count($violations) > 0) {
       $lines = [];
       foreach ($violations as $violation) {
-        $lines[] = $this->formatViolationMessage($violation, $entity);
+        // phpcs:ignore DrupalPractice.Objects.GlobalDrupal.GlobalDrupal
+        $lines[] = \Drupal::service('mukurtu_import.message_language')->recordViolation($this->formatViolationMessage($violation, $entity), $violation);
       }
       throw new MigrateException(implode("\n", $lines));
     }
@@ -1148,14 +1162,14 @@ class ProtocolAwareEntityContent extends EntityContentBase {
     // check runs in import(), causing it to incorrectly pass.
     $access = $entity->access('update', $this->currentUser, TRUE);
     if (!$access->isAllowed()) {
-      $reason = $access->getReason();
-      throw new MigrateException(
-        sprintf('The current user does not have access to update this %s (ID: %s).%s',
-          mb_strtolower((string)$entity->getEntityType()->getLabel()),
-          $entity->id(),
-          $reason ? ' ' . $reason : '',
-        )
-      );
+      $args = [
+        '@type' => mb_strtolower((string) $entity->getEntityType()->getLabel()),
+        '@id' => (string) $entity->id(),
+        '@reason' => (string) $access->getReason(),
+      ];
+      throw $this->importError($args['@reason'] !== ''
+        ? $this->t('The current user does not have access to update this @type (ID: @id). @reason', $args)
+        : $this->t('The current user does not have access to update this @type (ID: @id).', $args));
     }
 
     return $this->restoreBlankedFieldValues(parent::updateEntity($entity, $row));
