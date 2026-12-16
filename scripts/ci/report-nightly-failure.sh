@@ -23,7 +23,9 @@ number="$(gh issue list --repo "$REPO" --state open --search "\"$title\" in:titl
   --json number,title --jq "map(select(.title == \"$title\")) | .[0].number // empty")"
 
 if [[ -z "$number" ]]; then
-  body="$(cat <<EOF
+  # read, not $(cat <<EOF): bash 3.2 misparses an apostrophe in a heredoc inside $().
+  # read returns 1 at the end of input, so || true keeps set -e from stopping here.
+  IFS= read -r -d '' body <<EOF || true
 The nightly run of **${WORKFLOW}** on \`main\` failed: ${RUN_URL}
 
 The nightly runs install Mukurtu the way a new site does, without our \`composer.lock\`, and audit \`composer.lock\` for security advisories. A failure usually means one of these:
@@ -34,7 +36,6 @@ The nightly runs install Mukurtu the way a new site does, without our \`composer
 
 Find the failed step in the run, fix it in a pull request, and close this issue when the nightly runs pass again. While this issue is open, later failures add a comment to it.
 EOF
-)"
   url="$(gh issue create --repo "$REPO" --title "$title" \
     --label "packaging and deployment" --body "$body")"
   number="${url##*/}"
