@@ -3,6 +3,7 @@
 namespace Drupal\mukurtu_local_contexts\Controller;
 
 use Drupal\Core\Access\AccessResult;
+use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Controller\ControllerBase;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\mukurtu_local_contexts\LocalContextsHubBase;
@@ -67,15 +68,38 @@ class ProjectDirectoryController extends ControllerBase {
       $projectInfo['url'] = $projectBaseUrl . "/projects/{$projectInfo['id']}";
     }
 
-    return [
+    $build = [
       '#theme' => 'local_contexts_site_project_directory',
       '#projects' => $projects,
-      '#description'=> $description,
-      '#cache' => [
-        'max-age' => 0,
-        'tags' => ['config:mukurtu_local_contexts.settings'],
-      ],
+      '#description' => $description,
     ];
+    $this->directoryCacheability($projects)->applyTo($build);
+    return $build;
+  }
+
+  /**
+   * Builds the cacheability shared by the project directory pages.
+   *
+   * @param array $projects
+   *   The listed projects, each with an 'id'.
+   * @param \Drupal\Core\Entity\ContentEntityInterface|null $group
+   *   The community or protocol, for a group directory.
+   *
+   * @return \Drupal\Core\Cache\CacheableMetadata
+   *   Tags for the project list, each listed project, the settings and the
+   *   group, so the pages can be cached until one of them changes.
+   */
+  protected function directoryCacheability(array $projects, ?ContentEntityInterface $group = NULL): CacheableMetadata {
+    $cacheability = (new CacheableMetadata())
+      ->addCacheTags([LocalContextsProject::LIST_CACHE_TAG])
+      ->addCacheableDependency($this->config(LocalContextsHubBase::SETTINGS_CONFIG_KEY));
+    foreach ($projects as $project_info) {
+      $cacheability->addCacheTags(LocalContextsProject::getCacheTagsFor((string) $project_info['id']));
+    }
+    if ($group) {
+      $cacheability->addCacheableDependency($group);
+    }
+    return $cacheability;
   }
 
   /**
@@ -121,14 +145,13 @@ class ProjectDirectoryController extends ControllerBase {
       $projectInfo['url'] = $projectBaseUrl . "/projects/{$projectInfo['id']}";
     }
 
-    return [
+    $build = [
       '#theme' => 'local_contexts_site_project_directory',
       '#projects' => $projects,
       '#description' => $description,
-      '#cache' => [
-        'max-age' => 0,
-      ],
     ];
+    $this->directoryCacheability($projects, $group)->applyTo($build);
+    return $build;
   }
 
   /**
@@ -161,14 +184,13 @@ class ProjectDirectoryController extends ControllerBase {
       $projectInfo['url'] = $projectBaseUrl . "/projects/{$projectInfo['id']}";
     }
 
-    return [
+    $build = [
       '#theme' => 'local_contexts_site_project_directory',
       '#projects' => $projects,
       '#description' => $description,
-      '#cache' => [
-        'max-age' => 0,
-      ],
     ];
+    $this->directoryCacheability($projects, $group)->applyTo($build);
+    return $build;
   }
 
   /**
