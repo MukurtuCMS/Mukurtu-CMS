@@ -13,11 +13,16 @@
  * line when the list is narrow. The library caps list items at 60px, which
  * would cut that second line off (WCAG 1.4.10, 1.4.12).
  *
- * Scoped to the list so it outranks the module's single-class rule
- * whichever stylesheet loads last.
+ * Tagify 2.0.7 moved its rule to
+ * .tagify__dropdown .tagify__dropdown__wrapper .tagify__dropdown__item
+ * .tagify--dropdown-item-no-match (css/tagify.dropdown.css). The html prefix
+ * outranks it whichever stylesheet loads last.
  */
 
-.tagify__dropdown .tagify--dropdown-item-no-match {
+html
+  .tagify__dropdown
+  .tagify__dropdown__wrapper
+  .tagify__dropdown__item.tagify--dropdown-item-no-match {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
