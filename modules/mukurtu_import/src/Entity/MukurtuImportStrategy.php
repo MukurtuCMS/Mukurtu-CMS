@@ -70,7 +70,7 @@ class MukurtuImportStrategy extends ConfigEntityBase implements MukurtuImportStr
   const string DEFAULT_FORMAT = 'basic_html';
 
   /**
-   * A paragraph's parent fields, which exports include but imports ignore.
+   * A paragraph's parent fields, which name the item a paragraph is on.
    */
   const array PARAGRAPH_PARENT_FIELDS = ['parent_id', 'parent_type', 'parent_field_name'];
 
@@ -475,13 +475,10 @@ class MukurtuImportStrategy extends ConfigEntityBase implements MukurtuImportStr
     // back to record numbers.
     $headers = $this->getCSVHeaders($file);
     $mapping = array_values(array_filter($this->getMapping(), fn($m) => in_array($m['source'], $headers, TRUE)));
-    // A paragraph's parent fields only record which item it's on, and the
-    // Paragraphs module sets them when that item is saved. Importing them
-    // never attached a paragraph, but an edited value changed who could
-    // view and edit it, so they're export only.
-    if ($entity_type_id === 'paragraph') {
-      $mapping = array_values(array_filter($mapping, fn($m) => !in_array(explode('/', (string) $m['target'], 2)[0], self::PARAGRAPH_PARENT_FIELDS, TRUE)));
-    }
+    // A paragraph's parent fields are never set directly: the Paragraphs
+    // module sets them when the item the paragraph is on is saved. The
+    // destination takes them out of the row and adds the paragraph to that
+    // item instead (#2977).
     $process = $this->getProcess($mapping);
 
     $ids = [];
@@ -532,7 +529,9 @@ class MukurtuImportStrategy extends ConfigEntityBase implements MukurtuImportStr
       // by mukurtu_import_migrate_destination_info_alter().
       'plugin' => $entity_type_id === 'user' ? ProtocolAwareUserContent::PLUGIN_ID : "entity:$entity_type_id",
       'default_bundle' => $bundle,
-      'overwrite_properties' => $this->getOverwriteProperties($mapping),
+      // The destination takes a paragraph's parent columns out of the row,
+      // so overwriting them would blank the parent the paragraph has.
+      'overwrite_properties' => array_values(array_diff($this->getOverwriteProperties($mapping), $entity_type_id === 'paragraph' ? self::PARAGRAPH_PARENT_FIELDS : [])),
       'validate' => TRUE,
       // Turns on the checks that only apply to CSV imports, not to the site
       // migration, which shares this destination.

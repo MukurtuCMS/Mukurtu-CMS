@@ -22,7 +22,10 @@ use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\migrate\Plugin\migrate\destination\EntityContentBase;
 use Drupal\mukurtu_core\ContainerMembershipFields;
 use Drupal\mukurtu_core\Plugin\Field\FieldType\EntityReferenceRoleItem;
+use Drupal\mukurtu_import\Entity\MukurtuImportStrategy;
 use Drupal\mukurtu_import\ParagraphImportAccess;
+use Drupal\mukurtu_import\ParagraphParentAttacher;
+use Drupal\paragraphs\ParagraphInterface;
 use Drupal\mukurtu_protocol\CulturalProtocolControlledInterface;
 use Drupal\mukurtu_protocol\CulturalProtocols;
 use Drupal\migrate\Plugin\MigrationInterface;
@@ -177,6 +180,8 @@ class ProtocolAwareEntityContent extends EntityContentBase {
     // Collection/word list membership is stored on the container, so the
     // item's computed reverse field is applied to containers post-save.
     $membership_updates = $this->extractAndClearMembershipUpdates($row);
+    // A paragraph's Parent ID names the item to add it to (#2977).
+    $parent_columns = $this->extractAndClearParentColumns($row);
 
     $this->rollbackAction = MigrateIdMapInterface::ROLLBACK_DELETE;
     $entity = $this->getEntity($row, $old_destination_id_values);
@@ -242,6 +247,18 @@ class ProtocolAwareEntityContent extends EntityContentBase {
     if (!empty($this->configuration['csv_import'])) {
       $this->assertParagraphsNotOnOtherItems($entity);
     }
+    // Checked before anything is saved, so a problem with the parent fails
+    // the whole row.
+    $attachment = NULL;
+    if ($parent_columns && $entity instanceof ParagraphInterface) {
+      $attachment = $this->paragraphParentAttacher()->check(
+        $entity,
+        $parent_columns['parent_id'],
+        $parent_columns['parent_type'],
+        $parent_columns['parent_field_name'],
+        $this->currentUserBypassesAccessChecks() ? NULL : $this->currentUser,
+      );
+    }
 
     if ($this->isEntityValidationRequired($entity)) {
       $this->validateEntity($entity);
@@ -265,6 +282,18 @@ class ProtocolAwareEntityContent extends EntityContentBase {
     }
     if ($membership_changes) {
       $this->applyMembershipChanges($entity, $membership_changes);
+    }
+    if ($attachment) {
+      $definition = $this->migration->getPluginDefinition();
+      $record_number = $row->getSourceProperty('_record_number');
+      $this->paragraphParentAttacher()->record(
+        (string) ($definition['mukurtu_import_id'] ?? $this->migration->id()),
+        $entity,
+        $attachment,
+        $was_new,
+        $this->migration->id(),
+        is_numeric($record_number) ? (int) $record_number : NULL,
+      );
     }
 
     if ($this->isTranslationDestination()) {
@@ -631,6 +660,37 @@ class ProtocolAwareEntityContent extends EntityContentBase {
       }
     }
     return $updates;
+  }
+
+  /**
+   * Extracts and clears a paragraph row's parent columns.
+   *
+   * The parent fields are set by the Paragraphs module when the item the
+   * paragraph is on is saved, so they're never set directly. Only CSV imports
+   * take them out: the site migration sets them as they were.
+   *
+   * @return array<string, string>|null
+   *   The parent_id, parent_type and parent_field_name cells, trimmed, or NULL
+   *   when this isn't a CSV paragraph import or the cells are all blank.
+   */
+  protected function extractAndClearParentColumns(Row $row): ?array {
+    if (empty($this->configuration['csv_import']) || $this->storage->getEntityTypeId() !== 'paragraph') {
+      return NULL;
+    }
+    $columns = [];
+    foreach (MukurtuImportStrategy::PARAGRAPH_PARENT_FIELDS as $field_name) {
+      $value = $row->hasDestinationProperty($field_name) ? $row->getDestinationProperty($field_name) : '';
+      $row->removeDestinationProperty($field_name);
+      $columns[$field_name] = is_scalar($value) ? trim((string) $value) : '';
+    }
+    return array_filter($columns, 'strlen') ? $columns : NULL;
+  }
+
+  /**
+   * Gets the service that adds imported paragraphs to their parents.
+   */
+  protected function paragraphParentAttacher(): ParagraphParentAttacher {
+    return \Drupal::service('mukurtu_import.paragraph_parent_attacher');
   }
 
   /**
