@@ -5,6 +5,47 @@ a tagged release; see the
 [releases page](https://github.com/MukurtuCMS/Mukurtu-CMS/releases) for the tags
 themselves.
 
+## 4.0.13
+
+A security and maintenance release. It updates Drupal core for a
+critical security advisory, and fixes import, Local Contexts, login, and
+Turnstile bugs.
+
+Security:
+
+- Drupal core 11.4.15 fixes SA-CORE-2026-020, a critical information
+  disclosure advisory. Mukurtu now requires it.
+- Symfony 7.4.27, composer/installers 2.4.0, and Guzzle 7.19.1 fix security
+  advisories.
+
+Behavior changes:
+
+- An import row now fails when a reference matches nothing, such as a
+  misspelled title, an unknown cultural protocol name, or a paragraph ID that
+  doesn't exist. Before, the value was dropped and the row reported success.
+- A CSV row whose ID names an item that doesn't exist now fails, instead of
+  creating an item with that ID.
+- A content row can't list a paragraph that's already on another item. To
+  reuse its content, import it as a new paragraph.
+- Imports ignore a paragraph sheet's Parent ID, Parent type, and Parent field
+  name columns. To add a paragraph to an item, list it in that item's own
+  paragraph column.
+- The contributed modules that Mukurtu patches are pinned to exact versions,
+  so a new release of one reaches sites only in a Mukurtu release that has
+  tested it.
+
+This release also fixes several bugs. Changes to Local Contexts labels,
+notices, and projects appear without a full cache clear, and a project that
+fails to sync no longer stops cron. Users with two-factor authentication (the
+TFA module) see the code entry page after they log in. Sites whose Turnstile
+settings were lost in an earlier update no longer fail on every page.
+
+The container image for this release is `ghcr.io/mukurtucms/mukurtu:4.0.13`.
+
+To update, back up your site, run `composer update`, and then run database
+updates (`drush updb`). This release includes 1 database update. It restores
+Turnstile settings that an earlier update removed on some sites.
+
 ## 4.0.12
 
 A feature and maintenance release. It adds 3D models as media, nested taxonomy
