@@ -2,6 +2,7 @@
 
 namespace Drupal\mukurtu_local_contexts\Plugin\Field\FieldFormatter;
 
+use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Field\Attribute\FieldFormatter;
 use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Field\FormatterBase;
@@ -23,9 +24,13 @@ class LocalContextsProjectFormatter extends FormatterBase {
    */
   public function viewElements(FieldItemListInterface $items, $langcode) {
     $element = [];
+    $cacheability = new CacheableMetadata();
 
     foreach ($items as $delta => $item) {
       $project = new LocalContextsProject($item->value);
+      // Tag even projects not fetched yet, so the page shows them once
+      // they are.
+      $cacheability->addCacheTags($project->getCacheTags());
       if (!$project->isValid()) {
         continue;
       }
@@ -51,6 +56,7 @@ class LocalContextsProjectFormatter extends FormatterBase {
       ];
     }
 
+    $cacheability->applyTo($element);
     return $element;
   }
 
