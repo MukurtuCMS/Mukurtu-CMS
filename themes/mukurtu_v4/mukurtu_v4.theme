@@ -7,6 +7,7 @@ use Drupal\Core\Cache\Cache;
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\file\Entity\File;
 use Drupal\mukurtu_collection\Entity\Collection;
+use Drupal\mukurtu_local_contexts\LocalContextsProject;
 use Drupal\mukurtu_local_contexts\LocalContextsSupportedProjectManager;
 use Drupal\mukurtu_media\Entity\ThreeDModel;
 use Drupal\mukurtu_media\ModelViewer;
@@ -965,6 +966,10 @@ function mukurtu_v4_preprocess_field_group_html_element__group_community_sidebar
   $local_contexts_projects_manager = \Drupal::service('mukurtu_local_contexts.supported_project_manager');
   assert($local_contexts_projects_manager instanceof LocalContextsSupportedProjectManager);
   $variables['has_lc_projects'] = (bool) $local_contexts_projects_manager->getGroupSupportedProjects($community);
+  $variables['#cache']['tags'] = Cache::mergeTags(
+    $variables['#cache']['tags'] ?? [],
+    [LocalContextsProject::LIST_CACHE_TAG],
+  );
 }
 
 /**
@@ -989,6 +994,10 @@ function mukurtu_v4_preprocess_field_group_html_element__group_protocol_sidebar(
   $local_contexts_projects_manager = \Drupal::service('mukurtu_local_contexts.supported_project_manager');
   assert($local_contexts_projects_manager instanceof LocalContextsSupportedProjectManager);
   $variables['has_lc_projects'] = (bool) $local_contexts_projects_manager->getGroupSupportedProjects($protocol);
+  $variables['#cache']['tags'] = Cache::mergeTags(
+    $variables['#cache']['tags'] ?? [],
+    [LocalContextsProject::LIST_CACHE_TAG],
+  );
 }
 
 /**
