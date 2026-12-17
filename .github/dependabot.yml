@@ -1,17 +1,35 @@
 version: 2
 updates:
-  # Composer: security updates only.
+  # Composer: pull requests only for the contrib modules we patch.
   #
-  # open-pull-requests-limit: 0 disables version-update pull requests while
-  # leaving security updates enabled. That is deliberate: several constraints
-  # here are pinned on purpose against known-broken releases (drupal/facets is
-  # held below 3.0.4, drupal/pathauto at ~1.14.0), and routine version PRs would
-  # fight those pins. Security advisories still surface.
+  # Each module we patch is pinned to an exact version in composer.json, so a new
+  # release can't break its patch for new sites (see docs/composer-patches.md,
+  # "Pinned versions"). This opens a PR for each new release, which CI tests and
+  # whose patch we check. Everything else stays on version ranges and gets no
+  # version PRs: several of those ranges deliberately hold a package back
+  # (drupal/pathauto at ~1.14.0, for example).
+  #
+  # The allow list limits security update PRs too, which also need "Dependabot
+  # security updates" turned on in the repository's settings. Advisories for
+  # packages on ranges reach us through Dependabot alerts and the nightly
+  # composer audit (static-analysis.yml), and we update composer.lock by hand.
+  # Sites resolve those ranges themselves, so they get the fix either way.
   - package-ecosystem: composer
     directory: "/"
     schedule:
       interval: weekly
-    open-pull-requests-limit: 0
+    open-pull-requests-limit: 10
+    allow:
+      - dependency-name: "drupal/admin_theme"
+      - dependency-name: "drupal/field_group"
+      - dependency-name: "drupal/flat_taxonomy"
+      - dependency-name: "drupal/gin"
+      - dependency-name: "drupal/media_entity_soundcloud"
+      - dependency-name: "drupal/message_ui"
+      - dependency-name: "drupal/paragraphs"
+      - dependency-name: "drupal/search_api"
+      - dependency-name: "drupal/search_api_glossary"
+      - dependency-name: "drupal/tagify"
 
   # npm: build tooling only, no runtime code, so version updates are welcome.
   - package-ecosystem: npm

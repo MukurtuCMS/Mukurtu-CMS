@@ -6,6 +6,12 @@ on:
       - develop
   pull_request:
     types: [opened, synchronize, reopened]
+  # Nightly on main. CI installs without the profile's composer.lock, as a new
+  # site does, so this finds a new release that breaks one of our patches or a
+  # test within a day. A failure opens or updates one issue; see the report job.
+  schedule:
+    - cron: "23 7 * * *"
+  workflow_dispatch:
 # A new push to a pull request cancels that pull request's older run, so
 # superseded runs don't hold runners. Pushes to main and develop get a group of
 # their own and always run in full: a shared group keeps only one pending run
@@ -253,3 +259,26 @@ jobs:
           name: demo-recipe-server-log
           path: /tmp/php-server.log
           if-no-files-found: ignore
+
+  # A failed nightly run opens an issue, or comments on the open one. See
+  # scripts/ci/report-nightly-failure.sh.
+  report:
+    name: Report a failed nightly run
+    needs: [lint, testing, demo-recipe]
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Open or update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          WORKFLOW: ${{ github.workflow }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          ASSIGNEE: michael-wynne-wsu
+        run: scripts/ci/report-nightly-failure.sh
