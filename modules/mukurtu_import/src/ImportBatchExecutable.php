@@ -78,10 +78,25 @@ class ImportBatchExecutable extends MigrateBatchExecutable {
    */
   protected function batchFromDefinitionOperations(array $migration_definitons, string $operation, array $options = []): array {
     $operations = [];
+    $attach = NULL;
     foreach ($migration_definitons as $migration_definition) {
       $operations[] = [
         sprintf('%s::%s', self::class, 'batchProcessImportDefinition'),
         [$migration_definition, $options],
+      ];
+      if (($migration_definition['mukurtu_import_entity_type_id'] ?? NULL) === 'paragraph' && isset($migration_definition['mukurtu_import_id'])) {
+        $attach = [
+          (string) $migration_definition['mukurtu_import_id'],
+          (string) ($migration_definition['mukurtu_import_message'] ?? ''),
+        ];
+      }
+    }
+    // Paragraphs are added to the items their Parent ID names only after
+    // every sheet has run. See ParagraphParentAttacher.
+    if ($operations && $attach) {
+      $operations[] = [
+        sprintf('%s::%s', self::class, 'batchAttachParagraphs'),
+        $attach,
       ];
     }
     return $operations;
@@ -182,17 +197,27 @@ class ImportBatchExecutable extends MigrateBatchExecutable {
     // Save the messages for this migration only, so errors stay attributed
     // to the file that produced them rather than being flattened across all
     // files in the batch.
+    // Each message carries the language of each of its lines, recorded when
+    // the row rendered it in this request (#2972).
+    $message_language = \Drupal::service('mukurtu_import.message_language');
     if (!$started_busy) {
+      $row_messages = iterator_to_array($executable->getIdMap()->getMessages());
+      foreach ($row_messages as $row_message) {
+        $row_message->langcodes = $message_language->langcodes((string) $row_message->message);
+      }
       $context['results'][$migration->id()]['messages'] = array_merge(
         $context['results'][$migration->id()]['messages'],
-        iterator_to_array($executable->getIdMap()->getMessages())
+        $row_messages
       );
       // A large file takes several requests. Clear what was just collected
       // so the next request doesn't collect the same messages again.
       $executable->getIdMap()->clearMessages();
     }
     foreach ($message->getErrorMessages() as $error_message) {
-      $context['results'][$migration->id()]['messages'][] = (object) ['message' => $error_message];
+      $context['results'][$migration->id()]['messages'][] = (object) [
+        'message' => $error_message,
+        'langcodes' => $message_language->langcodes((string) $error_message),
+      ];
     }
     // Shown as a warning by batchFinishedImport(), not a failure: the terms
     // themselves were imported.
@@ -238,8 +263,10 @@ class ImportBatchExecutable extends MigrateBatchExecutable {
       if (empty($context['results'][$migration->id()]['@failures'])) {
         $context['results'][$migration->id()]['@failures'] = 1;
       }
+      $crash_message = $message_language->render(t('An unexpected error interrupted the import of this file and it could not be completed. Check that your file\'s columns match the selected import template, or use "Customize Settings" to map the columns manually.'));
       $context['results'][$migration->id()]['messages'][] = (object) [
-        'message' => (string) t('An unexpected error interrupted the import of this file and it could not be completed. Check that your file\'s columns match the selected import template, or use "Customize Settings" to map the columns manually.'),
+        'message' => $crash_message,
+        'langcodes' => $message_language->langcodes($crash_message),
       ];
     }
     // import() can return RESULT_FAILED before a single row is attempted
@@ -254,8 +281,10 @@ class ImportBatchExecutable extends MigrateBatchExecutable {
       // and the column-mismatch advice below would point the user at the
       // wrong cause.
       if (!$started_busy) {
+        $failed_message = $message_language->render(t('The import for this file failed before any rows could be processed. Check that your file\'s columns match the selected import template, or use "Customize Settings" to map the columns manually.'));
         $context['results'][$migration->id()]['messages'][] = (object) [
-          'message' => (string) t('The import for this file failed before any rows could be processed. Check that your file\'s columns match the selected import template, or use "Customize Settings" to map the columns manually.'),
+          'message' => $failed_message,
+          'langcodes' => $message_language->langcodes($failed_message),
         ];
       }
     }
@@ -274,6 +303,47 @@ class ImportBatchExecutable extends MigrateBatchExecutable {
         ]);
       }
     }
+  }
+
+  /**
+   * Batch callback that adds imported paragraphs to their parents.
+   *
+   * Runs after every sheet. A paragraph that couldn't be added fails its own
+   * row in its sheet's results, and a new one is deleted again.
+   *
+   * @param string $import_id
+   *   The import the paragraphs were recorded under.
+   * @param string $revision_message
+   *   The import's revision log message.
+   * @param array $context
+   *   The batch context.
+   */
+  public static function batchAttachParagraphs(string $import_id, string $revision_message, &$context): void {
+    $failures = \Drupal::service('mukurtu_import.paragraph_parent_attacher')
+      ->attachDeferred($import_id, $revision_message, \Drupal::currentUser());
+    foreach ($failures as $failure) {
+      $migration_id = $failure['migration_id'];
+      if (!isset($context['results'][$migration_id]['@numitems'])) {
+        continue;
+      }
+      $result = &$context['results'][$migration_id];
+      $result['messages'][] = (object) [
+        'message' => $failure['message'],
+        'src__record_number' => $failure['record_number'],
+        'langcodes' => \Drupal::service('mukurtu_import.message_language')->langcodes($failure['message']),
+      ];
+      $result['@failures']++;
+      // The row was counted when its paragraph was saved.
+      foreach ($result['row_details'] as $index => $detail) {
+        if ($detail['entity_type_id'] === 'paragraph' && $detail['entity_id'] === (string) $failure['paragraph_id']) {
+          $result['@' . $detail['status']] = max(0, $result['@' . $detail['status']] - 1);
+          unset($result['row_details'][$index]);
+        }
+      }
+      $result['row_details'] = array_values($result['row_details']);
+      unset($result);
+    }
+    $context['finished'] = 1;
   }
 
   /**
@@ -350,12 +420,23 @@ class ImportBatchExecutable extends MigrateBatchExecutable {
         $message = $row
           ? Html::decodeEntities((string) t('Row @row: @message', ['@row' => $row, '@message' => $raw_message->message]))
           : $raw_message->message;
-        $messages[] = ['fid' => $fid, 'message' => $message];
+        // The row number and the message's own text and languages are kept
+        // too, so pages can mark lines that aren't in the page's language
+        // without marking "Row N:" (#2972). Older entries have neither.
+        $langcodes = $raw_message->langcodes ?? [];
+        $messages[] = [
+          'fid' => $fid,
+          'message' => $message,
+          'row' => $row,
+          'text' => (string) $raw_message->message,
+          'langcodes' => $langcodes,
+        ];
         $file_message_texts[] = $message;
         $details[] = [
           'source_id' => $row,
           'status' => 'failed',
           'message' => $raw_message->message,
+          'langcodes' => $langcodes,
         ];
       }
 

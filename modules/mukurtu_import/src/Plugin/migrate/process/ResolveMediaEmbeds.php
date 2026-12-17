@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\mukurtu_import\Plugin\migrate\process;
 
+use Drupal\mukurtu_import\ImportMessageTrait;
 use DOMDocument;
 use DOMXPath;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
@@ -56,6 +57,8 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
   handle_multiples: FALSE,
 )]
 class ResolveMediaEmbeds extends ProcessPluginBase implements ContainerFactoryPluginInterface {
+
+  use ImportMessageTrait;
 
   /**
    * Cached map of media type ID to source field name, built on first use.
@@ -146,7 +149,7 @@ class ResolveMediaEmbeds extends ProcessPluginBase implements ContainerFactoryPl
           continue;
         }
         if (!$uuid) {
-          $migrate_executable->saveMessage(sprintf('Could not find a media entity with name "%s".', $name));
+          $migrate_executable->saveMessage($this->importMessage($this->t('Could not find a media entity with name "@name".', ['@name' => $name])));
           continue;
         }
         $element->setAttribute('data-entity-uuid', $uuid);
@@ -162,7 +165,7 @@ class ResolveMediaEmbeds extends ProcessPluginBase implements ContainerFactoryPl
           continue;
         }
         if (!$uuid) {
-          $migrate_executable->saveMessage(sprintf('Could not find a media entity with filename "%s".', $filename));
+          $migrate_executable->saveMessage($this->importMessage($this->t('Could not find a media entity with filename "@name".', ['@name' => $filename])));
           continue;
         }
         $element->setAttribute('data-entity-uuid', $uuid);
@@ -187,7 +190,7 @@ class ResolveMediaEmbeds extends ProcessPluginBase implements ContainerFactoryPl
           continue;
         }
         if (!$uuid) {
-          $migrate_executable->saveMessage(sprintf('Could not find a media entity matching "%s".', $identifier));
+          $migrate_executable->saveMessage($this->importMessage($this->t('Could not find a media entity matching "@identifier".', ['@identifier' => $identifier])));
           $element->setAttribute('data-entity-name', $identifier);
           $element->removeAttribute('data-entity-identifier');
           $resolved = TRUE;
@@ -303,7 +306,7 @@ class ResolveMediaEmbeds extends ProcessPluginBase implements ContainerFactoryPl
       return NULL;
     }
     if (count($results) > 1) {
-      throw new MigrateException(sprintf('"%s" is ambiguous, multiple media entities share this name. Try using data-entity-uuid instead.', $name));
+      throw $this->importError($this->t('"@name" is ambiguous, multiple media entities share this name. Try using data-entity-uuid instead.', ['@name' => $name]));
     }
 
     $media = $this->entityTypeManager->getStorage('media')->load(reset($results));
@@ -362,7 +365,7 @@ class ResolveMediaEmbeds extends ProcessPluginBase implements ContainerFactoryPl
       return NULL;
     }
     if (count($matches) > 1) {
-      throw new MigrateException(sprintf('"%s" is ambiguous, multiple media entities reference a file with this name. Try using data-entity-uuid instead.', $filename));
+      throw $this->importError($this->t('"@name" is ambiguous, multiple media entities reference a file with this name. Try using data-entity-uuid instead.', ['@name' => $filename]));
     }
 
     $media = $media_storage->load(array_key_first($matches));

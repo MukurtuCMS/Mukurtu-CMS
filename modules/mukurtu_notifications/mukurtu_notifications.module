@@ -591,6 +591,21 @@ function _mukurtu_notifications_user_wants_email(int $uid, string $template): bo
 }
 
 /**
+ * Whether every Mukurtu notification is turned off for now.
+ *
+ * Another module can turn notifications off while it saves things that
+ * aren't new activity, such as mukurtu_migrate while it migrates a Mukurtu 3
+ * site. Set the 'mukurtu_notifications_suppress_all' drupal_static() value to
+ * TRUE, and restore its previous value afterwards.
+ *
+ * @return bool
+ *   TRUE if notifications are turned off.
+ */
+function _mukurtu_notifications_all_suppressed(): bool {
+  return (bool) drupal_static('mukurtu_notifications_suppress_all', FALSE);
+}
+
+/**
  * Creates one Message per recipient and attempts email for each, gated by
  * the recipient's notification email preference.
  *
@@ -614,6 +629,9 @@ function _mukurtu_notifications_user_wants_email(int $uid, string $template): bo
  *   email regardless of preference. Defaults to 0 (no actor to exclude).
  */
 function _mukurtu_notifications_notify(string $template, array $field_values, array $recipient_uids, int $actor_uid = 0): void {
+  if (_mukurtu_notifications_all_suppressed()) {
+    return;
+  }
   if (empty($recipient_uids)) {
     return;
   }
@@ -750,6 +768,9 @@ function mukurtu_notifications_query_message_access_alter(AlterableInterface $qu
  * creation isn't in that list at all, it's in entity_insert's.
  */
 function mukurtu_notifications_entity_insert(EntityInterface $entity) {
+  if (_mukurtu_notifications_all_suppressed()) {
+    return;
+  }
   if (!$entity instanceof Node) {
     return;
   }
@@ -840,6 +861,9 @@ function _mukurtu_notifications_is_review_state(Node $node, ?string $state): boo
  * Implements hook_node_update().
  */
 function mukurtu_notifications_node_update(Node $node) {
+  if (_mukurtu_notifications_all_suppressed()) {
+    return;
+  }
   // Handle content moderation state changes regardless of published status.
   $moderation_state_changed = FALSE;
   if ($node->hasField('moderation_state') && isset($node->original)) {
@@ -1041,6 +1065,9 @@ function mukurtu_notifications_node_delete(Node $node) {
  * Implements hook_ENTITY_TYPE_insert().
  */
 function mukurtu_notifications_user_insert($entity) {
+  if (_mukurtu_notifications_all_suppressed()) {
+    return;
+  }
   // Only want to send notifications for users that
   // require action to be unblocked.
   if ($entity->isActive()) {
@@ -1163,6 +1190,9 @@ function _mukurtu_notifications_user_account_state(bool $status, bool $pending):
  * (unblocked), or active/pending->blocked (blocked).
  */
 function mukurtu_notifications_user_update($account) {
+  if (_mukurtu_notifications_all_suppressed()) {
+    return;
+  }
   if (!isset($account->original)) {
     return;
   }
@@ -1579,6 +1609,9 @@ function _mukurtu_notifications_manager_uids_who_can_view(NodeInterface $node): 
  * Implements hook_comment_insert().
  */
 function mukurtu_notifications_comment_insert(CommentInterface $comment) {
+  if (_mukurtu_notifications_all_suppressed()) {
+    return;
+  }
   $node = $comment->getCommentedEntity();
   if (!($node instanceof Node)) {
     return;
@@ -1622,6 +1655,9 @@ function mukurtu_notifications_comment_insert(CommentInterface $comment) {
  * approved (transitions from unpublished to published).
  */
 function mukurtu_notifications_comment_update(CommentInterface $comment) {
+  if (_mukurtu_notifications_all_suppressed()) {
+    return;
+  }
   if (!isset($comment->original) || $comment->original->isPublished() || !$comment->isPublished()) {
     return;
   }
@@ -1679,6 +1715,9 @@ function mukurtu_notifications_comment_delete(CommentInterface $comment) {
  * Implements hook_og_membership_insert().
  */
 function mukurtu_notifications_og_membership_insert(OgMembership $membership) {
+  if (_mukurtu_notifications_all_suppressed()) {
+    return;
+  }
   $group = $membership->getGroup();
   if (!$group) {
     return;

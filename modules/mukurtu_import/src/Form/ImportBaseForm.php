@@ -3,6 +3,7 @@
 namespace Drupal\mukurtu_import\Form;
 
 use Drupal\Component\Render\MarkupInterface;
+use Drupal\Component\Utility\Html;
 use Drupal\Component\Utility\Xss;
 use Drupal\Component\Uuid\UuidInterface;
 use Drupal\Core\Render\Markup;
@@ -322,6 +323,54 @@ class ImportBaseForm extends FormBase {
    */
   public static function formatImportMessage(string $message): MarkupInterface {
     return Markup::create(Xss::filter($message, ['em']));
+  }
+
+  /**
+   * Prepares the lines of a stored import message for display.
+   *
+   * A line in another language than the page's is marked with its language,
+   * so screen readers pronounce it correctly (#2972). "Row N:" is in the
+   * page's language, so it isn't marked.
+   *
+   * @param array $message
+   *   An entry from getMessages(). Entries stored before #2972 have only a
+   *   'message', and are shown as they were.
+   *
+   * @return \Drupal\Component\Render\MarkupInterface[]
+   *   The lines, safe to render as markup.
+   */
+  public static function formatImportMessageLines(array $message): array {
+    if (!isset($message['text'])) {
+      return array_map([static::class, 'formatImportMessage'], array_values(array_filter(explode("\n", (string) ($message['message'] ?? '')))));
+    }
+    $lines = array_values(array_filter(explode("\n", (string) $message['text']), fn($line) => trim($line) !== ''));
+    $formatted = [];
+    foreach ($lines as $delta => $line) {
+      $markup = static::markLanguage(static::formatImportMessage($line), $message['langcodes'][$delta] ?? NULL);
+      if ($delta === 0 && !empty($message['row'])) {
+        $markup = t('Row @row: @message', ['@row' => $message['row'], '@message' => $markup]);
+      }
+      $formatted[] = $markup;
+    }
+    return $formatted;
+  }
+
+  /**
+   * Marks text whose language isn't the page's.
+   *
+   * @param \Drupal\Component\Render\MarkupInterface $text
+   *   Safe markup.
+   * @param string|null $langcode
+   *   The text's language, or NULL if it isn't known.
+   *
+   * @return \Drupal\Component\Render\MarkupInterface
+   *   The text, in a span with a lang attribute when its language differs.
+   */
+  public static function markLanguage(MarkupInterface $text, ?string $langcode): MarkupInterface {
+    if (!$langcode || $langcode === \Drupal::languageManager()->getCurrentLanguage()->getId()) {
+      return $text;
+    }
+    return Markup::create('<span lang="' . Html::escape($langcode) . '">' . $text . '</span>');
   }
 
   public function getMessages() {

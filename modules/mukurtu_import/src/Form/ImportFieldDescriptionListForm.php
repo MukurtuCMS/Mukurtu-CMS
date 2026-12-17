@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Drupal\mukurtu_import\Form;
 
 use Drupal\Core\Form\FormStateInterface;
-use Drupal\mukurtu_import\Entity\MukurtuImportStrategy;
 use Symfony\Component\HttpFoundation\Response;
 
 class ImportFieldDescriptionListForm extends ImportBaseForm {
@@ -54,11 +53,18 @@ class ImportFieldDescriptionListForm extends ImportBaseForm {
       ];
     }
     elseif ($entity_type === 'paragraph') {
-      // Exports include a paragraph's parent fields, but imports ignore them
-      // (see MukurtuImportStrategy::toDefinition()).
-      $parent_description = $this->t("Export only. Shows which item this paragraph is on. It's ignored on import: to add a paragraph to an item, list it in that item's own paragraph column.");
-      $field_description_overrides += array_fill_keys(MukurtuImportStrategy::PARAGRAPH_PARENT_FIELDS, $parent_description);
-      $field_format_overrides += array_fill_keys(MukurtuImportStrategy::PARAGRAPH_PARENT_FIELDS, $this->t('Ignored on import.'));
+      // Parent ID adds a paragraph to an existing item (see
+      // ParagraphParentAttacher).
+      $field_description_overrides += [
+        'parent_id' => $this->t("The ID or UUID of the item this paragraph is on. Fill it in on a new paragraph to add it to the end of that item's paragraphs. The item must already exist."),
+        'parent_type' => $this->t('The type of the item this paragraph is on: "node" for a content item, or "paragraph" for a dictionary word entry. Required when Parent ID is filled in.'),
+        'parent_field_name' => $this->t("The item's field this paragraph is in. Optional on import: it's worked out from the paragraph type."),
+      ];
+      $field_format_overrides += [
+        'parent_id' => $this->t('An ID or UUID.'),
+        'parent_type' => $this->t('node or paragraph.'),
+        'parent_field_name' => $this->t("Optional. A field's machine name, such as field_sample_sentences."),
+      ];
     }
     elseif ($entity_type === 'user') {
       $field_description_overrides = [
@@ -137,10 +143,10 @@ class ImportFieldDescriptionListForm extends ImportBaseForm {
       '#markup' => '<p>' . $this->t('At least one of the following must be mapped to uniquely identify each row: ID, UUID, or a unique field such as the title or name below. If none are mapped, every imported row will be treated as new content.') . '</p>',
     ];
 
-    // A paragraph sheet can't attach its paragraphs by itself (see #2975).
+    // How a paragraph sheet puts paragraphs on items (#2975, #2977).
     if ($entity_type === 'paragraph') {
       $form['paragraph_note'] = [
-        '#markup' => '<p>' . $this->t("A paragraph appears on an item only when the item's own paragraph column lists it. To add new paragraphs, import this sheet with the item's sheet: give each new paragraph a UUID here, and list those UUIDs in the item's paragraph column, along with the paragraphs it already has.") . '</p>',
+        '#markup' => '<p>' . $this->t("To add new paragraphs to existing items, fill in Parent ID and Parent type. Paragraphs can't be moved to a different item. To add paragraphs to an item created in the same import, give each new paragraph a UUID here, and list those UUIDs in the item's paragraph column.") . '</p>',
       ];
     }
 

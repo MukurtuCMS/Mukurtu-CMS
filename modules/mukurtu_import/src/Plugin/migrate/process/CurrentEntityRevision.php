@@ -4,6 +4,7 @@ declare(strict_types = 1);
 
 namespace Drupal\mukurtu_import\Plugin\migrate\process;
 
+use Drupal\mukurtu_import\ImportMessageTrait;
 use Drupal\Component\Plugin\Exception\PluginException;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Entity\RevisionableInterface;
@@ -20,6 +21,8 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 #[MigrateProcess('current_entity_revision')]
 class CurrentEntityRevision extends ProcessPluginBase implements ContainerFactoryPluginInterface {
+
+  use ImportMessageTrait;
 
   /**
    * Constructs a CurrentEntityRevision object.
@@ -63,7 +66,7 @@ class CurrentEntityRevision extends ProcessPluginBase implements ContainerFactor
     if (is_array($value)) {
       $target_id = $value['target_id'] ?? NULL;
       if (!$target_id) {
-        throw new MigrateException(sprintf('"%s" is not a valid entity reference.', json_encode($value)));
+        throw $this->importError($this->t('"@value" is not a valid entity reference.', ['@value' => json_encode($value)]));
       }
     }
 
@@ -75,7 +78,7 @@ class CurrentEntityRevision extends ProcessPluginBase implements ContainerFactor
     try {
       $entity = $this->entityTypeManager->getStorage($entity_type)->load($target_id);
       if (!$entity instanceof RevisionableInterface) {
-        throw new MigrateException(sprintf('Could not lookup current revision for ID "%s".', $target_id));
+        throw $this->importError($this->t('Could not lookup current revision for ID "@id".', ['@id' => $target_id]));
       }
       return [
         'target_id' => (int) $target_id,
@@ -83,7 +86,10 @@ class CurrentEntityRevision extends ProcessPluginBase implements ContainerFactor
       ];
     }
     catch (PluginException $e) {
-      throw new MigrateException(sprintf('Could not lookup current revision for ID "%s": %s', $target_id, $e->getMessage()));
+      throw $this->importError($this->t('Could not lookup current revision for ID "@id": @error', [
+        '@id' => $target_id,
+        '@error' => $e->getMessage(),
+      ]));
     }
   }
 

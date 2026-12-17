@@ -10,6 +10,8 @@ use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\migrate\MigrateExecutable;
 use Drupal\migrate\MigrateMessage;
 use Drupal\mukurtu_import\Form\ImportFieldDescriptionListForm;
+use Drupal\mukurtu_import\ImportBatchExecutable;
+use Drupal\mukurtu_import\ParagraphParentAttacher;
 use Drupal\node\Entity\Node;
 use Drupal\node\NodeInterface;
 use Drupal\paragraphs\Entity\Paragraph;
@@ -17,10 +19,10 @@ use Drupal\paragraphs\Entity\ParagraphsType;
 use Drupal\paragraphs\ParagraphInterface;
 
 /**
- * Tests the paragraph import fixes from #2975.
+ * Tests how imports put paragraphs on items (#2975, #2977).
  *
- * - A paragraph sheet's Parent ID, Parent type and Parent field name columns
- *   are export only: imports ignore them.
+ * - A paragraph sheet's Parent ID and Parent type add a paragraph to an
+ *   existing item once every sheet has run. Paragraphs can't move.
  * - A row whose ID column names an item that doesn't exist fails, instead of
  *   creating an item with that ID.
  * - A content row can't list a paragraph that's already on another item.
@@ -51,48 +53,68 @@ class ImportParagraphSnagsTest extends MukurtuImportTestBase {
     $this->installEntitySchema('paragraph');
     $this->installConfig(['entity_reference_revisions', 'paragraphs']);
 
-    ParagraphsType::create(['id' => 'simple_paragraph', 'label' => 'Simple Paragraph'])->save();
     FieldStorageConfig::create([
       'field_name' => 'field_paragraph_text',
       'entity_type' => 'paragraph',
       'type' => 'string',
     ])->save();
-    FieldConfig::create([
-      'field_name' => 'field_paragraph_text',
-      'entity_type' => 'paragraph',
-      'bundle' => 'simple_paragraph',
-      'label' => 'Simple Text',
-    ])->save();
-
-    foreach (['field_paragraphs', 'field_other_paragraphs'] as $field_name) {
-      FieldStorageConfig::create([
-        'field_name' => $field_name,
-        'entity_type' => 'node',
-        'type' => 'entity_reference_revisions',
-        'cardinality' => -1,
-        'settings' => ['target_type' => 'paragraph'],
-      ])->save();
+    // A container paragraph holds simple ones, as a dictionary word entry
+    // holds sample sentences. A single paragraph goes in a field that holds
+    // only one, as knowledge keepers do.
+    $types = [
+      'simple_paragraph' => 'Simple Paragraph',
+      'container_paragraph' => 'Container',
+      'single_paragraph' => 'Single',
+    ];
+    foreach ($types as $bundle => $label) {
+      ParagraphsType::create(['id' => $bundle, 'label' => $label])->save();
       FieldConfig::create([
-        'field_name' => $field_name,
-        'entity_type' => 'node',
-        'bundle' => 'protocol_aware_content',
-        'label' => $field_name,
-        'settings' => [
-          'handler' => 'default:paragraph',
-          'handler_settings' => [
-            'target_bundles' => ['simple_paragraph' => 'simple_paragraph'],
-            'negate' => FALSE,
-          ],
-        ],
+        'field_name' => 'field_paragraph_text',
+        'entity_type' => 'paragraph',
+        'bundle' => $bundle,
+        'label' => 'Simple Text',
       ])->save();
     }
+
+    foreach (['field_paragraphs', 'field_other_paragraphs'] as $field_name) {
+      $this->paragraphField('node', 'protocol_aware_content', $field_name, 'simple_paragraph');
+    }
+    $this->paragraphField('node', 'protocol_aware_content', 'field_containers', 'container_paragraph');
+    $this->paragraphField('node', 'protocol_aware_content', 'field_single', 'single_paragraph', 1);
+    $this->paragraphField('paragraph', 'container_paragraph', 'field_nested', 'simple_paragraph');
+  }
+
+  /**
+   * Adds a field that holds one type of paragraph.
+   */
+  protected function paragraphField(string $entity_type, string $bundle, string $field_name, string $paragraph_type, int $cardinality = -1): void {
+    FieldStorageConfig::create([
+      'field_name' => $field_name,
+      'entity_type' => $entity_type,
+      'type' => 'entity_reference_revisions',
+      'cardinality' => $cardinality,
+      'settings' => ['target_type' => 'paragraph'],
+    ])->save();
+    FieldConfig::create([
+      'field_name' => $field_name,
+      'entity_type' => $entity_type,
+      'bundle' => $bundle,
+      'label' => $field_name,
+      'settings' => [
+        'handler' => 'default:paragraph',
+        'handler_settings' => [
+          'target_bundles' => [$paragraph_type => $paragraph_type],
+          'negate' => FALSE,
+        ],
+      ],
+    ])->save();
   }
 
   /**
    * Creates a paragraph.
    */
-  protected function paragraph(string $text): ParagraphInterface {
-    $paragraph = Paragraph::create(['type' => 'simple_paragraph', 'field_paragraph_text' => $text]);
+  protected function paragraph(string $text, string $bundle = 'simple_paragraph', array $values = []): ParagraphInterface {
+    $paragraph = Paragraph::create(['type' => $bundle, 'field_paragraph_text' => $text] + $values);
     $paragraph->save();
     return $paragraph;
   }
@@ -100,8 +122,8 @@ class ImportParagraphSnagsTest extends MukurtuImportTestBase {
   /**
    * Creates an item that lists the given paragraphs.
    */
-  protected function item(string $title, array $paragraphs = []): NodeInterface {
-    $node = Node::create([
+  protected function item(string $title, array $paragraphs = [], array $values = []): NodeInterface {
+    $node = Node::create($values + [
       'title' => $title,
       'type' => 'protocol_aware_content',
       'field_paragraphs' => $paragraphs,
@@ -117,8 +139,56 @@ class ImportParagraphSnagsTest extends MukurtuImportTestBase {
   /**
    * Imports a paragraph sheet.
    */
-  protected function importParagraphs(array $rows, array $mapping): void {
-    $this->importCsvFile($this->createCsvFile($rows), $mapping, 'paragraph', 'simple_paragraph');
+  protected function importParagraphs(array $rows, array $mapping, string $bundle = 'simple_paragraph'): void {
+    $this->importCsvFile($this->createCsvFile($rows), $mapping, 'paragraph', $bundle);
+  }
+
+  /**
+   * Imports a paragraph sheet with Text and the parent columns.
+   *
+   * @param array $rows
+   *   Data rows: text, parent ID, parent type, parent field name.
+   * @param string $bundle
+   *   The paragraph type.
+   *
+   * @return string
+   *   The sheet's migration ID, which its paragraphs are recorded under.
+   */
+  protected function importWithParents(array $rows, string $bundle = 'simple_paragraph'): string {
+    $header = ['Text', 'Parent ID', 'Parent type', 'Parent field name'];
+    $mapping = array_merge([
+      ['target' => 'field_paragraph_text', 'source' => 'Text'],
+    ], self::PARENT_MAPPING);
+    $this->importParagraphs(array_merge([$header], $rows), $mapping, $bundle);
+    return $this->lastMigration->id();
+  }
+
+  /**
+   * Adds the paragraphs recorded by a sheet, as the import's last step does.
+   *
+   * @return array
+   *   The paragraphs that couldn't be added.
+   */
+  protected function attach(string $migration_id): array {
+    return $this->container->get('mukurtu_import.paragraph_parent_attacher')->attachDeferred($migration_id, 'Imported', $this->container->get('current_user'));
+  }
+
+  /**
+   * Gets paragraph IDs by text.
+   *
+   * @return int[]
+   *   The IDs, oldest first.
+   */
+  protected function idsByText(string $text): array {
+    $ids = $this->entityTypeManager->getStorage('paragraph')->getQuery()->accessCheck(FALSE)->condition('field_paragraph_text', $text)->sort('id')->execute();
+    return array_map('intval', array_values($ids));
+  }
+
+  /**
+   * Counts an item's revisions.
+   */
+  protected function revisionCount(NodeInterface $node): int {
+    return (int) $this->entityTypeManager->getStorage('node')->getQuery()->accessCheck(FALSE)->allRevisions()->condition('nid', $node->id())->count()->execute();
   }
 
   /**
@@ -173,46 +243,233 @@ class ImportParagraphSnagsTest extends MukurtuImportTestBase {
   }
 
   /**
-   * The parent columns don't attach a new paragraph or record a parent.
+   * Parent ID adds new paragraphs to the end of an existing item's list.
+   *
+   * By ID or UUID, with or without Parent field name, in row order, and with
+   * one new revision of the item however many it gets.
    */
-  public function testParentColumnsIgnoredOnNewParagraph(): void {
-    $item = $this->item('Item');
+  public function testParentIdAddsNewParagraphs(): void {
+    $existing = $this->paragraph('Existing');
+    $item = $this->item('Item', [$existing]);
+    $revisions = $this->revisionCount($item);
 
-    $this->importParagraphs([
-      ['Text', 'Parent ID', 'Parent type', 'Parent field name'],
-      ['Valid parent', $item->id(), 'node', 'field_paragraphs'],
-      ['Missing parent', '99999', 'node', 'field_paragraphs'],
-    ], array_merge([['target' => 'field_paragraph_text', 'source' => 'Text']], self::PARENT_MAPPING));
-
+    $migration_id = $this->importWithParents([
+      // The test item type has two fields for this paragraph type, so rows
+      // name the field. A blank name is tested where there's only one.
+      ['First', $item->id(), 'node', 'field_paragraphs'],
+      ['No parent', '', '', ''],
+      ['Second', $item->uuid(), 'node', 'field_paragraphs'],
+    ]);
     $this->assertSame([], $this->messages());
-    $ids = $this->entityTypeManager->getStorage('paragraph')->getQuery()->accessCheck(FALSE)->execute();
-    $this->assertCount(2, $ids);
-    foreach ($ids as $id) {
-      $this->assertSame([NULL, NULL, NULL], $this->parentOf($id));
-    }
-    $this->assertSame([], $this->listed($item));
+    // Nothing is added until the import's last step.
+    $this->assertSame([(int) $existing->id()], $this->listed($item));
+
+    $this->assertSame([], $this->attach($migration_id));
+    [$first] = $this->idsByText('First');
+    [$second] = $this->idsByText('Second');
+    $this->assertSame([(int) $existing->id(), $first, $second], $this->listed($item));
+    $this->assertSame(['node', (string) $item->id(), 'field_paragraphs'], $this->parentOf($first));
+    $this->assertSame(['node', (string) $item->id(), 'field_paragraphs'], $this->parentOf($second));
+    $this->assertSame([NULL, NULL, NULL], $this->parentOf($this->idsByText('No parent')[0]));
+    $this->assertSame($revisions + 1, $this->revisionCount($item));
+    $this->assertSame('Imported', $this->reload('node', $item->id())->getRevisionLogMessage());
+
+    // Parent field name picks between fields that take the same type.
+    $migration_id = $this->importWithParents([['Other', $item->id(), 'node', 'field_other_paragraphs']]);
+    $this->attach($migration_id);
+    $this->assertSame($this->idsByText('Other'), $this->listed($item, 'field_other_paragraphs'));
   }
 
   /**
-   * The parent columns can't change an attached paragraph's parent.
+   * Each problem with the parent fails the row with its own message.
    */
-  public function testParentColumnsIgnoredOnUpdate(): void {
-    $paragraph = $this->paragraph('Attached');
-    $item = $this->item('Item', [$paragraph]);
-    $before = $this->parentOf($paragraph->id());
-    $this->assertSame(['node', (string) $item->id(), 'field_paragraphs'], $before);
+  public function testParentProblemsFailRow(): void {
+    $item = $this->item('Item');
+    $free = $this->paragraph('Free');
+
+    $this->importWithParents([
+      ['Only ID', $item->id(), '', ''],
+      ['Only type', '', 'node', ''],
+      ['Bad type', $item->id(), 'user', ''],
+      ['Missing', '99999', 'node', ''],
+      ['Missing UUID', '1b4e28ba-2fa1-11d2-883f-0016d3cca427', 'node', ''],
+      ['No field', $free->id(), 'paragraph', ''],
+      ['Wrong field', $item->id(), 'node', 'field_containers'],
+    ]);
+
+    $this->assertSame([
+      'Fill in both Parent ID and Parent type, or leave both blank.',
+      'Fill in both Parent ID and Parent type, or leave both blank.',
+      'Parent type "user" can\'t have paragraphs. Use "node" for a content item, or "paragraph" for a dictionary word entry.',
+      'No content item matches the Parent ID "99999". Check that the ID or UUID is correct.',
+      'No content item matches the Parent ID "1b4e28ba-2fa1-11d2-883f-0016d3cca427". Check that the ID or UUID is correct.',
+      '"Simple Paragraph ' . $free->id() . '" can\'t have Simple Paragraph paragraphs.',
+      'Parent field name "field_containers" doesn\'t match. Leave it blank, or use "field_other_paragraphs".',
+    ], $this->messages());
+    // No row saved a paragraph.
+    $this->assertSame([(int) $free->id()], array_map('intval', array_values($this->entityTypeManager->getStorage('paragraph')->getQuery()->accessCheck(FALSE)->execute())));
+  }
+
+  /**
+   * An existing paragraph can't move, but one on no item can be added.
+   */
+  public function testExistingParagraphs(): void {
+    $attached = $this->paragraph('Attached');
+    $item = $this->item('Item', [$attached]);
+    $other = $this->item('Other item');
+    $free = $this->paragraph('Free');
+    $revisions = $this->revisionCount($item);
+    $mapping = array_merge([
+      ['target' => 'id', 'source' => 'ID'],
+      ['target' => 'field_paragraph_text', 'source' => 'Text'],
+    ], self::PARENT_MAPPING);
 
     $this->importParagraphs([
       ['ID', 'Text', 'Parent ID', 'Parent type', 'Parent field name'],
-      [$paragraph->id(), 'Edited', '99999', 'node', 'field_other_paragraphs'],
-    ], array_merge([
-      ['target' => 'id', 'source' => 'ID'],
-      ['target' => 'field_paragraph_text', 'source' => 'Text'],
-    ], self::PARENT_MAPPING));
+      [$attached->id(), 'Same parent', $item->id(), 'node', 'field_paragraphs'],
+      [$attached->id(), 'Moved', $other->id(), 'node', 'field_paragraphs'],
+      [$free->id(), 'Free, now added', $other->id(), 'node', 'field_paragraphs'],
+    ], $mapping);
+    $this->assertSame([sprintf('Paragraph "%s" is already on another item. To put this content on a different item, import it as a new paragraph.', $attached->id())], $this->messages());
+    $this->assertSame([], $this->attach($this->lastMigration->id()));
 
+    $this->assertSame('Same parent', $this->reload('paragraph', $attached->id())->get('field_paragraph_text')->value);
+    // Updating a paragraph keeps the parent it has.
+    $this->assertSame(['node', (string) $item->id(), 'field_paragraphs'], $this->parentOf($attached->id()));
+    $this->assertSame([(int) $attached->id()], $this->listed($item));
+    $this->assertSame($revisions, $this->revisionCount($item));
+    $this->assertSame([(int) $free->id()], $this->listed($other));
+  }
+
+  /**
+   * A field that holds one paragraph can't take a second.
+   */
+  public function testFullSingleParagraphFieldFailsRow(): void {
+    $single = $this->paragraph('Already there', 'single_paragraph');
+    $full = $this->item('Full', [], ['field_single' => [$single]]);
+    $empty = $this->item('Empty');
+
+    $migration_id = $this->importWithParents([
+      ['Second', $full->id(), 'node', ''],
+      ['First', $empty->id(), 'node', ''],
+    ], 'single_paragraph');
+    $this->assertSame(['"Full" already has a Single paragraph, and it can have only one. To replace it, use the item\'s own sheet.'], $this->messages());
+    $this->attach($migration_id);
+    $this->assertSame([(int) $single->id()], $this->listed($full, 'field_single'));
+    $this->assertSame($this->idsByText('First'), $this->listed($empty, 'field_single'));
+    $this->assertSame([], $this->idsByText('Second'));
+  }
+
+  /**
+   * Adding a paragraph to an item needs permission to edit the item.
+   */
+  public function testParentNeedsEditAccess(): void {
+    $item = $this->item('Not theirs');
+    $outsider = $this->createUser();
+    $this->community->addMember($outsider);
+    $this->protocol->addMember($outsider);
+    $this->setCurrentUser($outsider);
+
+    $this->importWithParents([['Added', $item->id(), 'node', '']]);
+    $this->assertSame(['You can\'t edit "Not theirs", so this paragraph can\'t be added to it.'], $this->messages());
+    $this->assertSame([], $this->idsByText('Added'));
+  }
+
+  /**
+   * An item sheet in the same import doesn't undo an added paragraph.
+   *
+   * Paragraph sheets run first, and the item sheet's column replaces the
+   * item's list, so the paragraph is added after both.
+   */
+  public function testItemSheetInSameImportKeepsAddedParagraph(): void {
+    $old = $this->paragraph('Old');
+    $kept = $this->paragraph('Kept');
+    $item = $this->item('Item', [$old]);
+
+    $migration_id = $this->importWithParents([['Added', $item->id(), 'node', 'field_paragraphs']]);
+    [$added] = $this->idsByText('Added');
+    $this->importItems([['nid', 'Paragraphs'], [$item->id(), "{$kept->id()};$added"]], [
+      ['target' => 'nid', 'source' => 'nid'],
+      ['target' => 'field_paragraphs', 'source' => 'Paragraphs'],
+    ]);
     $this->assertSame([], $this->messages());
-    $this->assertSame('Edited', $this->reload('paragraph', $paragraph->id())->get('field_paragraph_text')->value);
-    $this->assertSame($before, $this->parentOf($paragraph->id()));
+    // The item sheet already lists it, so it isn't added twice.
+    $this->assertSame([], $this->attach($migration_id));
+    $this->assertSame([(int) $kept->id(), $added], $this->listed($item));
+
+    // An item sheet that leaves it out doesn't remove it either.
+    $migration_id = $this->importWithParents([['Added later', $item->id(), 'node', 'field_paragraphs']]);
+    $this->importItems([['nid', 'Paragraphs'], [$item->id(), (string) $kept->id()]], [
+      ['target' => 'nid', 'source' => 'nid'],
+      ['target' => 'field_paragraphs', 'source' => 'Paragraphs'],
+    ]);
+    $this->attach($migration_id);
+    $this->assertSame([(int) $kept->id(), ...$this->idsByText('Added later')], $this->listed($item));
+  }
+
+  /**
+   * A paragraph can be added to a paragraph, such as a word entry.
+   *
+   * The item the parent is on is saved, so it points at the parent's new
+   * revision.
+   */
+  public function testParagraphParent(): void {
+    $container = $this->paragraph('Container', 'container_paragraph');
+    $item = $this->item('Item', [], ['field_containers' => [$container]]);
+
+    $migration_id = $this->importWithParents([['Nested', $container->uuid(), 'paragraph', '']]);
+    $this->assertSame([], $this->messages());
+    $this->assertSame([], $this->attach($migration_id));
+
+    $container = $this->reload('paragraph', $container->id());
+    $this->assertSame($this->idsByText('Nested'), array_map('intval', array_column($container->get('field_nested')->getValue(), 'target_id')));
+    $this->assertSame(['paragraph', (string) $container->id(), 'field_nested'], $this->parentOf($this->idsByText('Nested')[0]));
+    $this->assertSame((int) $container->getRevisionId(), (int) $this->reload('node', $item->id())->get('field_containers')->target_revision_id);
+  }
+
+  /**
+   * A paragraph that can't be added at the end fails its own row.
+   *
+   * The new paragraph is deleted, so it isn't left on no item.
+   */
+  public function testLateFailureIsReportedOnItsRow(): void {
+    $item = $this->item('Item');
+    $migration_id = $this->importWithParents([['Orphan', $item->id(), 'node', '']]);
+    [$orphan] = $this->idsByText('Orphan');
+    $item->delete();
+
+    // The wizard records a sheet's paragraphs under its import ID, and the
+    // test helper under the migration ID. Move them across.
+    $import_id = 'import_' . $this->randomMachineName();
+    $key_value = $this->container->get('keyvalue.expirable');
+    $records = $key_value->get(ParagraphParentAttacher::COLLECTION . $migration_id)->getAll();
+    $this->assertNotEmpty($records);
+    $key_value->get(ParagraphParentAttacher::COLLECTION . $import_id)->setMultipleWithExpire($records, 60);
+
+    $context = [
+      'results' => [
+        $migration_id => [
+          '@numitems' => 1,
+          '@created' => 1,
+          '@updated' => 0,
+          '@failures' => 0,
+          'messages' => [],
+          'row_details' => [
+            ['status' => 'created', 'entity_type_id' => 'paragraph', 'entity_id' => (string) $orphan],
+          ],
+        ],
+      ],
+    ];
+    ImportBatchExecutable::batchAttachParagraphs($import_id, 'Imported', $context);
+
+    $result = $context['results'][$migration_id];
+    $this->assertSame(1, $result['@failures']);
+    $this->assertSame(0, $result['@created']);
+    $this->assertSame([], $result['row_details']);
+    $this->assertSame('No content item matches the Parent ID "' . $item->id() . '". Check that the ID or UUID is correct.', $result['messages'][0]->message);
+    // The data row after the header row.
+    $this->assertSame(1, $result['messages'][0]->src__record_number);
+    $this->assertNull($this->reload('paragraph', $orphan));
   }
 
   /**
@@ -361,12 +618,26 @@ class ImportParagraphSnagsTest extends MukurtuImportTestBase {
   public function testParentColumnDescriptions(): void {
     $form = ImportFieldDescriptionListForm::create($this->container)->buildForm([], new FormState(), 'paragraph', 'simple_paragraph');
     $options = ($form['table_required']['#options'] ?? []) + ($form['table_optional']['#options'] ?? []);
-    foreach (['parent_id', 'parent_type', 'parent_field_name'] as $field_name) {
+    $expected = [
+      'parent_id' => [
+        "The ID or UUID of the item this paragraph is on. Fill it in on a new paragraph to add it to the end of that item's paragraphs. The item must already exist.",
+        'An ID or UUID.',
+      ],
+      'parent_type' => [
+        'The type of the item this paragraph is on: "node" for a content item, or "paragraph" for a dictionary word entry. Required when Parent ID is filled in.',
+        'node or paragraph.',
+      ],
+      'parent_field_name' => [
+        "The item's field this paragraph is in. Optional on import: it's worked out from the paragraph type.",
+        "Optional. A field's machine name, such as field_sample_sentences.",
+      ],
+    ];
+    foreach ($expected as $field_name => [$description, $format]) {
       $this->assertArrayHasKey($field_name, $options);
-      $this->assertSame("Export only. Shows which item this paragraph is on. It's ignored on import: to add a paragraph to an item, list it in that item's own paragraph column.", (string) $options[$field_name]['description']);
-      $this->assertSame('Ignored on import.', (string) $options[$field_name]['format']);
+      $this->assertSame($description, (string) $options[$field_name]['description']);
+      $this->assertSame($format, (string) $options[$field_name]['format']);
     }
-    $this->assertStringContainsString('give each new paragraph a UUID here', (string) $form['paragraph_note']['#markup']);
+    $this->assertStringContainsString('To add new paragraphs to existing items, fill in Parent ID and Parent type.', (string) $form['paragraph_note']['#markup']);
 
     // Only paragraph pages get the note.
     $form = ImportFieldDescriptionListForm::create($this->container)->buildForm([], new FormState(), 'node', 'protocol_aware_content');

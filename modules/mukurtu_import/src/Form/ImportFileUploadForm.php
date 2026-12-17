@@ -141,7 +141,7 @@ class ImportFileUploadForm extends ImportBaseForm implements TrustedCallbackInte
   public static function appendFileMessages(array &$element, array $messages): void {
     foreach ($messages as $message) {
       if (isset($message['fid']) && isset($element["file_{$message['fid']}"])) {
-        $text = (string) static::formatImportMessage((string) $message['message']);
+        $text = implode("\n", array_map('strval', static::formatImportMessageLines($message)));
         $element["file_{$message['fid']}"]["selected"]["#title"] .= "<span class=\"import--error\">{$text}</span>";
       }
     }
