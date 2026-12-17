@@ -15,6 +15,7 @@ use Drupal\Core\Logger\LoggerChannelTrait;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Utility\Token;
+use Drupal\image\ImageStyleInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -92,7 +93,7 @@ class MukurtuFooterBlock extends BlockBase implements ContainerFactoryPluginInte
       if ($file) {
         $link_item = $paragraph->get('field_footer_logo_link')->first();
         $logos[] = [
-          'url'      => $this->fileUrlGenerator->generateString($file->getFileUri()),
+          'url'      => $this->logoUrl($file->getFileUri()),
           'alt'      => $image_item->alt ?? '',
           'link_url' => $link_item ? $link_item->getUrl()->toString() : '',
         ];
@@ -176,6 +177,21 @@ class MukurtuFooterBlock extends BlockBase implements ContainerFactoryPluginInte
         ),
       ],
     ];
+  }
+
+  /**
+   * Returns a logo's URL, resized when the image can be.
+   *
+   * Logos show at up to 150px tall, so a 900px-wide copy stays sharp on
+   * high-density screens. SVG logos, and sites without the style, keep the
+   * original file.
+   */
+  protected function logoUrl(string $uri): string {
+    $style = $this->entityTypeManager->getStorage('image_style')->load('large_900px');
+    if ($style instanceof ImageStyleInterface && $style->supportsUri($uri)) {
+      return $this->fileUrlGenerator->transformRelative($style->buildUrl($uri));
+    }
+    return $this->fileUrlGenerator->generateString($uri);
   }
 
 }

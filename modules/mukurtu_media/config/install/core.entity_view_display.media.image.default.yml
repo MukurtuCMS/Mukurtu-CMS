@@ -2,6 +2,7 @@ langcode: en
 status: true
 dependencies:
   config:
+    - image.style.large_900px
     - media.type.image
   module:
     - image
@@ -15,7 +16,7 @@ content:
     label: hidden
     settings:
       image_link: ''
-      image_style: ''
+      image_style: large_900px
       image_loading:
         attribute: lazy
     third_party_settings: {  }

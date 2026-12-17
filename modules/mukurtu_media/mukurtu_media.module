@@ -19,6 +19,7 @@ use Drupal\file\FileInterface;
 use Drupal\media_library\Form\FileUploadForm;
 use Drupal\media_library\Plugin\Field\FieldWidget\MediaLibraryWidget;
 use Drupal\mukurtu_core\Event\RepresentativeMediaComputationEvent;
+use Drupal\mukurtu_core\ImageDelivery;
 use Drupal\mukurtu_media\Entity\Audio;
 use Drupal\mukurtu_media\Entity\Document;
 use Drupal\mukurtu_media\Entity\Image;
@@ -1361,12 +1362,10 @@ function mukurtu_media_entity_view_alter(array &$build, \Drupal\Core\Entity\Enti
 
       $build[$field_name] = _mukurtu_media_build_placeholder_field(
         $def, $entity, $field_items, $build['#view_mode'] ?? 'full', $component,
-        [
-          '#theme' => 'image',
-          '#uri' => $placeholder_file_to_use->getFileUri(),
+        ImageDelivery::image($placeholder_file_to_use->getFileUri(), 'large_900px', [
           '#alt' => $alt,
           '#attributes' => ['class' => [str_replace('_', '-', $field_name) . '-placeholder']],
-        ]
+        ])
       );
       continue;
     }
@@ -1399,12 +1398,10 @@ function mukurtu_media_entity_view_alter(array &$build, \Drupal\Core\Entity\Enti
       continue;
     }
 
-    $restricted_render = [
-      '#theme' => 'image',
-      '#uri' => $restricted_file->getFileUri(),
+    $restricted_render = ImageDelivery::image($restricted_file->getFileUri(), 'large_900px', [
       '#alt' => (string) t('Media not available due to protocol restrictions'),
       '#attributes' => ['class' => ['restricted-media-placeholder']],
-    ];
+    ]);
 
     $field_in_build = isset($build[$field_name]) && !empty($build[$field_name]);
     if (!$field_in_build && !$component) {

@@ -10,6 +10,7 @@ use Drupal\Core\Config\FileStorage;
 use Drupal\block_content\Entity\BlockContent;
 use Drupal\user\Entity\Role;
 use Drupal\menu_link_content\Entity\MenuLinkContent;
+use Drupal\mukurtu_core\ImageDelivery;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\shortcut\Entity\Shortcut;
@@ -738,6 +739,10 @@ function mukurtu_install() {
       ])->save();
     }
   }
+
+  // Core's image styles convert to AVIF, which Safari before iOS 16 can't
+  // show. Mukurtu ships its own styles as WebP; switch core's to match.
+  ImageDelivery::useWebp();
 
 }
 

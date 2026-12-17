@@ -12,3 +12,9 @@ effects:
       width: 480
       height: null
       upscale: false
+  325acbc7-3d70-42d4-a25b-eb59c2790a1d:
+    uuid: 325acbc7-3d70-42d4-a25b-eb59c2790a1d
+    id: image_convert
+    weight: 2
+    data:
+      extension: webp
