@@ -15,7 +15,8 @@ Security:
 
 - Drupal core 11.4.15 fixes SA-CORE-2026-020, a critical information
   disclosure advisory. Mukurtu now requires it.
-- Symfony 7.4.27 and composer/installers 2.4.0 fix security advisories.
+- Symfony 7.4.27, composer/installers 2.4.0, and Guzzle 7.19.1 fix security
+  advisories.
 
 Behavior changes:
 
