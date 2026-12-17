@@ -95,9 +95,19 @@ function mukurtu_gin_custom_theme_registry_alter(array &$theme_registry): void {
  * Implements hook_page_attachments()
  */
 function mukurtu_gin_custom_page_attachments(array &$attachments) {
-  $attachments['#attached']['library'][] = 'mukurtu_gin_custom/mukurtu-gin-custom';
-  $attachments['#attached']['drupalSettings']['mukurtu']['mediaEditUrl'] =
-    Url::fromRoute('entity.media.edit_form', ['media' => 0])->toString();
+  // The admin-theme fixes are for logged-in users. Anonymous visitors only
+  // reach the forms they fix through a public submission form and the
+  // entity browsers it opens, so skip the library on their other pages.
+  $attachments['#cache']['contexts'][] = 'user.roles:authenticated';
+  $attachments['#cache']['contexts'][] = 'route.name';
+  $route_name = (string) \Drupal::routeMatch()->getRouteName();
+  if (\Drupal::currentUser()->isAuthenticated()
+    || $route_name === 'mukurtu_submissions.submit'
+    || str_starts_with($route_name, 'entity_browser.')) {
+    $attachments['#attached']['library'][] = 'mukurtu_gin_custom/mukurtu-gin-custom';
+    $attachments['#attached']['drupalSettings']['mukurtu']['mediaEditUrl'] =
+      Url::fromRoute('entity.media.edit_form', ['media' => 0])->toString();
+  }
   /** @var \Drupal\Core\Routing\AdminContext $admin_context */
   $admin_context = \Drupal::service('router.admin_context');
   if (\Drupal::currentUser()->isAuthenticated()) {
