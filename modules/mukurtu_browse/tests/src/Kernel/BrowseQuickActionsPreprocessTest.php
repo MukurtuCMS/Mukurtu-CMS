@@ -6,17 +6,21 @@ namespace Drupal\Tests\mukurtu_browse\Kernel;
 
 use Drupal\Core\Routing\RouteObjectInterface;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\mukurtu_browse\QuickActionsLazyBuilder;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Route;
+use Drupal\Tests\user\Traits\UserCreationTrait;
 
 /**
  * Tests mukurtu_browse_preprocess_node()'s route-dependent behavior.
  */
 #[Group('mukurtu_browse')]
 class BrowseQuickActionsPreprocessTest extends KernelTestBase {
+
+  use UserCreationTrait;
 
   /**
    * {@inheritdoc}
@@ -40,7 +44,9 @@ class BrowseQuickActionsPreprocessTest extends KernelTestBase {
     // paragraphs, blazy, geofield, leaflet) isn't needed to exercise this
     // one procedural hook. Load the .module file directly so
     // mukurtu_browse_preprocess_node() is defined.
-    require_once \Drupal::service('extension.list.module')->getPath('mukurtu_browse') . '/mukurtu_browse.module';
+    $path = \Drupal::service('extension.list.module')->getPath('mukurtu_browse');
+    require_once $path . '/mukurtu_browse.module';
+    require_once $path . '/src/QuickActionsLazyBuilder.php';
 
     $this->installSchema('node', ['node_access']);
     $this->installEntitySchema('node');
@@ -116,6 +122,59 @@ class BrowseQuickActionsPreprocessTest extends KernelTestBase {
 
     $this->assertArrayNotHasKey('quick_actions', $variables);
     $this->assertArrayNotHasKey('content_type_label', $variables);
+  }
+
+  /**
+   * Quick actions are a placeholder, so the card doesn't vary by user.
+   *
+   * Which actions show depends on the viewer's collections, word lists and
+   * permissions. Built into the card, they made every page that lists
+   * content vary per user, so the dynamic page cache stored none of them
+   * for signed-in users (#2911).
+   */
+  public function testQuickActionsArePlaceholdered(): void {
+    $node = Node::create(['type' => 'page', 'title' => 'Test node']);
+    $node->save();
+    $this->setCurrentRoute('mukurtu_browse.browse_page');
+
+    $variables = ['view_mode' => 'browse', 'node' => $node];
+    mukurtu_browse_preprocess_node($variables);
+
+    $this->assertSame(
+      [QuickActionsLazyBuilder::class . '::build', [(int) $node->id(), $node->language()->getId()]],
+      $variables['quick_actions']['#lazy_builder'],
+    );
+    $this->assertTrue($variables['quick_actions']['#create_placeholder']);
+    $this->assertNotContains('user', $variables['#cache']['contexts'] ?? []);
+  }
+
+  /**
+   * The lazy builder builds the actions with their cacheability.
+   */
+  public function testLazyBuilderBuildsActions(): void {
+    // Burn uid 1, which bypasses access checks.
+    $this->createUser();
+    $editor = $this->createUser(['access content', 'edit any page content']);
+    $this->container->get('current_user')->setAccount($editor);
+    $node = Node::create(['type' => 'page', 'title' => 'Test node']);
+    $node->save();
+
+    $build = QuickActionsLazyBuilder::build((int) $node->id(), $node->language()->getId());
+
+    $this->assertSame('mukurtu_browse_quick_actions', $build['#theme']);
+    $this->assertSame($node->id(), $build['#node']->id());
+    $this->assertSame('Edit', (string) $build['#quick_actions']['overflow_actions'][0]['title']);
+    $this->assertContains('mukurtu_v4/quick-actions', $build['#attached']['library']);
+    $this->assertContains('user.permissions', $build['#cache']['contexts']);
+    $this->assertContains('node:' . $node->id(), $build['#cache']['tags']);
+    $this->assertContains('build', QuickActionsLazyBuilder::trustedCallbacks());
+  }
+
+  /**
+   * A node that no longer exists gets no actions.
+   */
+  public function testLazyBuilderWithoutNode(): void {
+    $this->assertSame([], QuickActionsLazyBuilder::build(999, 'en'));
   }
 
 }

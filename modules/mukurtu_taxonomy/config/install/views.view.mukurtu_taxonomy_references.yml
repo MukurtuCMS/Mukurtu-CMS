@@ -130,7 +130,7 @@ display:
         options:
           perm: 'access content'
       cache:
-        type: search_api_none
+        type: search_api_tag
         options: {  }
       empty: {  }
       sorts:

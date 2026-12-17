@@ -250,3 +250,30 @@ function mukurtu_media_update_40027(): string {
   $update_manager->installFieldStorageDefinition(ThreeDModel::CONVERTED_FIELD, 'media', 'mukurtu_media', $definitions[ThreeDModel::CONVERTED_FIELD]);
   return (string) t('Added the converted 3D model field. PLY and STL models are converted to GLB after they are saved.');
 }
+
+/**
+ * Load embedded videos only when they are about to be seen.
+ *
+ * Remote video displays used to load their player as soon as a page opened,
+ * including the hidden copy each item page keeps for its lightbox. Displays
+ * still set to load eagerly now wait until the video is near the screen.
+ * Displays a site has changed to another setting are left alone.
+ */
+function mukurtu_media_update_40028(): string {
+  $storage = \Drupal::entityTypeManager()->getStorage('entity_view_display');
+  $changed = [];
+  foreach (['media_assets', 'teaser_featured', 'browse', 'image_with_description'] as $view_mode) {
+    $display = $storage->load("media.remote_video.$view_mode");
+    $component = $display?->getComponent('field_media_oembed_video');
+    if (($component['type'] ?? NULL) !== 'oembed' || ($component['settings']['loading']['attribute'] ?? NULL) !== 'eager') {
+      continue;
+    }
+    $component['settings']['loading']['attribute'] = 'lazy';
+    $display->setComponent('field_media_oembed_video', $component)->save();
+    $changed[] = $view_mode;
+  }
+  if (!$changed) {
+    return (string) t('No remote video display was set to load eagerly; nothing to change.');
+  }
+  return (string) t('Remote video displays now load videos when they are about to be seen: @modes.', ['@modes' => implode(', ', $changed)]);
+}

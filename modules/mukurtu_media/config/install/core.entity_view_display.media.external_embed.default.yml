@@ -2,6 +2,7 @@ langcode: en
 status: true
 dependencies:
   config:
+    - image.style.large_900px
     - image.style.thumbnail
     - media.type.external_embed
   module:
@@ -44,7 +45,7 @@ content:
     label: above
     settings:
       image_link: ''
-      image_style: ''
+      image_style: large_900px
       image_loading:
         attribute: lazy
     third_party_settings: {  }

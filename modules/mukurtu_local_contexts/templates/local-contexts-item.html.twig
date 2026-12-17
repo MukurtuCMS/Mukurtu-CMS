@@ -62,7 +62,7 @@
     {% endif %}
     {% if audio_url %}
       <div class="local-contexts-dialog__audio">
-        <audio controls aria-label="{{ name }}">
+        <audio controls preload="none" aria-label="{{ name }}">
           <source src="{{ audio_url }}">
         </audio>
       </div>

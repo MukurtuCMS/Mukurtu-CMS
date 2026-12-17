@@ -53,16 +53,31 @@ class MukurtuProtocolMediaAccessControlHandler extends MediaAccessControlHandler
         return AccessResult::allowedIfHasPermission($account, "delete any $bundle media")
           ->addCacheableDependency($entity);
       }
-      return AccessResult::forbidden()->addCacheableDependency($entity);
-    }
-
-    // For non-members we can deny immediately. Depends on entity protocols and
-    // account memberships; tag with entity and user:{id} so membership changes
-    // (Community::addMember) or protocol field changes invalidate this result.
-    if (!$entity->isProtocolSetMember($account)) {
+      // Denied because the account isn't the owner and lacks the
+      // permissions above, so it varies by both.
       return AccessResult::forbidden()
         ->addCacheableDependency($entity)
-        ->addCacheTags(["user:{$account->id()}"]);
+        ->cachePerUser()
+        ->cachePerPermissions();
+    }
+
+    // Whether the account can see the media depends only on its community
+    // and protocol memberships, which mukurtu_memberships varies by, and on
+    // the media's protocols: which they are, its sharing setting, and
+    // whether each protocol is open. Every result below carries all of that,
+    // so accounts with the same memberships share cached renders, and a
+    // result cached for one account is never served to another whose
+    // memberships differ. Varying by the individual user instead gave every
+    // account its own copy of every page that shows media.
+    $cacheability = (new CacheableMetadata())
+      ->addCacheableDependency($entity)
+      ->addCacheContexts(['mukurtu_memberships']);
+    foreach ($entity->getProtocolEntities() as $protocol) {
+      $cacheability->addCacheableDependency($protocol);
+    }
+
+    if (!$entity->isProtocolSetMember($account)) {
+      return AccessResult::forbidden()->addCacheableDependency($cacheability);
     }
 
     switch ($operation) {
@@ -79,17 +94,7 @@ class MukurtuProtocolMediaAccessControlHandler extends MediaAccessControlHandler
         // a published item - parent::checkAccess() would instead require
         // the global 'view media' permission, which no role ever holds
         // (see MediaProtocolMemberViewAccessTest for the full rationale).
-        //
-        // The 'user' cache context is deliberate, unlike the forbidden
-        // branch above: a forbidden result cached and served to the
-        // wrong user just over-denies (safe), but an allowed one leaking
-        // to a non-member via a shared cache entry would be a real
-        // access leak, so only this branch needs per-user cache
-        // partitioning on top of the invalidation tag.
-        return AccessResult::allowed()
-          ->addCacheableDependency($entity)
-          ->addCacheContexts(['user'])
-          ->addCacheTags(["user:{$account->id()}"]);
+        return AccessResult::allowed()->addCacheableDependency($cacheability);
 
       case 'update':
       case 'delete':
@@ -99,8 +104,10 @@ class MukurtuProtocolMediaAccessControlHandler extends MediaAccessControlHandler
         $result = CulturalProtocols::protocolOperationAccess($operation, $entity, $account);
 
         // Protocols are very opinionated, neutral is not good enough for
-        // update/delete, allowed is required.
-        return $result->isNeutral() ? AccessResult::forbidden()->addCacheableDependency($entity) : $result;
+        // update/delete, allowed is required. Protocol roles are part of
+        // mukurtu_memberships.
+        $result = $result->isNeutral() ? AccessResult::forbidden() : $result;
+        return $result->addCacheableDependency($cacheability);
     }
 
     // Unknown operation, no opinion.

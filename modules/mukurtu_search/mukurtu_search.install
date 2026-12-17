@@ -194,3 +194,47 @@ function mukurtu_search_update_40012() {
     $index->save();
   }
 }
+
+/**
+ * Cache Browse, Dictionary and other search listings until content changes.
+ *
+ * These listings ran a new search on every page load. They now keep their
+ * results until content is indexed or the listing's view is changed. Each
+ * person still sees only what they have access to. Listings a site has set
+ * to another caching option are left alone.
+ */
+function mukurtu_search_update_40013() {
+  $view_ids = [
+    'mukurtu_browse',
+    'mukurtu_browse_by_map',
+    'mukurtu_browse_collections',
+    'mukurtu_digital_heritage_browse',
+    'mukurtu_dictionary',
+    'mukurtu_taxonomy_references',
+  ];
+  $changed = [];
+  foreach (\Drupal::entityTypeManager()->getStorage('view')->loadMultiple($view_ids) as $view) {
+    $displays = $view->get('display');
+    $view_changed = FALSE;
+    foreach ($displays as &$display) {
+      if (($display['display_options']['cache']['type'] ?? NULL) === 'search_api_none') {
+        $display['display_options']['cache'] = [
+          'type' => 'search_api_tag',
+          'options' => [],
+        ];
+        $view_changed = TRUE;
+      }
+    }
+    unset($display);
+    if ($view_changed) {
+      // Saving works out each display's cache contexts and tags again, so
+      // they match what the cached listing depends on.
+      $view->set('display', $displays)->save();
+      $changed[] = $view->id();
+    }
+  }
+  if (!$changed) {
+    return (string) t('No search listing was set to skip caching; nothing to change.');
+  }
+  return (string) t('Search listings now keep their results until content changes: @views.', ['@views' => implode(', ', $changed)]);
+}

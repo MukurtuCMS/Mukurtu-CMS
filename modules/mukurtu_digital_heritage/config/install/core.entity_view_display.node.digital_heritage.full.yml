@@ -276,6 +276,8 @@ content:
           zoom: 16
           popup: false
           options: ''
+      map_lazy_load:
+        lazy_load: true
       weight: null
     third_party_settings: {  }
     weight: 38

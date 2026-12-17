@@ -62,6 +62,9 @@ class CulturalProtocols {
       'protocol_set' => $key,
     ])->execute();
 
+    // A new protocol set can complete a set an account's grants include.
+    self::resetAccountGrantIds();
+
     return $result;
   }
 
@@ -159,7 +162,40 @@ class CulturalProtocols {
     return $result;
   }
 
+  /**
+   * Returns the node access grant IDs for an account.
+   *
+   * Core asks for an account's grants on every access-checked query and every
+   * user.node_grants cache lookup, often hundreds of times on one page, so
+   * the result is kept for the rest of the request.
+   * GrantCacheResetHooks clears it when memberships, protocols or communities
+   * change, and getProtocolSetIdFromKey() clears it when it adds a protocol
+   * set.
+   *
+   * @param \Drupal\Core\Session\AccountInterface $account
+   *   The account.
+   *
+   * @return int[]
+   *   The grant IDs, keyed by grant ID.
+   *
+   * @see \Drupal\mukurtu_protocol\Hook\GrantCacheResetHooks
+   */
   public static function getAccountGrantIds(AccountInterface $account) {
+    $grants = &drupal_static(__METHOD__, []);
+    return $grants[$account->id()] ??= self::computeAccountGrantIds($account);
+  }
+
+  /**
+   * Clears the grant IDs kept for this request.
+   */
+  public static function resetAccountGrantIds(): void {
+    drupal_static_reset(self::class . '::getAccountGrantIds');
+  }
+
+  /**
+   * Computes the node access grant IDs for an account.
+   */
+  protected static function computeAccountGrantIds(AccountInterface $account): array {
     $grants = [];
 
     // Deny grant for missing protocols.

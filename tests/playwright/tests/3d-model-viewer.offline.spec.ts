@@ -190,6 +190,25 @@ function capturePage(value = ''): string {
   return PAGE.slice(0, PAGE.indexOf('<main')) + `<main style="inline-size: 640px">${form}</main>` + PAGE.slice(PAGE.indexOf('</main>') + '</main>'.length).replace('</body>', CAPTURE_SCRIPTS);
 }
 
+// Visitors' pages (#2911): model_load_on_click puts the Load 3D model
+// button, over the poster, before the viewer, and model-viewer isn't on the
+// page until media-3d-model.js imports it (/on-click). The poster is a 1x1
+// GIF; /on-click-ply has a model converted in the browser.
+const POSTER = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+
+function onClickPage(model = 'src="/model.glb"'): string {
+  const panel = `<div class="media-3d-model__load" hidden>
+      <img class="media-3d-model__poster" src="${POSTER}" alt="" loading="lazy">
+      <button type="button" class="button media-3d-model__load-button">Load 3D model<span class="visually-hidden">: Test box</span></button>
+    </div>
+    <model-viewer`;
+  return PAGE
+    .split('<model-viewer').join(panel)
+    .split('src="/model.glb"').join(model)
+    .replace('<script type="module" src="/theme/libraries/model-viewer/model-viewer.min.js"></script>', '')
+    .replace("converter: '/theme/libraries/model-viewer/model-3d-convert.min.js'", "converter: '/theme/libraries/model-viewer/model-3d-convert.min.js',\n    viewer: '/theme/libraries/model-viewer/model-viewer.min.js?v=1'");
+}
+
 // A 2x1 PNG, as a capture kept when the form is shown again.
 const KEPT = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR42mP8z8DwnwEIGAEAD/4C/vZkG/MAAAAASUVORK5CYII=';
 
@@ -232,6 +251,12 @@ async function serve(page: Page): Promise<string[]> {
         .replace('<div class="media-asset--slide">', '<section class="splide media-carousel"><ul class="splide__list"><li class="splide__slide is-active"><div class="media-asset--slide">')
         .replace('</main>', '</li></ul></section></main>');
       return route.fulfill({ contentType: 'text/html', body });
+    }
+    if (url.pathname === '/on-click') {
+      return route.fulfill({ contentType: 'text/html', body: onClickPage() });
+    }
+    if (url.pathname === '/on-click-ply') {
+      return route.fulfill({ contentType: 'text/html', body: onClickPage('data-model-src="/model.ply" data-model-format="ply"') });
     }
     if (url.pathname === '/two') {
       return route.fulfill({ contentType: 'text/html', body: PAGE.replace('</main>', SECOND + '</main>') });
@@ -890,4 +915,120 @@ test('A thumbnail uploaded after a capture replaces the capture (#2809)', async 
   await expect(page.locator('[data-mukurtu-3d-capture-value]')).toHaveValue('');
   await expect(page.getByRole('img', { name: 'Captured thumbnail' })).toBeHidden();
   await expect(page.locator('.mukurtu-3d-capture__status')).toHaveText('');
+});
+
+/**
+ * Requests for the viewer's script, the converter and the model files.
+ */
+function heavyRequests(page: Page): string[] {
+  const seen: string[] = [];
+  page.on('request', (request) => {
+    const name = new URL(request.url()).pathname.split('/').pop()!;
+    if (/^model(-viewer\.min|-3d-convert\.min)?\.(js|glb|ply)$/.test(name)) {
+      seen.push(name);
+    }
+  });
+  return seen;
+}
+
+test('Until Load 3D model is pressed, neither the viewer nor the model downloads (#2911)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const outside = await serve(page);
+  const heavy = heavyRequests(page);
+  await page.goto(ORIGIN + '/on-click');
+
+  const inline = page.locator('.media-asset--content');
+  const button = inline.getByRole('button', { name: /^Load 3D model ?: Test box$/ });
+  await button.scrollIntoViewIfNeeded();
+  await expect(button).toBeVisible();
+  await expect(inline.locator('.media-3d-model__poster')).toBeVisible();
+  await expect(inline.locator('model-viewer')).toBeHidden();
+  await expect(inline.locator('.media-3d-model__controls')).toBeHidden();
+  await page.waitForTimeout(1500);
+  expect(heavy).toEqual([]);
+  expect(await page.evaluate(() => !!customElements.get('model-viewer'))).toBe(false);
+
+  // The button takes the viewer's 16:9 box, so nothing moves when it loads.
+  const before = (await inline.locator('.media-3d-model__load').boundingBox())!;
+  expect(before.width / before.height).toBeCloseTo(16 / 9, 1);
+  await button.click();
+  await page.waitForFunction(() => (document.querySelector('.media-asset--content model-viewer') as any)?.loaded === true, null, { timeout: 20000 });
+  const after = (await inline.locator('model-viewer').boundingBox())!;
+  expect(after.y).toBeCloseTo(before.y, 0);
+  expect(after.height).toBeCloseTo(before.height, 0);
+
+  expect(heavy.sort()).toEqual(['model-viewer.min.js', 'model.glb']);
+  expect(outside).toEqual([]);
+});
+
+test('Pressing Load 3D model by keyboard shows the viewer and its controls, with focus in the viewer (WCAG 2.1.1, 2.4.3)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await serve(page);
+  await page.goto(ORIGIN + '/on-click');
+
+  const inline = page.locator('.media-asset--content');
+  await inline.getByRole('button', { name: /^Load 3D model ?: Test box$/ }).focus();
+  await page.keyboard.press('Enter');
+  await expect(inline.locator('model-viewer')).toBeVisible();
+  await expect(inline.locator('.media-3d-model__load')).toBeHidden();
+  await expect(inline.locator('.media-3d-model__controls')).toBeVisible();
+  await expect.poll(() => active(page)).toBe('VIEWER');
+
+  // The arrow keys turn the model straight away.
+  await page.waitForFunction(() => (document.querySelector('.media-asset--content model-viewer') as any)?.loaded === true, null, { timeout: 20000 });
+  const start = await orbit(page);
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(async () => (await orbit(page)).theta).not.toBeCloseTo(start.theta, 2);
+});
+
+test('Opening the lightbox loads the model there, with no button to press (#2911)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await serve(page);
+  const heavy = heavyRequests(page);
+  await page.goto(ORIGIN + '/on-click');
+  await page.waitForTimeout(250);
+
+  await page.locator('a.media-asset--link').click();
+  await load(page, '.glightbox-container model-viewer');
+  await expect(page.locator('.glightbox-container .media-3d-model__load')).toBeHidden();
+  await expect(page.locator('.glightbox-container .media-3d-model__controls')).toBeVisible();
+  // The page's copy still waits for its button.
+  await expect(page.locator('.media-asset--content .media-3d-model__load-button')).toBeAttached();
+  await expect(page.locator('.media-asset--content model-viewer')).toBeHidden();
+  expect(heavy.sort()).toEqual(['model-viewer.min.js', 'model.glb']);
+});
+
+test('A model converted in the browser is converted only after Load 3D model (#2911, #2811)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await serve(page);
+  const heavy = heavyRequests(page);
+  await page.goto(ORIGIN + '/on-click-ply');
+
+  const button = page.locator('.media-asset--content').getByRole('button', { name: /^Load 3D model ?: Test box$/ });
+  await button.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(1500);
+  expect(heavy).toEqual([]);
+
+  await button.click();
+  await page.waitForFunction(() => (document.querySelector('.media-asset--content model-viewer') as any)?.loaded === true, null, { timeout: 20000 });
+  expect(await page.locator('.media-asset--content model-viewer').getAttribute('src')).toMatch(/^blob:/);
+  await expect(page.locator('.media-asset--content .media-3d-model__controls')).toBeVisible();
+  expect(heavy.sort()).toEqual(['model-3d-convert.min.js', 'model-viewer.min.js', 'model.ply']);
+});
+
+test('Without WebGL, the message shows in place of the Load 3D model button (#2911)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type: string, ...rest: any[]) {
+      return /webgl/.test(type) ? null : (original as any).call(this, type, ...rest);
+    } as any;
+  });
+  await serve(page);
+  await page.goto(ORIGIN + '/on-click');
+
+  const inline = page.locator('.media-asset--content');
+  await expect(inline.locator('.media-3d-model__unsupported')).toBeVisible();
+  await expect(inline.locator('.media-3d-model__load')).toBeHidden();
+  await expect(inline.locator('model-viewer')).toBeHidden();
 });

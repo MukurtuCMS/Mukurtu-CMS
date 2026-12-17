@@ -156,4 +156,37 @@ class CommunityProtocolListBlockTest extends ProtocolAwareEntityTestBase {
     );
   }
 
+  /**
+   * Each item varies by memberships and permissions, not by user (#2911).
+   *
+   * The list is on every item page, so varying it by user stored every item
+   * page separately for each signed-in user.
+   */
+  public function testItemsVaryByMembershipsNotUser(): void {
+    $member = $this->createUser();
+    $this->strictProtocol->addMember($member);
+    $otherViewer = $this->createUser();
+
+    $keys = function ($account): array {
+      $this->setCurrentUser($account);
+      $build = $this->container
+        ->get('class_resolver')
+        ->getInstanceFromDefinition(CommunityProtocolList::class)
+        ->buildCommunityProtocolList($this->entity);
+      $keys = [];
+      foreach ($build['#items'] as $item) {
+        $this->assertContains('mukurtu_memberships', $item['#cache']['contexts']);
+        $this->assertContains('user.permissions', $item['#cache']['contexts']);
+        $this->assertNotContains('user', $item['#cache']['contexts']);
+        $keys[] = $this->container->get('cache_contexts_manager')
+          ->convertTokensToKeys($item['#cache']['contexts'])
+          ->getKeys();
+      }
+      return $keys;
+    };
+
+    $this->assertSame($keys($this->viewer), $keys($otherViewer), 'Viewers with the same memberships share cache keys.');
+    $this->assertNotSame($keys($this->viewer), $keys($member), 'A member gets different cache keys.');
+  }
+
 }

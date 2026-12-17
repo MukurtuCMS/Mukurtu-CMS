@@ -127,7 +127,7 @@ class CollectionBrowsePageAccessTest extends CollectionTestBase {
     $result = $this->container->get('access_manager')
       ->checkNamedRoute('mukurtu_collection.collection_browse_page', [], $this->createUser(['access content']), TRUE);
     $this->assertTrue($result->isForbidden());
-    $this->assertContains('user', $result->getCacheContexts());
+    $this->assertContains('user.node_grants:view', $result->getCacheContexts());
 
     $cache = $this->container->get('cache.default');
     $cache->set('collections_403', TRUE, CacheBackendInterface::CACHE_PERMANENT, $result->getCacheTags());
@@ -179,6 +179,24 @@ class CollectionBrowsePageAccessTest extends CollectionTestBase {
     $this->buildCollection('A collection')->save();
 
     $this->assertTrue($this->canAccess(['access content']));
+  }
+
+  /**
+   * The result varies by node access grants and permissions, not by user.
+   *
+   * The Collections menu link runs this check on every page. A result that
+   * varied by user made every signed-in page vary by user, so Drupal's
+   * dynamic page cache stored none of them (#2911).
+   */
+  public function testResultIsSharedByAccountsWithTheSameAccess(): void {
+    $this->buildCollection('A collection')->save();
+
+    $result = $this->container->get('access_manager')
+      ->checkNamedRoute('mukurtu_collection.collection_browse_page', [], $this->createUser(['access content']), TRUE);
+    $this->assertTrue($result->isAllowed());
+    $this->assertNotContains('user', $result->getCacheContexts());
+    $this->assertContains('user.node_grants:view', $result->getCacheContexts());
+    $this->assertContains('user.permissions', $result->getCacheContexts());
   }
 
 }

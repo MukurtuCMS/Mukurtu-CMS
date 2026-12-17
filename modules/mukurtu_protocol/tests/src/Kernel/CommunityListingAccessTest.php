@@ -195,7 +195,9 @@ class CommunityListingAccessTest extends ProtocolAwareEntityTestBase {
   }
 
   /**
-   * The listings vary by user, so one user's list is never served to another.
+   * The listings vary by memberships, not by user.
+   *
+   * One user's list is never served to someone whose memberships differ.
    */
   public function testListingsCarryAccessCacheability(): void {
     $builds = [
@@ -205,11 +207,40 @@ class CommunityListingAccessTest extends ProtocolAwareEntityTestBase {
     foreach ($builds as $listing => $build) {
       $contexts = $build['#cache']['contexts'] ?? [];
       $tags = $build['#cache']['tags'] ?? [];
-      $this->assertContains('user', $contexts, "$listing listing");
+      $this->assertContains('mukurtu_memberships', $contexts, "$listing listing");
+      $this->assertNotContains('user', $contexts, "$listing listing");
       $this->assertContains('user.permissions', $contexts, "$listing listing");
       $this->assertContains('config:mukurtu_protocol.community_organization', $tags, "$listing listing");
       $this->assertContains('community:' . $this->unpublishedCommunity->id(), $tags, "$listing listing");
     }
+  }
+
+  /**
+   * Accounts with the same memberships share a cached listing.
+   *
+   * A member doesn't share a non-member's.
+   *
+   * The front page shows the block, so varying it by user stored the front
+   * page separately for every signed-in user.
+   */
+  public function testListingsAreSharedByAccountsWithTheSameMemberships(): void {
+    $otherViewer = $this->createUser();
+    $member = $this->createUser();
+    $this->privateCommunity->addMember($member);
+
+    $keys = function (AccountInterface $account): array {
+      $this->setCurrentUser($account);
+      $keys = [];
+      foreach (['block' => $this->buildBlock(), 'page' => $this->buildPage()] as $listing => $build) {
+        $keys[$listing] = $this->container->get('cache_contexts_manager')
+          ->convertTokensToKeys($build['#cache']['contexts'])
+          ->getKeys();
+      }
+      return $keys;
+    };
+
+    $this->assertSame($keys($this->viewer), $keys($otherViewer));
+    $this->assertNotSame($keys($this->viewer), $keys($member));
   }
 
 }

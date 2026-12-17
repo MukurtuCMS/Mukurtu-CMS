@@ -1,0 +1,14 @@
+{
+  "name": "mukurtu-perf-compare",
+  "private": true,
+  "description": "Before and after performance measurements for a Mukurtu site.",
+  "type": "module",
+  "scripts": {
+    "pages": "node measure-pages.mjs",
+    "compare": "node compare.mjs",
+    "log": "node summarize-log.mjs"
+  },
+  "dependencies": {
+    "playwright": "^1.50.1"
+  }
+}

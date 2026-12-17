@@ -85,10 +85,13 @@ class BrowseByCommunityBlock extends BlockBase implements ContainerFactoryPlugin
       /** @var \Drupal\mukurtu_protocol\Entity\CommunityInterface $community */
       $access = $community->access('view', $this->currentUser, TRUE);
       $cacheability->addCacheableDependency($access);
-      // Membership-based access varies per user, but the access result only
-      // carries a user cache tag, so add the context here.
-      if ($community->getSharingSetting() === 'community-only') {
-        $cacheability->addCacheContexts(['user']);
+      // Membership-based access varies by the viewer's memberships, but the
+      // access result only carries a user cache tag, so add the context
+      // here. Not 'user': this block is on the front page, which would then
+      // be cached separately for every signed-in user. Any setting but
+      // public is members-only (see CommunityAccessControlHandler).
+      if ($community->getSharingSetting() !== 'public') {
+        $cacheability->addCacheContexts(['mukurtu_memberships', 'user.permissions']);
       }
       if (!$access->isAllowed()) {
         continue;

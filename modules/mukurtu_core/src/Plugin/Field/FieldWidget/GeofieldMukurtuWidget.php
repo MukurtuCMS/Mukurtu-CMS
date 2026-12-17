@@ -94,6 +94,10 @@ class GeofieldMukurtuWidget extends LeafletDefaultWidget {
     // The textarea holds the map's GeoJSON, not words (#2560).
     $element['value']['#character_palette'] = FALSE;
 
+    // Mukurtu's drawing, popup and geocoder changes to the Leaflet widget.
+    // Attached here, not on every page, so only forms with a map load it.
+    $element['#attached']['library'][] = 'mukurtu_core/mukurtu-leaflet-widget';
+
     // Visually-hidden instructions for keyboard/screen reader users,
     // referenced by the map container's aria-describedby (set in
     // mukurtu-leaflet-widget.js) - placing a new point still requires a
