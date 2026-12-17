@@ -1,13 +1,19 @@
 name: Static Analysis
 
-# Pull requests only. This workflow deliberately does not run on pushes to
-# main or develop, so it is only ever exercised against feature branches.
+# Pull requests, plus a nightly Composer audit on main. It does not run on
+# pushes to main or develop. The nightly run finds a new advisory within a day,
+# not when it next fails an unrelated pull request. A failure opens or updates
+# one issue; see the report job.
 on:
   pull_request:
     types: [opened, synchronize, reopened]
+  schedule:
+    - cron: "53 6 * * *"
+  workflow_dispatch:
 
-# Read-only. These jobs check out the code and run linters; nothing here
-# writes to the repository, comments, or pushes a branch.
+# Read-only, except for the report job, which can write issues. The other jobs
+# check out the code and run linters; nothing writes to the repository, comments,
+# or pushes a branch.
 permissions:
   contents: read
 
@@ -36,8 +42,11 @@ jobs:
       - name: Audit locked dependencies
         run: composer audit --locked --no-interaction
 
+  # Pull requests only: PHPCS checks the files a pull request changes, which
+  # needs a base branch.
   static-analysis:
     name: PHPCS + PHPStan
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     # Both checks below are REPORT-ONLY while the large stacked PRs land, so
     # they give per-PR visibility without ever blocking that work. Flipping this
@@ -200,3 +209,26 @@ jobs:
             fi
             echo "MUKURTU_LINT_STRICT is not 1, so this is reported without failing."
           fi
+
+  # A failed nightly audit opens an issue, or comments on the open one. See
+  # scripts/ci/report-nightly-failure.sh.
+  report:
+    name: Report a failed nightly run
+    needs: [composer-audit]
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Open or update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          WORKFLOW: ${{ github.workflow }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          ASSIGNEE: michael-wynne-wsu
+        run: scripts/ci/report-nightly-failure.sh
