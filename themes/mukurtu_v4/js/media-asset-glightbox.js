@@ -322,6 +322,11 @@
       if (container) guardIframes(container);
     }
     lightbox.on('slide_after_load', guardCurrentSlide);
+    // The lightbox copy of a PDF embed waits for the slide to open
+    // (see lazy-object.js).
+    lightbox.on('slide_after_load', ({ slideNode }) => {
+      Drupal.mukurtuLoadLazyObjects?.(slideNode);
+    });
     lightbox.on('slide_changed', guardCurrentSlide);
 
     lightbox.on('close', () => { lightboxOpen = false; });

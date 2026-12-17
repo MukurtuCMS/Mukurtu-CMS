@@ -21,6 +21,13 @@ media-stop:
   dependencies:
     - core/drupal
 
+lazy-object:
+  js:
+    js/lazy-object.js: {}
+  dependencies:
+    - core/drupal
+    - core/once
+
 featured-content-carousel:
   js:
     js/featured-content-carousel.js: {}
