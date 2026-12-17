@@ -467,10 +467,17 @@ in either stops that architecture, and the `publish` job does not run unless bot
    stack, configuration rendering, `settings.php`, a real install against MariaDB with restart,
    health and shutdown checks, the Compose examples, and static checks of the workflow and
    documentation.
-2. Trivy scans the image with Trivy for **fixable HIGH or CRITICAL** vulnerabilities (operating system
-   packages and Composer dependencies, including Drupal core). A finding fails the run; findings
-   with no fix yet are ignored. To accept a specific one, add its ID, a reason and a review date to
-   a `.trivyignore` file in the repository root, which Trivy reads automatically.
+2. Trivy scans the image for **fixable HIGH or CRITICAL** vulnerabilities (operating system
+   packages and Composer dependencies, including Drupal core), and `scripts/docker/scan-gate.sh`
+   decides which findings fail the run. Findings with no fix yet are ignored. Every other finding
+   fails the run, with one exception: an Alpine package whose fixed version Alpine hasn't built
+   for this architecture yet. Alpine builds each architecture separately, and arm64 can be hours
+   or days behind amd64. The build already runs `apk upgrade`, so the image can't have the fix
+   until Alpine publishes it, and holding the release back would leave sites on an image with the
+   same finding. That finding shows as a warning on the run instead, and the daily watch keeps
+   reporting it until an [image revision](releasing.md#releasing-an-image-revision) picks up the
+   fix. To accept a specific finding, add its ID, a reason and a review date to a `.trivyignore`
+   file in the repository root, which Trivy reads automatically.
 
 The Composer build stage's `composer audit --no-dev` additionally fails the build on a Drupal
 advisory before the image is assembled.
