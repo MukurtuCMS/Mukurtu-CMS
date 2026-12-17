@@ -3,8 +3,10 @@
  * @file
  * Quick-action icons + overflow menu for a List-mode (browse) card.
  *
- * Included from every node--*--browse.html.twig template. Expects a
- * `quick_actions` variable (built by mukurtu_browse_preprocess_node()) with
+ * Included from mukurtu-browse-quick-actions.html.twig, which every
+ * node--*--browse.html.twig template renders as a placeholder through
+ * QuickActionsLazyBuilder. Expects a `quick_actions` variable (built by
+ * mukurtu_browse_build_quick_actions()) with
  * `icon_actions` and `overflow_actions` lists, each entry having: title,
  * url, attributes, and (icon_actions only) icon + accessible_title.
  *

@@ -1,0 +1,102 @@
+diff --git a/src/Hook/PageAttachmentsHooks.php b/src/Hook/PageAttachmentsHooks.php
+index eec69a8..9b0391b 100644
+--- a/src/Hook/PageAttachmentsHooks.php
++++ b/src/Hook/PageAttachmentsHooks.php
+@@ -19,4 +19,18 @@ class PageAttachmentsHooks {
+     \Drupal::service('visitors.page_attachments')->pageAttachments($page);
+   }
+ 
++  /**
++   * Implements hook_page_bottom().
++   *
++   * Adds the tracking attachments as a placeholder, so the page doesn't vary
++   * by user.
++   */
++  #[Hook('page_bottom')]
++  public static function pageBottom(array &$page_bottom) {
++    $page_bottom['visitors_tracking'] = [
++      '#lazy_builder' => ['visitors.page_attachments:trackingAttachments', []],
++      '#create_placeholder' => TRUE,
++    ];
++  }
++
+ }
+diff --git a/src/Service/PageAttachmentsService.php b/src/Service/PageAttachmentsService.php
+index 80b8db2..f64938b 100644
+--- a/src/Service/PageAttachmentsService.php
++++ b/src/Service/PageAttachmentsService.php
+@@ -8,6 +8,7 @@ use Drupal\Core\Access\AccessResult;
+ use Drupal\Core\Config\ConfigFactoryInterface;
+ use Drupal\Core\Extension\ModuleHandlerInterface;
+ use Drupal\Core\Routing\RouteMatchInterface;
++use Drupal\Core\Security\TrustedCallbackInterface;
+ use Drupal\Core\Session\AccountInterface;
+ use Drupal\Core\Utility\Error;
+ use Drupal\visitors\VisitorsKlaroInterface;
+@@ -19,7 +20,7 @@ use Symfony\Component\HttpFoundation\RequestStack;
+ /**
+  * Visitors Page Attachments Service.
+  */
+-class PageAttachmentsService implements VisitorsPageAttachmentsInterface {
++class PageAttachmentsService implements VisitorsPageAttachmentsInterface, TrustedCallbackInterface {
+ 
+   /**
+    * The config factory.
+@@ -122,8 +123,6 @@ class PageAttachmentsService implements VisitorsPageAttachmentsInterface {
+    */
+   public function pageAttachments(array &$page) {
+ 
+-    $page['#cache']['tags'][] = 'user:' . $this->currentUser->id();
+-    $page['#cache']['contexts'][] = 'user';
+     $page['#cache']['tags'][] = 'config:visitors.config';
+     foreach ($this->klaro->cacheTags() as $tag) {
+       $page['#cache']['tags'][] = $tag;
+@@ -132,15 +131,46 @@ class PageAttachmentsService implements VisitorsPageAttachmentsInterface {
+     $this->attachToolbar($page);
+     $this->attachNavigation($page);
+ 
++    // Whether to track depends on the user, who can opt out on their account
++    // form. Decided here, that made every page vary by user, so the dynamic
++    // page cache could store none for signed-in users. The tracking
++    // attachments come from a placeholder instead; see trackingAttachments().
++  }
++
++  /**
++   * Lazy builder: the tracking attachments for the current user and page.
++   *
++   * @return array
++   *   A render array with only #attached and #cache.
++   */
++  public function trackingAttachments(): array {
++    $build = [
++      '#cache' => [
++        'contexts' => ['user', 'url.path', 'route'],
++        'tags' => ['user:' . $this->currentUser->id(), 'config:visitors.config'],
++      ],
++    ];
++    foreach ($this->klaro->cacheTags() as $tag) {
++      $build['#cache']['tags'][] = $tag;
++    }
++
+     try {
+       if ($this->visibilityService->isVisible()) {
+-        $this->attachMetaData($page);
+-        $this->attachEntityCounter($page);
++        $this->attachMetaData($build);
++        $this->attachEntityCounter($build);
+       }
+     }
+     catch (\Exception $e) {
+       Error::logException($this->logger, $e);
+     }
++    return $build;
++  }
++
++  /**
++   * {@inheritdoc}
++   */
++  public static function trustedCallbacks() {
++    return ['trackingAttachments'];
+   }
+ 
+   /**
