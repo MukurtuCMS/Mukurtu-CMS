@@ -7,6 +7,7 @@
 
 use Drupal\captcha\Constants\CaptchaConstants;
 use Drupal\captcha\Entity\CaptchaPoint;
+use Drupal\Core\Config\FileStorage;
 
 /**
  * Implements hook_install().
@@ -99,4 +100,51 @@ function mukurtu_bot_protection_update_40003() {
   }
   $config->set('persistence', CaptchaConstants::CAPTCHA_PERSISTENCE_SHOW_ALWAYS)->save();
   return t('Set CAPTCHA to show a challenge on every attempt, so the login, registration, and password reset forms show it again after a failed attempt.');
+}
+
+/**
+ * Restore missing Cloudflare Turnstile settings.
+ */
+function mukurtu_bot_protection_update_40004() {
+  if (!\Drupal::moduleHandler()->moduleExists('turnstile')) {
+    return NULL;
+  }
+  // When turnstile_update_8001() runs on a site with no turnstile.settings,
+  // it creates the object holding only five widget values. Without
+  // turnstile_src, every page fails with a parse_url() TypeError.
+  $path = \Drupal::service('extension.list.module')->getPath('turnstile');
+  $defaults = (new FileStorage($path . '/config/install'))->read('turnstile.settings');
+  if (!$defaults) {
+    return NULL;
+  }
+  $config = \Drupal::configFactory()->getEditable('turnstile.settings');
+  $restored = _mukurtu_bot_protection_fill_missing($config->getRawData(), $defaults);
+  if ($restored === $config->getRawData()) {
+    return NULL;
+  }
+  $config->setData($restored)->save();
+  return t('Restored missing Cloudflare Turnstile settings. Pages no longer fail with a parse_url() error.');
+}
+
+/**
+ * Adds default values for keys that are missing or NULL, recursively.
+ *
+ * @param array $active
+ *   The active configuration data.
+ * @param array $defaults
+ *   The shipped default configuration data.
+ *
+ * @return array
+ *   The active data, with missing values filled from the defaults.
+ */
+function _mukurtu_bot_protection_fill_missing(array $active, array $defaults): array {
+  foreach ($defaults as $key => $value) {
+    if (!isset($active[$key])) {
+      $active[$key] = $value;
+    }
+    elseif (is_array($value) && is_array($active[$key])) {
+      $active[$key] = _mukurtu_bot_protection_fill_missing($active[$key], $value);
+    }
+  }
+  return $active;
 }

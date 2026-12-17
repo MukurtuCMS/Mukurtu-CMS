@@ -70,6 +70,11 @@ class MukurtuImportStrategy extends ConfigEntityBase implements MukurtuImportStr
   const string DEFAULT_FORMAT = 'basic_html';
 
   /**
+   * A paragraph's parent fields, which exports include but imports ignore.
+   */
+  const array PARAGRAPH_PARENT_FIELDS = ['parent_id', 'parent_type', 'parent_field_name'];
+
+  /**
    * The mukurtu_import_strategy ID.
    *
    * @var string
@@ -470,6 +475,13 @@ class MukurtuImportStrategy extends ConfigEntityBase implements MukurtuImportStr
     // back to record numbers.
     $headers = $this->getCSVHeaders($file);
     $mapping = array_values(array_filter($this->getMapping(), fn($m) => in_array($m['source'], $headers, TRUE)));
+    // A paragraph's parent fields only record which item it's on, and the
+    // Paragraphs module sets them when that item is saved. Importing them
+    // never attached a paragraph, but an edited value changed who could
+    // view and edit it, so they're export only.
+    if ($entity_type_id === 'paragraph') {
+      $mapping = array_values(array_filter($mapping, fn($m) => !in_array(explode('/', (string) $m['target'], 2)[0], self::PARAGRAPH_PARENT_FIELDS, TRUE)));
+    }
     $process = $this->getProcess($mapping);
 
     $ids = [];
@@ -522,6 +534,9 @@ class MukurtuImportStrategy extends ConfigEntityBase implements MukurtuImportStr
       'default_bundle' => $bundle,
       'overwrite_properties' => $this->getOverwriteProperties($mapping),
       'validate' => TRUE,
+      // Turns on the checks that only apply to CSV imports, not to the site
+      // migration, which shares this destination.
+      'csv_import' => TRUE,
     ];
     if ($this->isTranslationImport(array_map(fn($t) => explode('/', $t, 2)[0], array_column($mapping, 'target')))) {
       $destination['translations'] = TRUE;
