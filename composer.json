@@ -173,7 +173,7 @@
                 }
             ],
             "drupal/tagify": {
-                "Show nested term suggestions as a tree, with translated parent paths on suggestions and tags": "https://raw.githubusercontent.com/MukurtuCMS/Mukurtu-CMS/e89e5383d7d33267d900a6b0587eff7446b0b797/patches/tagify-nested-groups.patch"
+                "Show nested term suggestions as a tree, with translated parent paths on suggestions and tags": "https://raw.githubusercontent.com/MukurtuCMS/Mukurtu-CMS/d73dd8c88f17c6aa51b64eb756ae757d37b1fea4/patches/tagify-nested-groups.patch"
             },
             "drupal/paragraphs": {
                 "Ensure empty paragraphs register as empty": "https://raw.githubusercontent.com/MukurtuCMS/Mukurtu-CMS/03c3074c9cfaef093456c2a0072ea4c772862bc9/patches/paragraphs-118.patch"
