@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\mukurtu_import\Plugin\migrate\process;
 
+use Drupal\mukurtu_import\ImportMessageTrait;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\migrate\Attribute\MigrateProcess;
@@ -36,6 +37,8 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 #[MigrateProcess('mukurtu_group_membership_lookup')]
 class GroupMembershipLookup extends ProcessPluginBase implements ContainerFactoryPluginInterface {
+
+  use ImportMessageTrait;
 
   /**
    * Constructs a GroupMembershipLookup object.
@@ -88,7 +91,10 @@ class GroupMembershipLookup extends ProcessPluginBase implements ContainerFactor
     }
 
     if ($name === '') {
-      throw new MigrateException(sprintf('"%s" does not contain a %s name.', $value, $group_entity_type));
+      throw $this->importError($this->t('"@value" does not contain a @type name.', [
+        '@value' => $value,
+        '@type' => $group_entity_type,
+      ]));
     }
 
     $resolved_roles = [];
@@ -101,7 +107,10 @@ class GroupMembershipLookup extends ProcessPluginBase implements ContainerFactor
         // successfully-created but silently role-less membership. Fail the
         // row instead, consistent with treating an unresolvable name as a
         // hard failure above.
-        throw new MigrateException(sprintf('"%s" is not a valid role for a %s.', $role, $group_entity_type));
+        throw $this->importError($this->t('"@role" is not a valid role for a @type.', [
+          '@role' => $role,
+          '@type' => $group_entity_type,
+        ]));
       }
       $resolved_roles[] = $resolved_role;
     }
@@ -143,7 +152,10 @@ class GroupMembershipLookup extends ProcessPluginBase implements ContainerFactor
     ));
 
     if (count($matches) > 1) {
-      throw new MigrateException(sprintf('"%s" is ambiguous, multiple roles for a %s share this label.', $role, $group_entity_type));
+      throw $this->importError($this->t('"@role" is ambiguous, multiple roles for a @type share this label.', [
+        '@role' => $role,
+        '@type' => $group_entity_type,
+      ]));
     }
 
     return $matches ? reset($matches)->getName() : NULL;
@@ -187,11 +199,18 @@ class GroupMembershipLookup extends ProcessPluginBase implements ContainerFactor
       ->execute();
 
     if (count($ids) > 1) {
-      throw new MigrateException(sprintf('"%s" is ambiguous, multiple %s entities are named "%s".', $original_value, $group_entity_type, $name));
+      throw $this->importError($this->t('"@value" is ambiguous, multiple @type entities are named "@name".', [
+        '@value' => $original_value,
+        '@type' => $group_entity_type,
+        '@name' => $name,
+      ]));
     }
 
     if (empty($ids)) {
-      throw new MigrateException(sprintf('"%s" could not be resolved to an existing %s.', $original_value, $group_entity_type));
+      throw $this->importError($this->t('"@value" could not be resolved to an existing @type.', [
+        '@value' => $original_value,
+        '@type' => $group_entity_type,
+      ]));
     }
 
     return reset($ids);

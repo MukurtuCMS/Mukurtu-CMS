@@ -109,10 +109,7 @@ class ImportResultsForm extends ImportBaseForm {
     $rows = [];
     foreach ($messages as $message) {
       $filename = $this->getImportFilename($message['fid']) ?? $this->t('(unknown file)');
-      $lines = array_map(
-        [static::class, 'formatImportMessage'],
-        array_filter(explode("\n", (string) $message['message'])),
-      );
+      $lines = static::formatImportMessageLines($message);
       $rows[] = [
         $filename,
         [

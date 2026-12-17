@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Drupal\mukurtu_import\Plugin\migrate\process;
 
+use Drupal\mukurtu_import\ImportMessageTrait;
 use Drupal\Core\Database\Connection;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\migrate\Attribute\MigrateProcess;
-use Drupal\migrate\MigrateException;
 use Drupal\migrate\MigrateExecutableInterface;
 use Drupal\migrate\ProcessPluginBase;
 use Drupal\migrate\Row;
@@ -40,6 +40,8 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 #[MigrateProcess('import_migration_lookup')]
 class ImportMigrationLookup extends ProcessPluginBase implements ContainerFactoryPluginInterface {
+
+  use ImportMessageTrait;
 
   public function __construct(
     array $configuration,
@@ -113,7 +115,7 @@ class ImportMigrationLookup extends ProcessPluginBase implements ContainerFactor
     }
 
     if (count($matches) > 1) {
-      throw new MigrateException(sprintf('"%s" is ambiguous, multiple items share the same label. Try referencing the item\'s ID.', $value));
+      throw $this->importError($this->t('"@value" is ambiguous, multiple items share the same label. Try referencing the item\'s ID.', ['@value' => $value]));
     }
 
     if ($matches) {

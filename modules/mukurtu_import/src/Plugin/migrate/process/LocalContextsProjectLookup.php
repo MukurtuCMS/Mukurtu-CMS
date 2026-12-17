@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\mukurtu_import\Plugin\migrate\process;
 
+use Drupal\mukurtu_import\ImportMessageTrait;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\migrate\Attribute\MigrateProcess;
-use Drupal\migrate\MigrateException;
 use Drupal\migrate\MigrateExecutableInterface;
 use Drupal\migrate\ProcessPluginBase;
 use Drupal\migrate\Row;
@@ -18,6 +18,8 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 #[MigrateProcess('local_contexts_project_lookup')]
 class LocalContextsProjectLookup extends ProcessPluginBase implements ContainerFactoryPluginInterface {
+
+  use ImportMessageTrait;
 
   /**
    * Constructs a LocalContextsProjectLookup object.
@@ -69,7 +71,7 @@ class LocalContextsProjectLookup extends ProcessPluginBase implements ContainerF
     $matches = $title_map[$needle] ?? [];
 
     if (count($matches) > 1) {
-      throw new MigrateException(sprintf('"%s" is ambiguous, multiple projects share this title. Use the project UUID instead.', $value));
+      throw $this->importError($this->t('"@value" is ambiguous, multiple projects share this title. Use the project UUID instead.', ['@value' => $value]));
     }
 
     if (count($matches) === 1) {

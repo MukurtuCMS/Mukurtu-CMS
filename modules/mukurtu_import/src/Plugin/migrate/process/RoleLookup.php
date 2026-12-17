@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\mukurtu_import\Plugin\migrate\process;
 
-use Drupal\migrate\MigrateException;
 use Drupal\migrate\MigrateExecutableInterface;
 use Drupal\migrate\Row;
 
@@ -54,17 +53,20 @@ class RoleLookup extends MukurtuEntityLookup {
   public function transform($value, MigrateExecutableInterface $migrate_executable, Row $row, $destination_property) {
     $result = parent::transform($value, $migrate_executable, $row, $destination_property);
     if ($result === 'administrator') {
-      throw new MigrateException('The Administrator role cannot be assigned via import.');
+      throw $this->importError($this->t('The Administrator role cannot be assigned via import.'));
     }
     if (is_string($result)) {
       $role = \Drupal::entityTypeManager()->getStorage('user_role')->load($result);
       if ($role) {
         if ($role->isAdmin()) {
-          throw new MigrateException('The Administrator role cannot be assigned via import.');
+          throw $this->importError($this->t('The Administrator role cannot be assigned via import.'));
         }
         $dangerous_permission = $this->getDangerousPermission($role);
         if ($dangerous_permission) {
-          throw new MigrateException(sprintf('The %s role cannot be assigned via import because it grants the "%s" permission.', $result, $dangerous_permission));
+          throw $this->importError($this->t('The @role role cannot be assigned via import because it grants the "@permission" permission.', [
+            '@role' => $result,
+            '@permission' => $dangerous_permission,
+          ]));
         }
       }
     }

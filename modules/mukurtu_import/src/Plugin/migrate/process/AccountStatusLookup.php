@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\mukurtu_import\Plugin\migrate\process;
 
+use Drupal\mukurtu_import\ImportMessageTrait;
 use Drupal\migrate\Attribute\MigrateProcess;
 use Drupal\migrate\MigrateException;
 use Drupal\migrate\MigrateExecutableInterface;
@@ -25,6 +26,8 @@ use Drupal\migrate\Row;
  */
 #[MigrateProcess('mukurtu_account_status_lookup')]
 class AccountStatusLookup extends ProcessPluginBase {
+
+  use ImportMessageTrait;
 
   /**
    * Maps a normalized status string to its underlying field values.
@@ -48,7 +51,7 @@ class AccountStatusLookup extends ProcessPluginBase {
 
     $normalized = mb_strtolower($value);
     if (!isset(self::STATUS_MAP[$normalized])) {
-      throw new MigrateException(sprintf('"%s" is not a valid Account Status. Use Active, Blocked, or Pending.', $value));
+      throw $this->importError($this->t('"@value" is not a valid Account Status. Use Active, Blocked, or Pending.', ['@value' => $value]));
     }
 
     return self::STATUS_MAP[$normalized];

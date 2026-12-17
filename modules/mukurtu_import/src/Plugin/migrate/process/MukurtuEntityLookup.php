@@ -4,7 +4,7 @@ declare(strict_types = 1);
 
 namespace Drupal\mukurtu_import\Plugin\migrate\process;
 
-use Drupal\Component\Utility\Html;
+use Drupal\mukurtu_import\ImportMessageTrait;
 use Drupal\Core\Config\Entity\ConfigEntityInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\migrate\Attribute\MigrateProcess;
@@ -20,6 +20,8 @@ use Drupal\migrate_plus\Plugin\migrate\process\EntityLookup;
  */
 #[MigrateProcess('mukurtu_entity_lookup')]
 class MukurtuEntityLookup extends EntityLookup {
+
+  use ImportMessageTrait;
 
   use StringTranslationTrait;
 
@@ -95,7 +97,7 @@ class MukurtuEntityLookup extends EntityLookup {
 
     // Don't allow ambiguous queries. Query must resolve to one or zero items.
     if (count($results) > 1) {
-      throw new MigrateException(sprintf('"%s" is ambiguous, multiple items share the same label. Try referencing the item\'s ID.', $value));
+      throw $this->importError($this->t('"@value" is ambiguous, multiple items share the same label. Try referencing the item\'s ID.', ['@value' => $value]));
     }
 
     if (empty($results)) {
@@ -149,11 +151,10 @@ class MukurtuEntityLookup extends EntityLookup {
     if (!$values || !empty($this->configuration['skip_unmatched'])) {
       return NULL;
     }
-    // Row messages are escaped when shown, so decode what t() escaped.
-    throw new MigrateException(Html::decodeEntities((string) $this->t('No @type matches "@value". Check that the ID, UUID, or name is correct.', [
+    throw $this->importError($this->t('No @type matches "@value". Check that the ID, UUID, or name is correct.', [
       '@type' => $this->entityTypeManager->getDefinition($this->lookupEntityType)->getSingularLabel(),
       '@value' => reset($values),
-    ])));
+    ]));
   }
 
 }
