@@ -248,7 +248,7 @@ content:
           options: ''
           set_marker: false
       map_lazy_load:
-        lazy_load: false
+        lazy_load: true
     third_party_settings: {  }
     weight: 5
     region: content
