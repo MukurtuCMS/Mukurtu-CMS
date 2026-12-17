@@ -49,9 +49,9 @@ class EntityReferenceRevisions extends EntityReference {
    */
   public function getFormatDescription(FieldDefinitionInterface $field_config, $field_property = NULL): TranslatableMarkup {
     if ($this->isMultiple($field_config)) {
-      return $this->t("The ID or UUIDs of the paragraphs, separated by your selected multi-value delimiter.");
+      return $this->t("IDs or UUIDs of the paragraphs, separated by your selected multi-value delimiter. This replaces the item's paragraphs, so list every paragraph it should keep. A blank cell removes them all. A number always means an existing paragraph. To add a new paragraph in the same import, give it a UUID in the paragraph sheet and list that UUID here.");
     }
-    return $this->t('The ID or UUID of the paragraph.');
+    return $this->t("The ID or UUID of the paragraph. This replaces the item's paragraph, and a blank cell removes it. A number always means an existing paragraph. To add a new paragraph in the same import, give it a UUID in the paragraph sheet and list that UUID here.");
   }
 
 }
