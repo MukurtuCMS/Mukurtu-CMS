@@ -63,6 +63,11 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    # PHP is held at 8.4 on purpose. Patch updates (8.4.x) still come through.
+    # Remove this rule when we're ready to move to a newer PHP series.
+    ignore:
+      - dependency-name: "php"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   # The database image used by the example Compose files, pinned to a series there.
   - package-ecosystem: docker-compose
@@ -71,3 +76,8 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    # MariaDB is held at the 11.8 LTS series on purpose. Remove this rule when
+    # we're ready to move to a newer series.
+    ignore:
+      - dependency-name: "mariadb"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
