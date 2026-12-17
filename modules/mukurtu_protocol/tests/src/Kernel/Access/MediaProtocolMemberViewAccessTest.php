@@ -392,4 +392,82 @@ class MediaProtocolMemberViewAccessTest extends KernelTestBase {
     );
   }
 
+  /**
+   * View access varies by memberships, not by the individual user (#2911).
+   *
+   * Both results carry the media and its protocols as dependencies, so a
+   * change to either, such as a protocol switched from open to strict,
+   * clears them.
+   */
+  public function testViewAccessVariesByMembershipsAndProtocols(): void {
+    $this->createProtocolRole('contributor', 'Contributor', ['view media']);
+    $owner = $this->createUser();
+    $strictProtocol = $this->createProtocol('strict');
+    $media = $this->createProtocolMedia([$strictProtocol], 'any', TRUE, (int) $owner->id());
+
+    $member = $this->createUser();
+    $strictProtocol->addMember($member, ['contributor']);
+    $stranger = $this->createUser();
+
+    $allowed = $media->access('view', $member, TRUE);
+    $forbidden = $media->access('view', $stranger, TRUE);
+    $this->assertTrue($allowed->isAllowed());
+    $this->assertTrue($forbidden->isForbidden());
+
+    foreach (['allowed' => $allowed, 'forbidden' => $forbidden] as $label => $result) {
+      $this->assertContains('mukurtu_memberships', $result->getCacheContexts(), "The $label result varies by memberships.");
+      $this->assertNotContains('user', $result->getCacheContexts(), "The $label result doesn't vary by the individual user.");
+      $this->assertContains("media:{$media->id()}", $result->getCacheTags(), "The $label result depends on the media.");
+      $this->assertContains("protocol:{$strictProtocol->id()}", $result->getCacheTags(), "The $label result depends on its protocol.");
+    }
+  }
+
+  /**
+   * Accounts with the same memberships share a cached result; others don't.
+   *
+   * A result is cached under the keys its contexts give for the current
+   * account. Two members with the same role get the same keys, so a page
+   * showing the media is cached once for both. A non-member gets other
+   * keys, so a denial cached for them is never served to a member, which
+   * hid the media from members when the denial varied by nothing.
+   */
+  public function testMembersShareCachedViewAccessAndNonMembersDoNot(): void {
+    $this->createProtocolRole('contributor', 'Contributor', ['view media']);
+    $owner = $this->createUser();
+    $strictProtocol = $this->createProtocol('strict');
+    $media = $this->createProtocolMedia([$strictProtocol], 'any', TRUE, (int) $owner->id());
+
+    $first = $this->createUser();
+    $second = $this->createUser();
+    $strictProtocol->addMember($first, ['contributor']);
+    $strictProtocol->addMember($second, ['contributor']);
+    $stranger = $this->createUser();
+
+    $keys = function ($account) use ($media): array {
+      $this->container->get('current_user')->setAccount($account);
+      $contexts = $media->access('view', $account, TRUE)->getCacheContexts();
+      return $this->container->get('cache_contexts_manager')->convertTokensToKeys($contexts)->getKeys();
+    };
+
+    $this->assertSame($keys($first), $keys($second), 'Members with the same memberships share cache keys.');
+    $this->assertNotSame($keys($first), $keys($stranger), 'A non-member gets different cache keys from a member.');
+  }
+
+  /**
+   * A protocol-less media denial varies by user and permissions.
+   *
+   * With no protocols, only the owner, or an account with "edit any" or
+   * "delete any" for the media type, gets access. The denial depends on
+   * both, so it can't be shared with the owner or a reviewer.
+   */
+  public function testEmptyProtocolDenialVariesByUserAndPermissions(): void {
+    $owner = $this->createUser();
+    $media = $this->createProtocolMedia([], 'any', TRUE, (int) $owner->id());
+
+    $result = $media->access('view', $this->createUser(), TRUE);
+    $this->assertTrue($result->isForbidden());
+    $this->assertContains('user', $result->getCacheContexts());
+    $this->assertContains('user.permissions', $result->getCacheContexts());
+  }
+
 }
