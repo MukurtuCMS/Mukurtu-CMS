@@ -7,7 +7,7 @@
   const browseModes = ["list", "map"];
   const DEFAULT_BROWSE_MODE = "list";
   const STORAGE_KEY = "dictionaryBrowseMode";
-  let listLink, mapLink, listContent, mapContent, browseLinks;
+  let listLink, mapLink, listContent, browseLinks;
 
   function getBrowseMode() {
     const browseMode = localStorage.getItem(STORAGE_KEY);
@@ -31,6 +31,12 @@
     }
   }
 
+  // The map starts as a placeholder that is replaced once it loads, so look
+  // it up each time instead of keeping it.
+  function getMapContent() {
+    return document.querySelector(".dictionary-view-container .map");
+  }
+
   function toggleBrowseMode(browseMode) {
     setBrowseMode(browseMode);
 
@@ -38,23 +44,30 @@
       listLink.classList.add("active-toggle");
       mapLink?.classList.remove("active-toggle");
       listContent.hidden = false;
-      mapContent.hidden = true;
+      getMapContent().hidden = true;
     } else {
       mapLink.classList.add("active-toggle");
       listLink?.classList.remove("active-toggle");
-      mapContent.hidden = false;
+      getMapContent().hidden = false;
       listContent.hidden = true;
+      // Build the map the first time it is shown. Apply the current mode
+      // again once it arrives, in case someone switched away meanwhile.
+      Drupal.mukurtuLazyViewDisplay?.load(getMapContent()).then(() => {
+        const map = getMapContent();
+        if (map) {
+          map.hidden = getBrowseMode() !== "map";
+        }
+      });
     }
   }
 
   function init() {
     listContent = document.querySelector(".dictionary-view-container .list");
-    mapContent = document.querySelector(".dictionary-view-container .map");
     browseLinks = document.querySelector(".dictionary .browse-links");
     listLink = document.querySelector(".dictionary [data-browse-mode=list]");
     mapLink = document.querySelector(".dictionary [data-browse-mode=map]");
 
-    if (!browseLinks || !listContent || !mapContent) {
+    if (!browseLinks || !listContent || !getMapContent()) {
       return;
     }
 

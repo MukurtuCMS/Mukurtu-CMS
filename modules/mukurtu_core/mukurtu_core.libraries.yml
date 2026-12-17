@@ -267,6 +267,13 @@ character_palette:
     - core/drupal.announce
     - core/once
 
+lazy-view-display:
+  js:
+    js/lazy-view-display.js: {}
+  dependencies:
+    - core/drupal
+    - core/drupal.ajax
+
 contextual_config_links:
   version: 1.x
   js:
