@@ -255,6 +255,12 @@ function mukurtu_browse_views_query_alter($view, $query) {
   }
 
   $config = \Drupal::config('mukurtu_search.settings');
+  // The listing's rendered output is cached, so it has to be rebuilt when
+  // these settings change. The URL parameters are already covered by the
+  // views' URL cache contexts.
+  CacheableMetadata::createFromRenderArray($view->element)
+    ->addCacheableDependency($config)
+    ->applyTo($view->element);
   $req = \Drupal::request()->query;
 
   $collapse_mpi = $req->has('mpi_collapse')

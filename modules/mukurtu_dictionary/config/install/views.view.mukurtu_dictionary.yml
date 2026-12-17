@@ -282,7 +282,7 @@ display:
         options:
           perm: 'access content'
       cache:
-        type: search_api_none
+        type: search_api_tag
         options: {  }
       empty: {  }
       sorts:
@@ -1138,6 +1138,7 @@ display:
         - 'languages:language_interface'
         - url
         - url.query_args
+        - 'url.query_args:sort_by'
         - 'user.node_grants:view'
         - user.permissions
       tags:
@@ -1151,7 +1152,7 @@ display:
     position: 1
     display_options:
       cache:
-        type: search_api_none
+        type: search_api_tag
       defaults:
         cache: false
         css_class: false
@@ -1161,12 +1162,15 @@ display:
     cache_metadata:
       max-age: -1
       contexts:
+        - 'facets_filter:f'
         - 'languages:language_interface'
         - url
         - url.query_args
+        - 'url.query_args:sort_by'
         - 'user.node_grants:view'
         - user.permissions
       tags:
+        - 'config:facets.facet.glossary_entry'
         - 'config:mukurtu_dictionary_glossary_order.settings'
         - 'config:search_api.index.mukurtu_dictionary_index'
         - 'search_api_list:mukurtu_dictionary_index'
@@ -1509,11 +1513,15 @@ display:
     cache_metadata:
       max-age: -1
       contexts:
+        - 'languages:language_content'
         - 'languages:language_interface'
         - url
         - url.query_args
+        - 'url.query_args:sort_by'
         - 'user.node_grants:view'
         - user.permissions
       tags:
+        - 'config:field.storage.node.field_coverage'
+        - 'config:mukurtu_dictionary_glossary_order.settings'
         - 'config:search_api.index.mukurtu_dictionary_index'
         - 'search_api_list:mukurtu_dictionary_index'
