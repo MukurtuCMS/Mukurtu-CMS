@@ -77,6 +77,10 @@ final class ModelViewer {
    * one, it can't open GLB files compressed with meshopt. The converter is
    * loaded only for a model in one of the CONVERTED_EXTENSIONS formats.
    *
+   * The viewer itself, about 290 KB compressed, is imported by
+   * media-3d-model.js only when a model is shown, so its URL carries the
+   * library's version for browsers' caches.
+   *
    * @param array|null $attached
    *   A render array's #attached, which may not be set yet.
    */
@@ -84,7 +88,9 @@ final class ModelViewer {
     $attached ??= [];
     $base = \Drupal::service('file_url_generator')->generateString(\Drupal::service('extension.list.theme')->getPath('mukurtu_v4') . '/libraries/model-viewer');
     $attached['library'][] = 'mukurtu_v4/media-3d-model';
+    $version = \Drupal::service('library.discovery')->getLibraryByName('mukurtu_v4', 'model-viewer')['version'] ?? '';
     $attached['drupalSettings']['mukurtuModelViewer'] = [
+      'viewer' => $base . '/model-viewer.min.js?v=' . $version,
       'dracoDecoderLocation' => $base . '/draco/',
       'ktx2TranscoderLocation' => $base . '/basis/',
       'meshoptDecoderLocation' => $base . '/meshopt/meshopt_decoder.js',

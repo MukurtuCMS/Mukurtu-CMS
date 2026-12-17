@@ -172,13 +172,14 @@ final class DesignPalette implements ContainerInjectionInterface {
         ];
       }
       else {
-        // Standard palettes use theme CSS files.
+        // Standard palettes use theme CSS files. Aggregated, last in the
+        // theme's CSS, rather than a request of its own that every page waits
+        // for before it renders.
         $libraries["palette.$palette"] = [
           'css' => [
             'theme' => [
               "css/00-base/palettes/$palette.css" => [
                 'weight' => 1000000,
-                'preprocess' => FALSE,
               ],
             ],
           ],

@@ -259,8 +259,19 @@ class ThreeDModelTest extends ProtocolAwareEntityTestBase {
     $this->assertStringEndsWith('/libraries/model-viewer/meshopt/meshopt_decoder.js', $settings['meshoptDecoderLocation']);
     $this->assertStringEndsWith('/libraries/model-viewer/model-3d-convert.min.js', $settings['converter']);
     $this->assertStringNotContainsString('gstatic', $settings['dracoDecoderLocation'] . $settings['ktx2TranscoderLocation']);
+
+    // The viewer's script is imported when someone asks for the model, not
+    // attached with the page, and its URL changes with its version.
+    $this->assertTrue($variables['model_load_on_click']);
+    $viewer = \Drupal::service('library.discovery')->getLibraryByName('mukurtu_v4', 'model-viewer');
+    $this->assertStringEndsWith('/libraries/model-viewer/model-viewer.min.js?v=' . $viewer['version'], $settings['viewer']);
+    $this->assertNotEmpty($viewer['version']);
+    $behavior = \Drupal::service('library.discovery')->getLibraryByName('mukurtu_v4', 'media-3d-model');
+    $this->assertNotContains('mukurtu_v4/model-viewer', $behavior['dependencies']);
+
     // The theme's build makes the files these point to.
     $theme = \Drupal::service('extension.list.theme')->getPath('mukurtu_v4');
+    $this->assertFileExists("$theme/libraries/model-viewer/model-viewer.min.js");
     $this->assertFileExists("$theme/libraries/model-viewer/meshopt/meshopt_decoder.js");
     $this->assertFileExists("$theme/libraries/model-viewer/model-3d-convert.min.js");
   }
