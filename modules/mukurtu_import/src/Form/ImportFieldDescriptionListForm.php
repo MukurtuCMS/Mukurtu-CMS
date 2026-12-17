@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\mukurtu_import\Form;
 
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\mukurtu_import\Entity\MukurtuImportStrategy;
 use Symfony\Component\HttpFoundation\Response;
 
 class ImportFieldDescriptionListForm extends ImportBaseForm {
@@ -51,6 +52,13 @@ class ImportFieldDescriptionListForm extends ImportBaseForm {
         'uuid'        => $this->t('Unique identifier usually assigned by the system.'),
         'weight'      => $this->t('Not usually used as most sites will default to alphabetical ordering. The weight of this term in relation to other terms in the taxonomy.'),
       ];
+    }
+    elseif ($entity_type === 'paragraph') {
+      // Exports include a paragraph's parent fields, but imports ignore them
+      // (see MukurtuImportStrategy::toDefinition()).
+      $parent_description = $this->t("Export only. Shows which item this paragraph is on. It's ignored on import: to add a paragraph to an item, list it in that item's own paragraph column.");
+      $field_description_overrides += array_fill_keys(MukurtuImportStrategy::PARAGRAPH_PARENT_FIELDS, $parent_description);
+      $field_format_overrides += array_fill_keys(MukurtuImportStrategy::PARAGRAPH_PARENT_FIELDS, $this->t('Ignored on import.'));
     }
     elseif ($entity_type === 'user') {
       $field_description_overrides = [
@@ -128,6 +136,13 @@ class ImportFieldDescriptionListForm extends ImportBaseForm {
     $form['identifier_note'] = [
       '#markup' => '<p>' . $this->t('At least one of the following must be mapped to uniquely identify each row: ID, UUID, or a unique field such as the title or name below. If none are mapped, every imported row will be treated as new content.') . '</p>',
     ];
+
+    // A paragraph sheet can't attach its paragraphs by itself (see #2975).
+    if ($entity_type === 'paragraph') {
+      $form['paragraph_note'] = [
+        '#markup' => '<p>' . $this->t("A paragraph appears on an item only when the item's own paragraph column lists it. To add new paragraphs, import this sheet with the item's sheet: give each new paragraph a UUID here, and list those UUIDs in the item's paragraph column, along with the paragraphs it already has.") . '</p>',
+      ];
+    }
 
     $table_header = [
       'label' => ['data' => $this->t('Field'), 'scope' => 'col'],

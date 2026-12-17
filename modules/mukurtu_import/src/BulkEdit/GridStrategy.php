@@ -67,6 +67,25 @@ final class GridStrategy extends MukurtuImportStrategy {
       $destination['translations'] = TRUE;
     }
 
+    // The grid reports every value it couldn't find, in GridEntityContent,
+    // so its lookups resolve those to nothing rather than fail on the first.
+    $process = $this->getProcess($mapping);
+    foreach ($process as &$pipeline) {
+      if (!is_array($pipeline)) {
+        continue;
+      }
+      if (isset($pipeline['plugin'])) {
+        $pipeline = [$pipeline];
+      }
+      foreach ($pipeline as &$step) {
+        if (($step['plugin'] ?? NULL) === 'mukurtu_entity_lookup') {
+          $step['skip_unmatched'] = TRUE;
+        }
+      }
+      unset($step);
+    }
+    unset($pipeline);
+
     return [
       // Unique, so a failed row can't leave the next one "busy".
       'id' => 'mukurtu_bulk_edit_grid_' . bin2hex(random_bytes(6)),
@@ -76,7 +95,7 @@ final class GridStrategy extends MukurtuImportStrategy {
         'data_rows' => [$row],
         'ids' => $ids,
       ],
-      'process' => $this->getProcess($mapping),
+      'process' => $process,
       'destination' => $destination,
       'idMap' => ['plugin' => 'null'],
       'mukurtu_import_message' => $log,
