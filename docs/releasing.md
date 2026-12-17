@@ -91,7 +91,10 @@ them from drifting apart again.
    created by a workflow using `GITHUB_TOKEN`, the event does not fire; run the
    workflow by hand with the tag in `ref` (leave `dev` unticked). If it stops at
    `composer audit`, see [If `composer audit` stops the
-   image](#if-composer-audit-stops-the-image). After a new
+   image](#if-composer-audit-stops-the-image). If the scan warns that Alpine
+   hasn't built a fix for one architecture yet, the image still publishes:
+   release an [image revision](#releasing-an-image-revision) once Alpine
+   publishes the fix. After a new
    `mukurtu-template` release, update the `ARG MUKURTU_TEMPLATE_VERSION` default
    in the `Dockerfile`, for the next release. See [docker-build.md](docker-build.md),
    "Publishing and supply chain".

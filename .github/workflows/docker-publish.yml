@@ -199,7 +199,14 @@ jobs:
           image-ref: mukurtu-ci:image
           severity: HIGH,CRITICAL
           ignore-unfixed: true
-          exit-code: "1"
+          format: json
+          output: trivy.json
+          exit-code: "0"
+
+      # A finding blocks unless it's an Alpine package whose fix hasn't been built for
+      # this architecture yet, which apk upgrade can't install. See the script.
+      - name: Stop on findings that have a fix for this architecture
+        run: scripts/docker/scan-gate.sh trivy.json mukurtu-ci:image
 
       - name: List the image's contents (SBOM)
         uses: aquasecurity/trivy-action@v0.36.0
