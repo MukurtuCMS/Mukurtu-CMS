@@ -61,3 +61,69 @@ test.describe('Gin Tagify highlight in forced colors', () => {
     });
   }
 });
+
+/**
+ * Without forced colors, Tagify 2.0.7 marks the highlighted suggestion with a
+ * 14% tint of the primary color, about 1.2:1 against the list (WCAG 1.4.11,
+ * 2.4.7). mukurtu_gin_custom paints it in Gin's primary color with its button
+ * text instead.
+ */
+test.describe('Gin Tagify highlight', () => {
+  test.use({ storageState: ADMIN_STATE });
+
+  for (const dark of [false, true]) {
+    test(`The highlighted suggestion stands out from the list (${dark ? 'dark' : 'light'} mode)`, async ({ page }) => {
+      await gotoReady(page, MERGE_URL);
+      await page.waitForLoadState('networkidle');
+      await expect(page.locator('body')).toHaveAttribute('data-gin-layout-density');
+      if (dark) {
+        await page.evaluate(() => document.documentElement.classList.add('gin--dark-mode'));
+      }
+
+      const textbox = page.locator('tags.tagify .tagify__input');
+      const active = page.locator('.tagify__dropdown .tagify__dropdown__item--active');
+      await textbox.focus();
+      await page.keyboard.press('ArrowDown');
+      await expect(active, 'the list opens with the first term highlighted').toBeVisible(SLOW);
+
+      // Resolves each color, including color-mix() and transparency, to sRGB
+      // by painting it over the one behind it.
+      const colors = await active.evaluate((element) => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 1;
+        canvas.height = 1;
+        const context = canvas.getContext('2d', { willReadFrequently: true })!;
+        const paint = (...layers: string[]) => {
+          context.clearRect(0, 0, 1, 1);
+          for (const layer of ['#fff', ...layers]) {
+            context.fillStyle = layer;
+            context.fillRect(0, 0, 1, 1);
+          }
+          return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3);
+        };
+        const list = getComputedStyle(element.closest('.tagify__dropdown__wrapper')!).backgroundColor;
+        const highlight = getComputedStyle(element).backgroundColor;
+        return {
+          list: paint(list),
+          highlight: paint(list, highlight),
+          text: paint(list, highlight, getComputedStyle(element).color),
+        };
+      });
+
+      const luminance = (rgb: number[]) => {
+        const [r, g, b] = rgb.map((value) => {
+          const channel = value / 255;
+          return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const contrast = (a: number[], b: number[]) => {
+        const [light, darker] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+        return (light + 0.05) / (darker + 0.05);
+      };
+
+      expect(contrast(colors.highlight, colors.list), `highlight against the list: ${JSON.stringify(colors)}`).toBeGreaterThanOrEqual(3);
+      expect(contrast(colors.text, colors.highlight), `text against the highlight: ${JSON.stringify(colors)}`).toBeGreaterThanOrEqual(4.5);
+    });
+  }
+});

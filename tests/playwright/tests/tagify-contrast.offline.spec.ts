@@ -18,13 +18,15 @@ const TAGIFY_CSS = path.join(ROOT, 'libraries/tagify/dist/tagify.css');
 const NO_MATCH_CSS = path.join(ROOT, 'modules/mukurtu_core/css/tagify-no-match.css');
 
 // The Tagify module's rules for its list items and "No matching
-// suggestions" row (css/tagify.css), copied because vendor/ isn't installed
-// in the offline job. They fade the row to half opacity and push the typed
-// text to the far edge (#2727).
+// suggestions" row (css/tagify.dropdown.css in 2.0.7), copied because
+// vendor/ isn't installed in the offline job. They fade the row to half
+// opacity and push the typed text to the far edge (#2727). Keep the
+// selector in step with the module: a more specific one there overrides
+// our fix without failing this test.
 const MODULE_NO_MATCH_RULE = `.tagify__dropdown__item { display: flex; align-items: center; justify-content: space-between; }
-.tagify--dropdown-item-no-match {
-  display: grid; grid-template-columns: 1fr auto !important; align-items: center;
-  padding: var(--tagify-dd-item-pad); opacity: 0.5; font-style: italic;
+.tagify__dropdown .tagify__dropdown__wrapper .tagify__dropdown__item.tagify--dropdown-item-no-match {
+  display: grid; grid-template-columns: 1fr auto; align-items: center;
+  opacity: 0.5; font-style: italic;
 }
 .tagify--dropdown-item-no-match p { grid-column: 1; font-size: 0.8em; }
 .tagify--dropdown-item-no-match .tagify--value { grid-column: 2; font-size: 0.9em; }`;

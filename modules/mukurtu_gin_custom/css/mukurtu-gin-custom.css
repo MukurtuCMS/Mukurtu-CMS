@@ -65,12 +65,26 @@ Gin clears the outline with :is(#extra-specificity-hack), so this needs
   }
 }
 
+/* WCAG 1.4.11, 2.4.7: Tagify 2.0.7 marks the suggestion picked with the arrow
+keys with a 14% tint of the primary color, about 1.2:1 against the list. Use
+Gin's primary color with its button text instead, as Tagify did before 2.0.7
+and as the public theme does. Group headings inside an item set their own
+color, so they're included. */
+html [data-gin-layout-density] .tagify__dropdown__item--active {
+  background: var(--gin-color-primary, var(--admin-color-primary));
+  color: var(--gin-color-button-text, var(--admin-color-text-on-primary));
+}
+
+html [data-gin-layout-density] .tagify__dropdown__item--active * {
+  color: inherit;
+}
+
 /* WCAG 2.4.7: the Tagify suggestion picked with the arrow keys is marked only
 by its background, which forced colors removes, so it looked like the others
 (#2744). Use the system highlight colors, as the public theme does (#2668).
-The Tagify module's Gin skin sets its colors with !important, including a
-.gin--dark-mode rule, hence the html prefix and !important. Group headings
-inside an item get their own color from that skin, so they're included. */
+Before 2.0.7, the Tagify module's Gin skin set its colors with !important,
+including a .gin--dark-mode rule, hence the html prefix and !important. Group
+headings inside an item set their own color, so they're included. */
 @media (forced-colors: active) {
   html [data-gin-layout-density] .tagify__dropdown__item--active {
     forced-color-adjust: none;
@@ -522,20 +536,6 @@ html .paragraphs-dropdown-actions {
     background: #a83030 !important;
     border-color: #a83030 !important;
     color: #fff !important;
-}
-
-.tagify__dropdown {
-    /* Background fallback: tagify's own gin.css skin (web/modules/contrib/
-       tagify/css/gin.css) defines --tagify-dd-bg-color from Gin's
-       --gin-bg-layer2, but never actually applies it to this selector -
-       .tagify__dropdown has no background rule at all in that stylesheet.
-       On an admin (Gin) page it happens to sit over Gin's own themed canvas,
-       but on the front end there's nothing behind it, so the floating
-       dropdown panel is fully transparent and whatever's underneath (e.g.
-       the dialog's own submit button) shows through. Matches Gin's own
-       --gin-bg-layer2 light-mode value, same pattern as the other fallbacks
-       in this file. */
-    background: var(--gin-bg-layer2, #edeff5) !important;
 }
 
 /* Fix the titlebar close icon drifting off-center. Gin's own dialog CSS
