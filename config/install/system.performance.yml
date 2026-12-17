@@ -1,9 +1,16 @@
 cache:
-  # Anonymous page cache is intentionally off (0). Protocol-gated content can
-  # differ per anonymous request (session-scoped access grants, submission
-  # confirmation state, etc.), and a shared page cache risks serving
-  # restricted content to a visitor who shouldn't see it. Do not raise this
-  # without auditing every anonymous-facing route for protocol leakage.
+  # How long browsers and shared caches (CDNs, Varnish) may keep a page for
+  # anonymous visitors. It does not turn Drupal's own page cache on or off:
+  # that cache is on, ignores this value, and drops a page as soon as
+  # anything on it changes, including an item's or a protocol's sharing.
+  # Requests that carry a session, such as after a public submission, never
+  # use it.
+  #
+  # 0 sends Cache-Control: no-cache, private, so nothing outside Drupal keeps
+  # a copy. Drupal can't reach copies held by browsers or a CDN: with a value
+  # above 0, an item made restricted could stay visible to anonymous visitors
+  # for up to that many seconds. Raise it only where the host purges its CDN
+  # by cache tag when content changes.
   page:
     max_age: 0
 css:
