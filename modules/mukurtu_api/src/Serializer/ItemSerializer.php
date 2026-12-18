@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\mukurtu_api\Serializer;
 
 use Drupal\Component\Utility\SortArray;
+use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\Display\EntityViewDisplayInterface;
@@ -72,9 +73,7 @@ final class ItemSerializer {
     // Check the translation the person would get: each translation has its
     // own published status.
     $entity = $this->translate($entity, $cacheability);
-    $access = $entity->access('view', $account, TRUE);
-    $cacheability->addCacheableDependency($access);
-    if (!$access->isAllowed()) {
+    if (!static::allows($entity->access('view', $account, TRUE), $cacheability)) {
       return NULL;
     }
     $context = new NormalizerContext($account, $cacheability, $this);
@@ -149,6 +148,23 @@ final class ItemSerializer {
       ];
     }
     return $fields;
+  }
+
+  /**
+   * Keeps an entity access result's cacheability and says if it allows.
+   *
+   * Mukurtu's node and media access refusals don't say whose access they
+   * depend on: they carry no user or grants cache context. Cached as they
+   * are, one person's refusal could be served to someone allowed, or the
+   * reverse. So a refusal also varies by person.
+   */
+  public static function allows(AccessResultInterface $access, CacheableMetadata $cacheability): bool {
+    $cacheability->addCacheableDependency($access);
+    if ($access->isAllowed()) {
+      return TRUE;
+    }
+    $cacheability->addCacheContexts(['user']);
+    return FALSE;
   }
 
   /**
