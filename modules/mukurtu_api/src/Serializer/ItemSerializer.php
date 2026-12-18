@@ -108,6 +108,8 @@ final class ItemSerializer {
     if (!$display) {
       return [];
     }
+    // Field and list labels are interface text, in the interface language.
+    $context->cacheability->addCacheContexts(['languages:language_interface']);
     $components = $display->getComponents();
     uasort($components, [SortArray::class, 'sortByWeightElement']);
     // Core adds the title and author to every node display. The page shows

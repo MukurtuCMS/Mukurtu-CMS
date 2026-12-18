@@ -7,8 +7,10 @@ namespace Drupal\Tests\mukurtu_api\Kernel;
 use Drupal\Core\Session\AnonymousUserSession;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
+use Drupal\media\Entity\Media;
 use Drupal\node\Entity\Node;
 use Drupal\node\NodeInterface;
+use Drupal\taxonomy\Entity\Term;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
@@ -169,6 +171,43 @@ final class ReadEndpointsTest extends ProtocolFixturesKernelTestBase {
       $this->fixtures['secret_media']->uuid(),
       $summaries[$this->fixtures['mixed_node']->uuid()]['media']['id'],
     );
+  }
+
+  /**
+   * A summary's media carries the warnings the website's teasers show.
+   */
+  public function testSummaryContentWarnings(): void {
+    $tag = Term::create(['vid' => 'keywords', 'name' => 'Ceremony']);
+    $tag->save();
+    $media = Media::load($this->fixtures['open_media']->id());
+    $media->set('field_media_tags', [$tag])->save();
+    $settings = $this->config('mukurtu_content_warnings.settings')
+      ->set('taxonomy_warnings', [['term' => $tag->id(), 'warning' => 'Shows a ceremony.']]);
+    $path = '/jsonapi/mukurtu/v1/collections/' . $this->collection->uuid() . '/items';
+    $mixed = $this->fixtures['mixed_node']->uuid();
+
+    $settings->set('warning_view_modes', ['teaser_featured'])->save();
+    [, $body, $response] = $this->get($path, $this->outsider);
+    $summaries = array_column($body['data'], 'attributes', 'id');
+    $this->assertSame(['Shows a ceremony.'], $summaries[$mixed]['media']['content_warnings']);
+    // Warning text is configuration, in the interface language.
+    $this->assertContains('languages:language_interface', $response->getCacheableMetadata()->getCacheContexts());
+
+    // Not where the site shows no warnings for teasers.
+    $settings->set('warning_view_modes', ['full'])->save();
+    [, $body] = $this->get($path, $this->outsider);
+    $summaries = array_column($body['data'], 'attributes', 'id');
+    $this->assertSame([], $summaries[$mixed]['media']['content_warnings']);
+  }
+
+  /**
+   * Item documents vary by interface language, for their labels.
+   */
+  public function testDocumentVariesByInterfaceLanguage(): void {
+    [, , $response] = $this->get($this->path('items', 'open_node'), $this->outsider);
+    $contexts = $response->getCacheableMetadata()->getCacheContexts();
+    $this->assertContains('languages:language_interface', $contexts);
+    $this->assertContains('languages:language_content', $contexts);
   }
 
   /**

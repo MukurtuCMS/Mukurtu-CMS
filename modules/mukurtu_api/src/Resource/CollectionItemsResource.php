@@ -45,7 +45,7 @@ final class CollectionItemsResource extends MukurtuResourceBase {
     $offset = filter_var($page->getOffset(), FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
     $size = filter_var($page->getSize(), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
     if ($offset === FALSE || $size === FALSE) {
-      throw new CacheableBadRequestHttpException($cacheability, 'The page offset and limit need to be positive integers.');
+      throw new CacheableBadRequestHttpException($cacheability, 'The page offset must be 0 or more, and the page limit must be 1 or more.');
     }
     $page = new OffsetPage($offset, min($size, OffsetPage::SIZE_MAX));
 

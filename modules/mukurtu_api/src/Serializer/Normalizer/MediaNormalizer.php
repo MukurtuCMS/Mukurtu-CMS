@@ -99,6 +99,10 @@ final class MediaNormalizer implements FieldNormalizerInterface {
     }
     $warn = $media instanceof PeopleInterface
       && $this->contentWarnings->appliesToViewMode($view_mode, $context->cacheability);
+    if ($warn) {
+      // Warning text is site configuration, in the interface language.
+      $context->cacheability->addCacheContexts(['languages:language_interface']);
+    }
     return [
       'id' => $media->uuid(),
       'bundle' => $media->bundle(),
