@@ -61,8 +61,10 @@ final class ItemSerializerTranslationTest extends ProtocolFixturesKernelTestBase
     $this->assertSame('es', $document['langcode']);
     $this->assertSame('Nodo público', $document['title']);
     $this->assertSame('Término público', $this->field($document, 'field_test_keywords')['value'][0]['name']);
+    $this->assertSame('es', $this->field($document, 'field_test_keywords')['value'][0]['langcode']);
     $blocks = $this->field($document, 'field_test_blocks')['value'];
     $this->assertSame(['Párrafo público'], $blocks[0]['fields'][0]['value']);
+    $this->assertSame('es', $blocks[0]['langcode']);
     $this->assertContains('languages:language_content', $cacheability->getCacheContexts());
   }
 
@@ -88,6 +90,10 @@ final class ItemSerializerTranslationTest extends ProtocolFixturesKernelTestBase
     [$document] = $this->document('open_node', $this->outsider);
     $this->assertSame('Nodo público', $document['title']);
     $this->assertSame('Public term', $this->field($document, 'field_test_keywords')['value'][0]['name']);
+    // The term says it's in English, so the app can mark it inside a
+    // Spanish document.
+    $this->assertSame('es', $document['langcode']);
+    $this->assertSame('en', $this->field($document, 'field_test_keywords')['value'][0]['langcode']);
   }
 
   /**

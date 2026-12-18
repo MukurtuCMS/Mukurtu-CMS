@@ -39,6 +39,7 @@ final class ParagraphNormalizer implements FieldNormalizerInterface {
       $values[] = [
         'id' => $paragraph->uuid(),
         'bundle' => $paragraph->bundle(),
+        'langcode' => $paragraph->language()->getId(),
         'fields' => $context->serializer->fields($paragraph, 'default', $context),
       ];
     }

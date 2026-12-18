@@ -62,7 +62,7 @@ final class EntityReferenceNormalizer implements FieldNormalizerInterface {
           ? $this->entityTypeManager->getStorage('taxonomy_term')->load($item->role_target_id)
           : NULL;
         $role = $this->viewableTarget($role, $context);
-        $value['role'] = $role ? (string) $role->label() : NULL;
+        $value['role'] = $role ? $this->describe($role) : NULL;
       }
       $values[] = $value;
     }
@@ -81,6 +81,9 @@ final class EntityReferenceNormalizer implements FieldNormalizerInterface {
       'entity_type' => $target->getEntityTypeId(),
       'bundle' => $target->bundle(),
       'name' => (string) $target->label(),
+      // A target with no translation in the document's language falls back
+      // to another, so each says which language its name is in.
+      'langcode' => $target->language()->getId(),
     ];
   }
 

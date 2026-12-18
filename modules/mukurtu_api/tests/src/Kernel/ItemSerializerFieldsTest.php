@@ -137,6 +137,7 @@ final class ItemSerializerFieldsTest extends ProtocolFixturesKernelTestBase {
       'entity_type' => 'taxonomy_term',
       'bundle' => 'keywords',
       'name' => 'Public term',
+      'langcode' => 'en',
     ]], $this->field($document, 'field_test_keywords')['value']);
   }
 
@@ -196,14 +197,21 @@ final class ItemSerializerFieldsTest extends ProtocolFixturesKernelTestBase {
     [$document, $cacheability] = $this->document('item', $admin);
     $this->assertSame(
       ['Weaver', 'SECRET role', NULL],
-      array_map(fn ($value) => $value['role'], $this->field($document, 'field_test_credit')['value']),
+      array_map(fn ($value) => $value['role']['name'] ?? NULL, $this->field($document, 'field_test_credit')['value']),
     );
+    $this->assertSame([
+      'id' => $weaver->uuid(),
+      'entity_type' => 'taxonomy_term',
+      'bundle' => 'role',
+      'name' => 'Weaver',
+      'langcode' => 'en',
+    ], $this->field($document, 'field_test_credit')['value'][0]['role']);
     // Creator roles are off until the site turns them on.
     $this->assertArrayNotHasKey('role', $this->field($document, 'field_creator')['value'][0]);
     $this->assertContains('config:mukurtu_core.person_roles', $cacheability->getCacheTags());
     $this->config('mukurtu_core.person_roles')->set('enabled_fields', ['field_creator'])->save();
     [$document] = $this->document('item', $admin);
-    $this->assertSame('Weaver', $this->field($document, 'field_creator')['value'][0]['role']);
+    $this->assertSame('Weaver', $this->field($document, 'field_creator')['value'][0]['role']['name']);
 
     // For someone who can't see the unpublished role, it reads the same as
     // no role at all.
@@ -222,6 +230,7 @@ final class ItemSerializerFieldsTest extends ProtocolFixturesKernelTestBase {
     $blocks = $this->field($document, 'field_test_blocks')['value'];
     $this->assertCount(1, $blocks);
     $this->assertSame('text_block', $blocks[0]['bundle']);
+    $this->assertSame('en', $blocks[0]['langcode']);
     $this->assertSame([[
       'name' => 'field_text',
       'label' => 'Text',
@@ -247,6 +256,7 @@ final class ItemSerializerFieldsTest extends ProtocolFixturesKernelTestBase {
     $entry = $this->field($document, 'field_test_media')['value'][0];
     $this->assertSame($media->uuid(), $entry['id']);
     $this->assertSame('Public media', $entry['name']);
+    $this->assertSame('en', $entry['langcode']);
     $this->assertStringEndsWith('/system/files/open-file.txt', $entry['url']);
     $this->assertSame(['Shows a ceremony.'], $entry['content_warnings']);
     $this->assertContains('config:mukurtu_content_warnings.settings', $cacheability->getCacheTags());
