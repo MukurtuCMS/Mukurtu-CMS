@@ -23,6 +23,11 @@ services:
     arguments:
       $views: '%mukurtu_api.search_views%'
 
+  Drupal\mukurtu_api\Device\Devices: {}
+
+  # SignInSetup and ReuseDetectingRefreshTokenRepository use Simple OAuth's
+  # services, so MukurtuApiServiceProvider adds them only when it's installed.
+
   Drupal\mukurtu_api\Serializer\ItemSerializer:
     arguments:
       $normalizers: !tagged_iterator mukurtu_api.field_normalizer

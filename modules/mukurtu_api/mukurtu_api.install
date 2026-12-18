@@ -1,0 +1,70 @@
+<?php
+
+/**
+ * @file
+ * Install, update and uninstall functions for the Mukurtu API module.
+ */
+
+declare(strict_types=1);
+
+use Drupal\mukurtu_api\Device\Devices;
+use Drupal\mukurtu_api\Device\SignInSetup;
+
+/**
+ * Implements hook_schema().
+ */
+function mukurtu_api_schema(): array {
+  $schema[Devices::TABLE] = [
+    'description' => 'Devices signed in to the Mukurtu Mobile app. Each is a family of OAuth tokens.',
+    'fields' => [
+      'id' => [
+        'description' => 'The device UUID.',
+        'type' => 'varchar_ascii',
+        'length' => 36,
+        'not null' => TRUE,
+      ],
+      'uid' => [
+        'description' => 'The person signed in on the device.',
+        'type' => 'int',
+        'unsigned' => TRUE,
+        'not null' => TRUE,
+      ],
+      'consumer' => [
+        'description' => 'The ID of the consumer (app) the device signed in with.',
+        'type' => 'int',
+        'unsigned' => TRUE,
+        'not null' => TRUE,
+      ],
+      'name' => [
+        'description' => 'The device name the app sent, or one guessed from its User-Agent.',
+        'type' => 'varchar',
+        'length' => Devices::NAME_LENGTH,
+        'not null' => FALSE,
+      ],
+      'created' => [
+        'description' => 'When the device signed in.',
+        'type' => 'int',
+        'not null' => TRUE,
+      ],
+      'last_used' => [
+        'description' => 'When the device last signed in or refreshed its tokens.',
+        'type' => 'int',
+        'not null' => TRUE,
+      ],
+    ],
+    'primary key' => ['id'],
+    'indexes' => [
+      'uid' => ['uid'],
+    ],
+  ];
+  return $schema;
+}
+
+/**
+ * Implements hook_install().
+ */
+function mukurtu_api_install(bool $is_syncing): void {
+  if (!$is_syncing) {
+    \Drupal::service(SignInSetup::class)->setUp();
+  }
+}

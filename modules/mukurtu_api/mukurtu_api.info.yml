@@ -4,10 +4,12 @@ description: "Provides the Mukurtu Mobile app's API, in JSON:API format."
 core_version_requirement: '^10 || ^11'
 package: 'Mukurtu CMS'
 dependencies:
+  - 'consumers:consumers'
   - 'drupal:jsonapi'
   - 'jsonapi_resources:jsonapi_resources'
   - 'mukurtu_browse:mukurtu_browse'
   - 'mukurtu_content_warnings:mukurtu_content_warnings'
   - 'mukurtu_core:mukurtu_core'
   - 'mukurtu_design:mukurtu_design'
+  - 'simple_oauth:simple_oauth'
 version: 4.x-dev
