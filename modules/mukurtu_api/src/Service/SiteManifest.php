@@ -84,6 +84,7 @@ final class SiteManifest {
         'endpoints' => [
           'items' => $this->absoluteUrl($request, $this->apiPath('/items')),
           'collections' => $this->absoluteUrl($request, $this->apiPath('/collections')),
+          'search' => $this->absoluteUrl($request, $this->apiPath('/search')),
         ],
       ],
     ];
