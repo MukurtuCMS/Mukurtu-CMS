@@ -169,6 +169,7 @@ class MukurtuCmsV3DictionaryWordRecordingTest extends MukurtuCmsV3UsersMigration
     $this->writeOldMigrations();
 
     $this->assertNotNull(mukurtu_migrate_update_40216());
+    $this->assertGreaterThan(0, \Drupal::state()->get(RecordingRepair::CUTOFF_STATE_KEY));
 
     $process = $this->config('migrate_plus.migration.mukurtu_cms_v3_dictionary_word')->get('process');
     $this->assertSame($this->shipped('mukurtu_cms_v3_dictionary_word')['process']['field_recording'], $process['field_recording']);
@@ -189,6 +190,7 @@ class MukurtuCmsV3DictionaryWordRecordingTest extends MukurtuCmsV3UsersMigration
     $this->writeOldMigrations(['plugin' => 'get', 'source' => 'field_dictionary_word_recording'], 'custom_sid');
 
     $this->assertNull(mukurtu_migrate_update_40216());
+    $this->assertNull(\Drupal::state()->get(RecordingRepair::CUTOFF_STATE_KEY));
 
     $this->assertSame(
       ['plugin' => 'get', 'source' => 'field_dictionary_word_recording'],
@@ -261,6 +263,31 @@ class MukurtuCmsV3DictionaryWordRecordingTest extends MukurtuCmsV3UsersMigration
   }
 
   /**
+   * Records that the update hook fixed the mapping after these imports.
+   */
+  protected function setCutoff(): void {
+    \Drupal::state()->set(RecordingRepair::CUTOFF_STATE_KEY, \Drupal::time()->getRequestTime() + 60);
+  }
+
+  /**
+   * Words migrated with the fixed mapping are never treated as atom IDs.
+   */
+  public function testRepairLeavesFixedMigrationsAlone(): void {
+    $repair = \Drupal::service('mukurtu_migrate.recording_repair');
+    $this->installMigrationConfig('mukurtu_cms_v3_dictionary_word');
+    // Holds media 161, which the fixed migration looked up correctly.
+    $word = $this->migrateOldWord('new site', [self::SID]);
+
+    // A site that never had the old mapping has no cutoff.
+    $this->assertSame([], $repair->findWords());
+
+    // A word imported after the update hook ran is left alone too.
+    \Drupal::state()->set(RecordingRepair::CUTOFF_STATE_KEY, \Drupal::time()->getRequestTime() - 60);
+    $this->assertSame([], $repair->findWords());
+    $this->assertSame([self::SID], $this->recordings((int) $word->id()));
+  }
+
+  /**
    * The repair finds, reports and fixes words, once.
    */
   public function testRepair(): void {
@@ -274,6 +301,7 @@ class MukurtuCmsV3DictionaryWordRecordingTest extends MukurtuCmsV3UsersMigration
     $edited = $this->migrateOldWord('edited', [self::SID]);
     $this->editAfterMigration($edited);
     $right = $this->migrateOldWord('already right', [self::MID]);
+    $this->setCutoff();
     $this->assertTrue($repair->migrationsRan());
 
     $words = $repair->findWords();
@@ -295,7 +323,8 @@ class MukurtuCmsV3DictionaryWordRecordingTest extends MukurtuCmsV3UsersMigration
     $this->assertSame([self::SID], $this->recordings((int) $edited->id()));
     $this->assertSame([self::MID], $this->recordings((int) $right->id()));
     $storage = \Drupal::entityTypeManager()->getStorage('node');
-    $this->assertCount(2, $storage->revisionIds($jala));
+    $revisions = $storage->getQuery()->accessCheck(FALSE)->allRevisions()->condition('nid', $jala->id())->count()->execute();
+    $this->assertSame(2, (int) $revisions);
     $this->assertSame(
       'Fixed Recording, which pointed at the wrong media after the Mukurtu 3 migration.',
       $storage->loadUnchanged($jala->id())->getRevisionLogMessage(),
@@ -315,6 +344,7 @@ class MukurtuCmsV3DictionaryWordRecordingTest extends MukurtuCmsV3UsersMigration
     $this->installMigrationConfig('mukurtu_cms_v3_dictionary_word');
     $jala = $this->migrateOldWord('jala', [self::SID]);
     $this->migrateOldWord('missing', [500]);
+    $this->setCutoff();
 
     $output = $this->runCommand();
     $this->assertStringContainsString('jala', $output);

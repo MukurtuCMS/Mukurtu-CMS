@@ -42,6 +42,14 @@ class RecordingRepair {
   const STATE_KEY = 'mukurtu_migrate.repaired_recordings';
 
   /**
+   * State key with the time mukurtu_migrate_update_40216() fixed the mapping.
+   *
+   * Only words imported before then hold atom IDs. A site that never had the
+   * old mapping has no cutoff, and its words already hold media IDs.
+   */
+  const CUTOFF_STATE_KEY = 'mukurtu_migrate.recording_repair_cutoff';
+
+  /**
    * The word can be fixed.
    */
   const ACTION_FIX = 'fix';
@@ -82,11 +90,13 @@ class RecordingRepair {
    *   ACTION_NO_AUDIO.
    */
   public function findWords(): array {
-    if (!$this->migrationsRan()) {
+    $cutoff = (int) $this->state->get(static::CUTOFF_STATE_KEY, 0);
+    if (!$cutoff || !$this->migrationsRan()) {
       return [];
     }
 
     $query = $this->database->select(static::WORD_MAP, 'm');
+    $query->condition('m.last_imported', $cutoff, '<');
     $query->innerJoin('node_field_data', 'n', 'n.nid = m.destid1 AND n.default_langcode = 1');
     $query->innerJoin('node__field_recording', 'r', 'r.entity_id = n.nid AND r.langcode = n.langcode AND r.deleted = 0');
     $query->addField('n', 'nid');

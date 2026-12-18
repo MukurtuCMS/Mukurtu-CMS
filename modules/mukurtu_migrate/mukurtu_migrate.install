@@ -566,6 +566,8 @@ function mukurtu_migrate_update_40216(): ?string {
     $module_path = \Drupal::service('extension.list.module')->getPath('mukurtu_migrate');
     $record = (new FileStorage($module_path . '/config/install'))->read('migrate_plus.migration.mukurtu_cms_v3_dictionary_word');
     $config->set('process.field_recording', $record['process']['field_recording'])->save();
+    // Words imported from now on hold media IDs, so the repair leaves them be.
+    \Drupal::state()->set('mukurtu_migrate.recording_repair_cutoff', \Drupal::time()->getRequestTime());
     $updated = TRUE;
   }
 
