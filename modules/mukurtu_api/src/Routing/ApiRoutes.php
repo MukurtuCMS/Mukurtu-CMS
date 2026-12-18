@@ -6,6 +6,7 @@ namespace Drupal\mukurtu_api\Routing;
 
 use Drupal\mukurtu_api\Resource\CollectionItemsResource;
 use Drupal\mukurtu_api\Resource\ItemResource;
+use Drupal\mukurtu_api\Resource\SearchResource;
 use Symfony\Component\Routing\Route;
 use Symfony\Component\Routing\RouteCollection;
 
@@ -31,6 +32,7 @@ final class ApiRoutes {
       'mukurtu_api.item' => ['/items/{uuid}', ItemResource::class, []],
       'mukurtu_api.collection' => ['/collections/{uuid}', ItemResource::class, ['bundle' => 'collection']],
       'mukurtu_api.collection_items' => ['/collections/{uuid}/items', CollectionItemsResource::class, []],
+      'mukurtu_api.search' => ['/search', SearchResource::class, []],
     ];
     foreach ($definitions as $name => [$path, $resource, $defaults]) {
       $route = new Route(

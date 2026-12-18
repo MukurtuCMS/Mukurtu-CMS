@@ -6,6 +6,7 @@ package: 'Mukurtu CMS'
 dependencies:
   - 'drupal:jsonapi'
   - 'jsonapi_resources:jsonapi_resources'
+  - 'mukurtu_browse:mukurtu_browse'
   - 'mukurtu_content_warnings:mukurtu_content_warnings'
   - 'mukurtu_core:mukurtu_core'
   - 'mukurtu_design:mukurtu_design'
