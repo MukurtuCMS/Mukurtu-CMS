@@ -36,10 +36,11 @@ class DatabaseCharsetRequirements {
   /**
    * Tables whose module sets another character set on purpose.
    *
-   * s3fs converts its file metadata tables to utf8 with utf8_bin collation,
-   * for case-sensitive URIs, and does it again every time it refreshes its
-   * cache, so converting them on a site would be undone. s3fs also refuses
-   * object names that contain 4-byte characters, so nothing is lost.
+   * The s3fs module converts its file metadata tables to utf8 with utf8_bin
+   * collation, for case-sensitive URIs, and does it again every time it
+   * refreshes its cache, so converting them on a site would be undone. s3fs
+   * also refuses object names that contain 4-byte characters, so nothing is
+   * lost.
    */
   protected const EXCLUDED_TABLES = ['s3fs_file', 's3fs_file_temp'];
 

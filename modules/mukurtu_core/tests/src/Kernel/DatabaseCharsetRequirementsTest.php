@@ -87,7 +87,7 @@ class DatabaseCharsetRequirementsTest extends KernelTestBase {
   }
 
   /**
-   * s3fs's own utf8_bin tables aren't reported.
+   * The s3fs module's own utf8_bin tables aren't reported.
    *
    * The table is created the way s3fs_fix_table_indexes() leaves it.
    */
