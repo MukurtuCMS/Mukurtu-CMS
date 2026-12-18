@@ -63,12 +63,14 @@ final class ItemSerializer {
    *   The document: id, entity_type, bundle, langcode, title and fields.
    */
   public function serialize(ContentEntityInterface $entity, AccountInterface $account, CacheableMetadata $cacheability): ?array {
+    // Check the translation the person would get: each translation has its
+    // own published status.
+    $entity = $this->translate($entity, $cacheability);
     $access = $entity->access('view', $account, TRUE);
     $cacheability->addCacheableDependency($access);
     if (!$access->isAllowed()) {
       return NULL;
     }
-    $entity = $this->translate($entity, $cacheability);
     $context = new NormalizerContext($account, $cacheability, $this);
     return [
       'id' => $entity->uuid(),

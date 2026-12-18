@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace Drupal\Tests\mukurtu_api\Kernel;
 
 use Drupal\Core\Entity\Entity\EntityViewDisplay;
+use Drupal\field\Entity\FieldConfig;
+use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\node\Entity\Node;
 use Drupal\taxonomy\Entity\Term;
+use Drupal\taxonomy\Entity\Vocabulary;
 use Drupal\user\Entity\Role;
 use Drupal\user\Entity\User;
 use Drupal\user\RoleInterface;
@@ -152,6 +155,63 @@ final class ItemSerializerFieldsTest extends ProtocolFixturesKernelTestBase {
     $role->revokePermission('access user profiles')->save();
     [$document] = $this->document('item', $this->outsider);
     $this->assertNull($this->field($document, 'field_test_people'));
+  }
+
+  /**
+   * Roles follow the site's setting, and a hidden role looks like none.
+   */
+  public function testRoles(): void {
+    Vocabulary::create(['vid' => 'role', 'name' => 'Role'])->save();
+    foreach (['field_creator', 'field_test_credit'] as $name) {
+      FieldStorageConfig::create([
+        'entity_type' => 'node',
+        'field_name' => $name,
+        'type' => 'mukurtu_entity_reference_role',
+        'settings' => ['target_type' => 'taxonomy_term'],
+        'cardinality' => -1,
+      ])->save();
+      FieldConfig::create(['entity_type' => 'node', 'bundle' => 'thing', 'field_name' => $name])->save();
+      EntityViewDisplay::load('node.thing.default')->setComponent($name, ['weight' => 20])->save();
+    }
+    $weaver = Term::create(['vid' => 'role', 'name' => 'Weaver']);
+    $weaver->save();
+    $hidden = Term::create(['vid' => 'role', 'name' => 'SECRET role', 'status' => 0]);
+    $hidden->save();
+    $person = $this->fixtures['open_term'];
+    $this->item = Node::load($this->item->id());
+    $this->item->set('field_test_credit', [
+      ['target_id' => $person->id(), 'role_target_id' => $weaver->id()],
+      ['target_id' => $person->id(), 'role_target_id' => $hidden->id()],
+      ['target_id' => $person->id()],
+    ]);
+    $this->item->set('field_creator', [['target_id' => $person->id(), 'role_target_id' => $weaver->id()]]);
+    $this->item->save();
+
+    // Someone who may see every term gets each role, including one that's
+    // hidden from others.
+    $role = Role::create(['id' => 'term_admin', 'label' => 'Term admin']);
+    $role->grantPermission('administer taxonomy')->save();
+    $admin = User::create(['name' => 'term-admin', 'status' => 1, 'roles' => ['term_admin']]);
+    $admin->save();
+    [$document, $cacheability] = $this->document('item', $admin);
+    $this->assertSame(
+      ['Weaver', 'SECRET role', NULL],
+      array_map(fn ($value) => $value['role'], $this->field($document, 'field_test_credit')['value']),
+    );
+    // Creator roles are off until the site turns them on.
+    $this->assertArrayNotHasKey('role', $this->field($document, 'field_creator')['value'][0]);
+    $this->assertContains('config:mukurtu_core.person_roles', $cacheability->getCacheTags());
+    $this->config('mukurtu_core.person_roles')->set('enabled_fields', ['field_creator'])->save();
+    [$document] = $this->document('item', $admin);
+    $this->assertSame('Weaver', $this->field($document, 'field_creator')['value'][0]['role']);
+
+    // For someone who can't see the unpublished role, it reads the same as
+    // no role at all.
+    [$document] = $this->document('item', $this->outsider);
+    $roles = array_map(fn ($value) => $value['role'], $this->field($document, 'field_test_credit')['value']);
+    $this->assertNull($roles[1]);
+    $this->assertNull($roles[2]);
+    $this->assertStringNotContainsString('SECRET', json_encode($document));
   }
 
   /**

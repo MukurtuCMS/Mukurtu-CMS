@@ -26,12 +26,15 @@ trait ViewableTargetTrait {
     if (!$target instanceof ContentEntityInterface) {
       return NULL;
     }
+    // Each translation has its own published status, so check the one the
+    // person would get.
+    $target = $context->serializer->translate($target, $context->cacheability);
     $access = $target->access('view', $context->account, TRUE);
     $context->cacheability->addCacheableDependency($access);
     if (!$access->isAllowed()) {
       return NULL;
     }
-    return $context->serializer->translate($target, $context->cacheability);
+    return $target;
   }
 
 }

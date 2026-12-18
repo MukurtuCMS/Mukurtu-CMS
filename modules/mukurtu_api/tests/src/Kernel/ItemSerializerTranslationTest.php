@@ -91,6 +91,24 @@ final class ItemSerializerTranslationTest extends ProtocolFixturesKernelTestBase
   }
 
   /**
+   * An unpublished translation falls back to a published one, as on the site.
+   *
+   * Each translation has its own published status. Content translation
+   * skips an unpublished translation the person can't view, and the
+   * serializer then checks access on the translation it got.
+   */
+  public function testUnpublishedTranslationFallsBack(): void {
+    $term = $this->fixtures['open_term'];
+    $term->getTranslation('es')->setUnpublished()->save();
+
+    $this->setContentLanguage('es');
+    [$document] = $this->document('open_node', $this->outsider);
+    $this->assertSame('Nodo público', $document['title']);
+    $this->assertSame('Public term', $this->field($document, 'field_test_keywords')['value'][0]['name']);
+    $this->assertStringNotContainsString('Término público', json_encode($document));
+  }
+
+  /**
    * Sets the negotiated content language.
    *
    * A Kernel test has no request to negotiate from, and the language manager

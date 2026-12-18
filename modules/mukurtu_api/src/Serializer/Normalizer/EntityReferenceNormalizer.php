@@ -9,6 +9,7 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Field\FieldDefinitionInterface;
 use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\mukurtu_api\Serializer\NormalizerContext;
+use Drupal\mukurtu_core\Plugin\Field\FieldType\EntityReferenceRoleItem;
 use Drupal\user\UserInterface;
 
 /**
@@ -41,6 +42,12 @@ final class EntityReferenceNormalizer implements FieldNormalizerInterface {
    * {@inheritdoc}
    */
   public function normalize(FieldItemListInterface $items, array $component, NormalizerContext $context): array {
+    // The site can hide the roles of some fields; the app hides them too.
+    $with_roles = FALSE;
+    if ($items->getFieldDefinition()->getType() === 'mukurtu_entity_reference_role') {
+      $context->cacheability->addCacheTags(['config:' . EntityReferenceRoleItem::SETTINGS]);
+      $with_roles = EntityReferenceRoleItem::rolesEnabled($items->getName());
+    }
     $values = [];
     foreach ($items as $item) {
       $target = $this->viewableTarget($item->entity, $context);
@@ -48,9 +55,12 @@ final class EntityReferenceNormalizer implements FieldNormalizerInterface {
         continue;
       }
       $value = $this->describe($target);
-      // A role, such as a creator's, is a term of its own.
-      if ($item->getFieldDefinition()->getType() === 'mukurtu_entity_reference_role' && $item->role_target_id) {
-        $role = $this->entityTypeManager->getStorage('taxonomy_term')->load($item->role_target_id);
+      // A role, such as a creator's, is a term of its own. The key is always
+      // there for a role field, so a hidden role looks the same as none.
+      if ($with_roles) {
+        $role = $item->role_target_id
+          ? $this->entityTypeManager->getStorage('taxonomy_term')->load($item->role_target_id)
+          : NULL;
         $role = $this->viewableTarget($role, $context);
         $value['role'] = $role ? (string) $role->label() : NULL;
       }
