@@ -22,7 +22,6 @@ process:
         scald_vimeo: remote_video
         scald_video: video
       default_value: video
-  id: sid
   uid:
     plugin: migration_lookup
     migration:
