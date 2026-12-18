@@ -96,6 +96,38 @@ composer_only="$(python3 "$REPORT" "$fixtures/audit.json" "$fixtures/clean-trivy
 assert_not_contains "$composer_only" "Image scan" "report: leaves out an empty section"
 rm -rf "$fixtures"
 
+echo "image scan: which findings block"
+GATE="$REPO_ROOT/scripts/docker/scan-gate.sh"
+fixtures="$(mktemp -d)"
+echo '{"Results":[{"Target":"x","Class":"os-pkgs"}]}' > "$fixtures/clean.json"
+# finding <class> <package> <fixed version>: a report with one finding.
+finding() {
+  printf '{"Results":[{"Target":"x","Class":"%s","Vulnerabilities":[{"VulnerabilityID":"CVE-2026-1","PkgName":"%s","InstalledVersion":"1.0-r1","FixedVersion":"%s","Severity":"HIGH"}]}]}\n' "$1" "$2" "$3"
+}
+finding os-pkgs busybox 1.0-r2 > "$fixtures/os.json"
+finding lang-pkgs guzzlehttp/guzzle 7.19.1 > "$fixtures/composer.json"
+# A stand-in for the image's package index: answers every package with the given
+# newest version and comparison, or fails like an index that can't be read.
+cat > "$fixtures/index" <<'SH'
+#!/usr/bin/env bash
+[[ "$1" == fail ]] && exit 3
+while read -r pkg fixed; do echo "$pkg $fixed $1 $2"; done
+SH
+chmod +x "$fixtures/index"
+gate() { SCAN_GATE_LOOKUP="$fixtures/index $1 $2" "$GATE" "$fixtures/$3.json" image:1; }
+
+gate 1.0-r1 '<' clean >/dev/null 2>&1 && pass "gate: no findings passes" || fail "gate: no findings passes"
+out="$(gate 1.0-r1 '<' os 2>&1)" && pass "gate: a fix not built for this architecture doesn't block" || fail "gate: a fix not built for this architecture doesn't block"
+assert_contains "$out" "::warning::busybox 1.0-r1 (CVE-2026-1, HIGH)" "gate: it's reported as a warning"
+assert_fails "gate: a fix built for this architecture blocks" gate 1.0-r2 '=' os
+assert_fails "gate: a newer build of the fixed package blocks" gate 1.0-r3 '>' os
+assert_fails "gate: a package missing from the index blocks" gate none '?' os
+assert_fails "gate: every finding blocks if the index can't be read" gate fail x os
+assert_fails "gate: a Composer finding always blocks" gate 1.0-r1 '<' composer
+out="$(gate 1.0-r2 '=' os 2>&1)" || true
+assert_contains "$out" "::error::busybox 1.0-r1 (CVE-2026-1, HIGH): fixed in 1.0-r2." "gate: a blocking finding is reported as an error"
+rm -rf "$fixtures"
+
 echo "workflow: file"
 if [[ ! -f "$WORKFLOW" ]]; then
   fail "docker-publish.yml exists"; finish; exit 1
@@ -192,7 +224,10 @@ def index(pred):
     return None
 i_build = index(lambda st: "build-push-action" in st.get("uses", ""))
 i_test = index(lambda st: "scripts/docker/test-" in st.get("run", ""))
-i_scan = index(lambda st: "trivy" in st.get("uses", "").lower() and st.get("with", {}).get("exit-code") == "1")
+i_trivy = index(lambda st: "trivy" in st.get("uses", "").lower() and st.get("with", {}).get("output") == "trivy.json")
+i_scan = index(lambda st: "scripts/docker/scan-gate.sh trivy.json mukurtu-ci:image" in st.get("run", ""))
+if None not in (i_trivy, i_scan) and not i_trivy < i_scan:
+    errors.append("the scan gate must run after the Trivy scan it reads")
 i_push = index(lambda st: "docker push" in st.get("run", ""))
 if None in (i_build, i_test, i_scan, i_push):
     errors.append(f"build needs a build, test, scan and push step (got {i_build} {i_test} {i_scan} {i_push})")
@@ -206,9 +241,12 @@ else:
         errors.append("no build cache: the image is built from scratch each time")
     if "MUKURTU_TEST_IMAGE" not in steps[i_test].get("env", {}):
         errors.append("the test step must run against the image just built (MUKURTU_TEST_IMAGE)")
-for flag in ("HIGH,CRITICAL", "ignore-unfixed", "exit-code"):
-    if flag not in yaml.dump(steps[i_scan]):
-        errors.append(f"trivy step lacks {flag}")
+if i_trivy is None:
+    errors.append("build needs a Trivy scan that writes trivy.json for the scan gate")
+else:
+    for flag in ("HIGH,CRITICAL", "ignore-unfixed", "format: json"):
+        if flag not in yaml.dump(steps[i_trivy]):
+            errors.append(f"trivy step lacks {flag}")
 
 # Permissions: read-only by default, write only where it is needed.
 if wf.get("permissions") != {"contents": "read"}:
