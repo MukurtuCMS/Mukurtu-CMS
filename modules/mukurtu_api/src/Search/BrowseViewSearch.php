@@ -8,6 +8,7 @@ use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\facets\Result\ResultInterface;
+use Drupal\facets_exposed_filters\FacetsExposedFiltersHelper;
 use Drupal\facets_exposed_filters\Plugin\views\filter\FacetsFilter;
 use Drupal\node\NodeInterface;
 use Drupal\views\ViewEntityInterface;
@@ -92,6 +93,20 @@ final class BrowseViewSearch {
 
     $cacheability->addCacheableDependency($view->display_handler->getCacheMetadata());
     $cacheability->addCacheTags($view->getCacheTags());
+    // The facets record their own: the terms behind their labels, and the
+    // access checks that decide which values the person sees. Their max-age
+    // is left out: Facets copies it from the view's results cache setting,
+    // which on the browse view is "none", and the tags above keep the
+    // response fresh.
+    foreach ($view->filter as $id => $filter) {
+      if ($filter instanceof FacetsFilter) {
+        $facet = FacetsExposedFiltersHelper::getProcessedFacet($view->id(), $view->current_display, $id);
+        if ($facet !== NULL) {
+          $cacheability->addCacheContexts($facet->getCacheContexts());
+          $cacheability->addCacheTags($facet->getCacheTags());
+        }
+      }
+    }
 
     $items = [];
     foreach ($view->result as $row) {
@@ -199,9 +214,15 @@ final class BrowseViewSearch {
         continue;
       }
       $results = array_filter((array) ($filter->facet_results ?? []), fn ($result) => $result instanceof ResultInterface);
+      // The website hides facets with nothing to choose from.
+      if ($results === []) {
+        continue;
+      }
+      $identifier = $filter->options['expose']['identifier'];
       $facets[] = [
-        'id' => $filter->options['expose']['identifier'],
-        'label' => (string) $filter->options['expose']['label'],
+        'id' => $identifier,
+        // An unlabelled control is unusable, so fall back as sorts do.
+        'label' => (string) ($filter->options['expose']['label'] ?: $identifier),
         'values' => $this->values($results),
       ];
     }

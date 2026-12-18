@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace Drupal\Tests\mukurtu_api\Kernel;
 
 use Drupal\Component\Serialization\Yaml;
+use Drupal\Core\DependencyInjection\ContainerBuilder;
+use Drupal\Core\PageCache\ChainRequestPolicy;
 use Drupal\Core\Session\AnonymousUserSession;
 use Drupal\facets_exposed_filters\FacetsExposedFiltersHelper;
+use Drupal\language\Entity\ConfigurableLanguage;
 use Drupal\node\Entity\Node;
 use Drupal\search_api\Entity\Index;
 use Drupal\search_api\Entity\Server;
+use Drupal\taxonomy\Entity\Term;
 use Drupal\views\Entity\View;
 use PHPUnit\Framework\Attributes\Group;
 
@@ -30,14 +34,28 @@ final class SearchEndpointTest extends ProtocolFixturesKernelTestBase {
    * KernelTestBase merges these with the parent class's modules.
    */
   protected static $modules = [
+    'dynamic_page_cache',
     'facets',
     'facets_exposed_filters',
+    'language',
     'mukurtu_browse',
     'mukurtu_search',
     'search_api',
     'search_api_db',
     'views',
   ];
+
+  /**
+   * {@inheritdoc}
+   */
+  public function register(ContainerBuilder $container): void {
+    parent::register($container);
+    // Every search here runs with the dynamic page cache on. Its default
+    // policy never caches command-line requests, which is how Kernel tests
+    // run; a chain with no policies allows every GET.
+    $container->getDefinition('dynamic_page_cache_request_policy')
+      ->setClass(ChainRequestPolicy::class);
+  }
 
   /**
    * The shipped index's name, which the view's tables use.
@@ -153,8 +171,8 @@ final class SearchEndpointTest extends ProtocolFixturesKernelTestBase {
   /**
    * Searches as someone.
    *
-   * @return array{0: int, 1: array}
-   *   The status and the decoded body.
+   * @return array{0: int, 1: array, 2: \Symfony\Component\HttpFoundation\Response}
+   *   The status, the decoded body and the response.
    */
   private function search(string $query, $account): array {
     // Facets keeps processed facets for the rest of the PHP request. Each
@@ -162,8 +180,8 @@ final class SearchEndpointTest extends ProtocolFixturesKernelTestBase {
     foreach (['processedFacets', 'postExecutedViews'] as $property) {
       (new \ReflectionProperty(FacetsExposedFiltersHelper::class, $property))->setValue(NULL, []);
     }
-    [$status, $body] = $this->get('/jsonapi/mukurtu/v1/search' . ($query === '' ? '' : "?$query"), $account);
-    return [$status, $body];
+    [$status, $body, $response] = $this->get('/jsonapi/mukurtu/v1/search' . ($query === '' ? '' : "?$query"), $account);
+    return [$status, $body, $response];
   }
 
   /**
@@ -173,6 +191,18 @@ final class SearchEndpointTest extends ProtocolFixturesKernelTestBase {
     $titles = array_column(array_column($body['data'] ?? [], 'attributes'), 'title');
     sort($titles);
     return $titles;
+  }
+
+  /**
+   * Gets a facet's value labels.
+   */
+  private function facetLabels(array $body, string $id): array {
+    foreach ($body['meta']['facets'] ?? [] as $facet) {
+      if ($facet['id'] === $id) {
+        return array_column($facet['values'], 'label');
+      }
+    }
+    $this->fail("No $id facet.");
   }
 
   /**
@@ -299,6 +329,105 @@ final class SearchEndpointTest extends ProtocolFixturesKernelTestBase {
     $this->assertSame(['Public node with restricted media'], $this->titles($body));
     $this->assertSame(2, $body['meta']['count']);
     $this->assertArrayNotHasKey('next', $body['links']);
+  }
+
+  /**
+   * Facet and sort labels follow the interface language, as on the website.
+   */
+  public function testLabelsFollowInterfaceLanguage(): void {
+    ConfigurableLanguage::createFromLangcode('es')->save();
+    $this->container->get('language_manager')
+      ->getLanguageConfigOverride('es', 'views.view.mukurtu_browse')
+      ->set('display.default.display_options.sorts.title.expose.label', 'Título')
+      ->set('display.default.display_options.filters.facets_name_1.expose.label', 'Palabras clave')
+      ->save();
+    // Choose Spanish for the interface, leaving English as the default.
+    $this->installConfig(['language']);
+    $this->config('language.types')
+      ->set('negotiation.language_interface.enabled', ['language-selected' => 0])
+      ->save();
+    $this->config('language.negotiation')->set('selected_langcode', 'es')->save();
+    // Negotiation only runs on multilingual sites, decided when the container
+    // is built.
+    $this->container->get('kernel')->rebuildContainer();
+    // Language fallback is worked out at indexing time.
+    $index = Index::load(self::INDEX);
+    $index->reindex();
+    $index->indexItems();
+    // Adding a language queues a batch that the next request would run.
+    $batch = &batch_get();
+    $batch = [];
+
+    [$status, $body, $response] = $this->get('/jsonapi/mukurtu/v1/search', new AnonymousUserSession());
+    $this->assertSame(200, $status, json_encode($body));
+    $this->assertSame('Título', array_column($body['meta']['sorts'], 'label', 'id')['title']);
+    $this->assertSame('Palabras clave', array_column($body['meta']['facets'], 'label', 'id')['keywords']);
+    $this->assertContains('languages:language_interface', $response->getCacheableMetadata()->getCacheContexts());
+  }
+
+  /**
+   * Facets with nothing to choose from are left out, as on the website.
+   */
+  public function testEmptyFacetsLeftOut(): void {
+    [, $body] = $this->search('filter[text]=nothingmatches', $this->member);
+    $this->assertSame(0, $body['meta']['count']);
+    $this->assertSame([], $body['meta']['facets']);
+  }
+
+  /**
+   * A cached search never reaches someone else, in either order.
+   */
+  public function testNoLeakBetweenPeople(): void {
+    $queries = ['', 'filter[text]=node', 'filter[keywords][]=' . $this->fixtures['open_term']->id()];
+    foreach ($queries as $query) {
+      [, $body] = $this->search($query, $this->member);
+      $this->assertStringContainsString('SECRET', json_encode($body['data']), "Member: $query");
+      foreach ($this->nonMembers() as $who => $account) {
+        [, $body] = $this->search($query, $account);
+        $this->assertStringNotContainsString('SECRET', json_encode($body), "$who after member: $query");
+      }
+    }
+    // And the other way round: an outsider's shorter answer isn't served to
+    // a member.
+    $this->container->get('cache.dynamic_page_cache')->deleteAll();
+    foreach ($queries as $query) {
+      $this->search($query, $this->outsider);
+      [, $body] = $this->search($query, $this->member);
+      $this->assertStringContainsString('SECRET', json_encode($body['data']), "Member after outsider: $query");
+    }
+  }
+
+  /**
+   * Cached searches are reused, and a renamed term shows up in the facets.
+   *
+   * Uses an item with no media: media access varies by person, which the
+   * dynamic page cache doesn't store (Finding 5).
+   */
+  public function testCachedFacetsFollowTermChanges(): void {
+    $term = Term::create(['vid' => 'keywords', 'name' => 'Plain term']);
+    $term->save();
+    $node = Node::create([
+      'type' => 'thing',
+      'title' => 'Plain item',
+      'status' => 1,
+      'field_test_keywords' => [$term],
+    ]);
+    $node->setSharingSetting('any');
+    $node->setProtocols([$this->fixtures['open_protocol']]);
+    $node->save();
+    Index::load(self::INDEX)->indexItems();
+    $query = 'filter[keywords][]=' . $term->id();
+
+    $this->search($query, $this->outsider);
+    [, $body, $response] = $this->search($query, $this->outsider);
+    $this->assertSame('HIT', $response->headers->get('X-Drupal-Dynamic-Cache'));
+    $this->assertContains('Plain term', $this->facetLabels($body, 'keywords'));
+
+    $term->setName('Renamed term')->save();
+    [, $body] = $this->search($query, $this->outsider);
+    $labels = $this->facetLabels($body, 'keywords');
+    $this->assertContains('Renamed term', $labels);
+    $this->assertNotContains('Plain term', $labels);
   }
 
   /**
