@@ -8,4 +8,5 @@ dependencies:
   - 'jsonapi_resources:jsonapi_resources'
   - 'mukurtu_content_warnings:mukurtu_content_warnings'
   - 'mukurtu_core:mukurtu_core'
+  - 'mukurtu_design:mukurtu_design'
 version: 4.x-dev

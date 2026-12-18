@@ -6,6 +6,12 @@ services:
     tags:
       - { name: event_subscriber }
 
+  Drupal\mukurtu_api\Service\SiteManifest:
+    arguments:
+      $jsonApiBasePath: '%jsonapi.base_path%'
+
+  Drupal\mukurtu_api\Serializer\ItemSummarizer: {}
+
   Drupal\mukurtu_api\Serializer\ItemSerializer:
     arguments:
       $normalizers: !tagged_iterator mukurtu_api.field_normalizer

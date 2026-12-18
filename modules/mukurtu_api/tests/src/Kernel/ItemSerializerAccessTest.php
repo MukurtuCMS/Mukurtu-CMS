@@ -145,6 +145,9 @@ final class ItemSerializerAccessTest extends ProtocolFixturesKernelTestBase {
     // A refused item: editing it clears a cached refusal.
     [, $cacheability] = $this->document('secret_node', $this->outsider);
     $this->assertContains('node:' . $this->fixtures['secret_node']->id(), $cacheability->getCacheTags());
+    // Mukurtu's refusals carry no user or grants context, so a refusal
+    // varies by person.
+    $this->assertContains('user', $cacheability->getCacheContexts());
 
     foreach (['open_node', 'mixed_node', 'secret_node'] as $key) {
       [, $cacheability] = $this->document($key, $this->outsider);

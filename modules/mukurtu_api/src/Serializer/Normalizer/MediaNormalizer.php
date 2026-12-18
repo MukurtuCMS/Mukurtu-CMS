@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\mukurtu_api\Serializer\Normalizer;
 
 use Drupal\Core\Entity\ContentEntityInterface;
+use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Field\FieldDefinitionInterface;
 use Drupal\Core\Field\FieldItemListInterface;
@@ -67,30 +68,54 @@ final class MediaNormalizer implements FieldNormalizerInterface {
     // The website shows warnings only in the view modes set for them, and
     // the display decides which view mode its media use.
     $view_mode = $component['settings']['view_mode'] ?? 'default';
-    $warn = $this->contentWarnings->appliesToViewMode($view_mode, $context->cacheability);
     $values = [];
     foreach ($items as $item) {
-      $media = $this->viewableTarget($item->entity, $context);
-      if (!$media instanceof MediaInterface) {
-        continue;
+      $entry = $this->entry($item->entity, $view_mode, $context);
+      if ($entry !== NULL) {
+        $values[] = $entry;
       }
-      $values[] = [
-        'id' => $media->uuid(),
-        'bundle' => $media->bundle(),
-        'name' => (string) $media->label(),
-        'langcode' => $media->language()->getId(),
-        'url' => $this->sourceUrl($media, $context),
-        'alt' => $this->sourceAlt($media, $context),
-        'thumbnail' => $this->thumbnail($media, $context),
-        'transcript' => $this->text($media, self::TRANSCRIPT_FIELD, $context),
-        'extracted_text' => $this->text($media, self::EXTRACTED_TEXT_FIELD, $context),
-        'tracks' => $this->tracks($media, $context),
-        'content_warnings' => $warn && $media instanceof PeopleInterface
-          ? $this->contentWarnings->getWarnings($media, $context->cacheability)
-          : [],
-      ];
     }
     return $values;
+  }
+
+  /**
+   * Describes one media item, if the person can view it.
+   *
+   * @param \Drupal\Core\Entity\EntityInterface|null $target
+   *   The media item.
+   * @param string $view_mode
+   *   The view mode the website shows the media in, which decides whether
+   *   content warnings apply.
+   * @param \Drupal\mukurtu_api\Serializer\NormalizerContext $context
+   *   The normalizer context.
+   *
+   * @return array|null
+   *   The media entry, or NULL to leave no trace of it.
+   */
+  public function entry(?EntityInterface $target, string $view_mode, NormalizerContext $context): ?array {
+    $media = $this->viewableTarget($target, $context);
+    if (!$media instanceof MediaInterface) {
+      return NULL;
+    }
+    $warn = $media instanceof PeopleInterface
+      && $this->contentWarnings->appliesToViewMode($view_mode, $context->cacheability);
+    if ($warn) {
+      // Warning text is site configuration, in the interface language.
+      $context->cacheability->addCacheContexts(['languages:language_interface']);
+    }
+    return [
+      'id' => $media->uuid(),
+      'bundle' => $media->bundle(),
+      'name' => (string) $media->label(),
+      'langcode' => $media->language()->getId(),
+      'url' => $this->sourceUrl($media, $context),
+      'alt' => $this->sourceAlt($media, $context),
+      'thumbnail' => $this->thumbnail($media, $context),
+      'transcript' => $this->text($media, self::TRANSCRIPT_FIELD, $context),
+      'extracted_text' => $this->text($media, self::EXTRACTED_TEXT_FIELD, $context),
+      'tracks' => $this->tracks($media, $context),
+      'content_warnings' => $warn ? $this->contentWarnings->getWarnings($media, $context->cacheability) : [],
+    ];
   }
 
   /**
