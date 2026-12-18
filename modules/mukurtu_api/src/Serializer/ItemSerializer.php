@@ -25,6 +25,12 @@ use Drupal\mukurtu_api\Serializer\Normalizer\FieldNormalizerInterface;
  *
  * Formatted text is rendered with the site's text filters, which run as the
  * current user. Pass the current user as the account.
+ *
+ * Content, including term and media names, comes in the content language,
+ * with fallback; each part's langcode says which language it's in. Field
+ * labels and list labels are interface text, so they come in the interface
+ * language, as on the website. The site negotiates the two separately (see
+ * docs/content-language-policy.md), so a document can mix them.
  */
 final class ItemSerializer {
 
