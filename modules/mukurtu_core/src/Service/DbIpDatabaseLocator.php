@@ -63,13 +63,15 @@ class DbIpDatabaseLocator {
   /**
    * Candidate storage URIs, most preferred first.
    *
-   * private:// first when configured -- the database is not sensitive, but
-   * there is no reason to put a 100MB+ binary in the web-accessible public
-   * files directory when a non-public alternative is available and working
-   * -- then public://, as the fallback a successful Drupal install already
-   * guarantees is writable, then temporary://. Each only if it is local.
+   * The private file system comes first when configured -- the database is
+   * not sensitive, but there is no reason to put a 100MB+ binary in the
+   * web-accessible public files directory when a non-public alternative is
+   * available and working -- then public://, as the fallback a successful
+   * Drupal install already guarantees is writable, then temporary://. Each
+   * only if it is local.
    *
    * @return string[]
+   *   Stream-wrapper URIs for the database file.
    */
   public function candidateUris(): array {
     $uris = [];
@@ -87,6 +89,7 @@ class DbIpDatabaseLocator {
    * Older versions stored the database at these, where it could not be read.
    *
    * @return string[]
+   *   Stream-wrapper URIs for the database file.
    */
   public function remoteUris(): array {
     $uris = [];
