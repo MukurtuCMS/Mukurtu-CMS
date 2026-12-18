@@ -87,6 +87,22 @@ class DatabaseCharsetRequirementsTest extends KernelTestBase {
   }
 
   /**
+   * s3fs's own utf8_bin tables aren't reported.
+   *
+   * The table is created the way s3fs_fix_table_indexes() leaves it.
+   */
+  public function testS3fsTablesAreNotReported(): void {
+    $database = \Drupal::database();
+    foreach (['s3fs_file', 's3fs_file_temp'] as $table) {
+      $database->query("CREATE TABLE {{$table}} ([uri] VARCHAR(255) NOT NULL, PRIMARY KEY ([uri])) CHARACTER SET 'utf8' COLLATE 'utf8_bin'");
+    }
+
+    $requirement = $this->requirements()[static::KEY];
+
+    $this->assertSame(RequirementSeverity::OK, $requirement['severity']);
+  }
+
+  /**
    * A single utf8mb3 column is reported even when its table is utf8mb4.
    *
    * This is the shape search_api_db left behind: a utf8mb4 text table whose
