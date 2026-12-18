@@ -1,0 +1,3 @@
+services:
+  Drupal\mukurtu_content_warnings\MediaContentWarnings:
+    autowire: true
