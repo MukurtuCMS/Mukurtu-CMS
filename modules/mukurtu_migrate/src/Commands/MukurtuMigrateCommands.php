@@ -14,6 +14,7 @@ use Drupal\migrate\Plugin\MigrationInterface;
 use Drupal\migrate\Plugin\MigrationPluginManagerInterface;
 use Drupal\migrate_drupal\MigrationConfigurationTrait;
 use Drupal\mukurtu_migrate\Batch\MukurtuMigrateDrushBatch;
+use Drupal\mukurtu_migrate\InstallHomepage;
 use Drupal\mukurtu_migrate\SearchApiIndexerInterface;
 use Drush\Attributes as CLI;
 use Drush\Commands\DrushCommands;
@@ -56,6 +57,7 @@ class MukurtuMigrateCommands extends DrushCommands {
     private readonly PrivateTempStoreFactory $tempStoreFactory,
     private readonly SearchApiIndexerInterface $searchApiIndexer,
     private readonly AccountSwitcherInterface $accountSwitcher,
+    private readonly InstallHomepage $installHomepage,
   ) {
     parent::__construct();
     $this->migrationPluginManager = $migration_plugin_manager;
@@ -70,7 +72,7 @@ class MukurtuMigrateCommands extends DrushCommands {
   #[CLI\Option(name: 'landing-page', description: 'Create a default landing page and set it as the homepage when the migration succeeds. Use --no-landing-page to skip it.')]
   #[CLI\Help(description: "Migrates a Mukurtu CMS 3 site into this site. Reads the Mukurtu 3 database from the 'migrate' connection in settings.php.")]
   public function migrate(array $options = ['public-files' => '', 'private-files' => '', 'landing-page' => TRUE]): int {
-    $error = $this->otherRunError() ?? $this->sourceDatabaseError() ?? $this->runningMigrationError();
+    $error = $this->otherRunError() ?? $this->sourceDatabaseError() ?? $this->runningMigrationError() ?? $this->homepageError();
     if ($error) {
       $this->logger()->error((string) $error);
       return self::EXIT_FAILURE;
@@ -80,6 +82,11 @@ class MukurtuMigrateCommands extends DrushCommands {
 
     if ($this->siteHasContent() && !$this->io()->confirm((string) $this->t('This site already has content. Migrating into it can create duplicates. Continue?'))) {
       throw new UserAbortException();
+    }
+
+    $notice = $this->installHomepage->clearForSource(Database::getConnection('default', static::SOURCE_DATABASE_KEY));
+    if ($notice) {
+      $this->logger()->notice((string) $notice);
     }
 
     $this->getState()->set(static::RUN_STATE_KEY, getmypid());
@@ -202,13 +209,24 @@ class MukurtuMigrateCommands extends DrushCommands {
       }
       $ids = $this->entityTypeManager->getStorage($entity_type_id)->getQuery()
         ->accessCheck(FALSE)
-        ->range(0, 1)
+        ->range(0, 2)
         ->execute();
+      // The homepage every install creates isn't content of the site's own.
+      if ($entity_type_id === 'node' && $this->installHomepage->isOnlyUneditedHomepage($ids)) {
+        continue;
+      }
       if ($ids) {
         return TRUE;
       }
     }
     return FALSE;
+  }
+
+  /**
+   * Returns an error if Mukurtu 3 content would replace an edited homepage.
+   */
+  protected function homepageError(): ?TranslatableMarkup {
+    return $this->installHomepage->checkSource(Database::getConnection('default', static::SOURCE_DATABASE_KEY));
   }
 
 }

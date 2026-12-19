@@ -77,6 +77,7 @@ class MukurtuMigrateCommandsTest extends KernelTestBase {
       $this->container->get('tempstore.private'),
       $this->container->get('mukurtu_migrate.search_api_indexer'),
       $this->container->get('account_switcher'),
+      $this->container->get('mukurtu_migrate.install_homepage'),
     );
   }
 

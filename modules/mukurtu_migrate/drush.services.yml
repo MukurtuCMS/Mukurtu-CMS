@@ -7,6 +7,7 @@ services:
       - '@tempstore.private'
       - '@mukurtu_migrate.search_api_indexer'
       - '@account_switcher'
+      - '@mukurtu_migrate.install_homepage'
     tags:
       - { name: drush.command }
   mukurtu_migrate.recording_repair_commands:

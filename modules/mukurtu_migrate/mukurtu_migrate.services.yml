@@ -13,3 +13,8 @@ services:
       - '@entity_type.manager'
       - '@state'
       - '@datetime.time'
+  mukurtu_migrate.install_homepage:
+    class: Drupal\mukurtu_migrate\InstallHomepage
+    arguments:
+      - '@entity_type.manager'
+      - '@config.factory'
