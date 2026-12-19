@@ -544,3 +544,20 @@ function mukurtu_migrate_update_40215(): ?string {
   \Drupal::service('plugin.manager.migration')->clearCachedDefinitions();
   return (string) t("Updated the Mukurtu CMS v3 term migrations to keep each term's parent.");
 }
+
+/**
+ * Record unattached Mukurtu CMS v3 paragraphs as skipped in the related person migration.
+ */
+function mukurtu_migrate_update_40217(): ?string {
+  // The Paragraphs module's d7_paragraphs_item source drops a paragraph with
+  // no host entity without recording it, which leaves the migration
+  // incomplete and stops mukurtu_cms_v3_person from running. Only a site
+  // still using the original source is changed.
+  $config = \Drupal::configFactory()->getEditable('migrate_plus.migration.mukurtu_cms_v3_paragraphs_related_person');
+  if ($config->isNew() || $config->get('source.plugin') !== 'd7_paragraphs_item') {
+    return NULL;
+  }
+  $config->set('source.plugin', 'mukurtu_d7_paragraphs_item')->save();
+  \Drupal::service('plugin.manager.migration')->clearCachedDefinitions();
+  return (string) t("Updated the Mukurtu CMS v3 related person paragraph migration to record paragraphs that aren't attached to any content as skipped, so they no longer stop Person items from migrating.");
+}
