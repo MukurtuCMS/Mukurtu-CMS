@@ -66,7 +66,7 @@ class MukurtuMigrateCommands extends DrushCommands {
    */
   #[CLI\Command(name: 'mukurtu:migrate', aliases: ['mukurtu-migrate'])]
   #[CLI\Option(name: 'public-files', description: 'Folder that contains the Mukurtu 3 public files folder. Usually the Mukurtu 3 Drupal root.')]
-  #[CLI\Option(name: 'private-files', description: 'The Mukurtu 3 private files folder.')]
+  #[CLI\Option(name: 'private-files', description: "Document root for Mukurtu 3 private files: the folder that contains the site's private files path, usually the Mukurtu 3 Drupal root. Leave blank to use --public-files.")]
   #[CLI\Option(name: 'landing-page', description: 'Create a default landing page and set it as the homepage when the migration succeeds. Use --no-landing-page to skip it.')]
   #[CLI\Help(description: "Migrates a Mukurtu CMS 3 site into this site. Reads the Mukurtu 3 database from the 'migrate' connection in settings.php.")]
   public function migrate(array $options = ['public-files' => '', 'private-files' => '', 'landing-page' => TRUE]): int {
