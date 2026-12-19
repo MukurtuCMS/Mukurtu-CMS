@@ -6,3 +6,10 @@ services:
       - '@search_api.indexing_batch_helper'
       - '@logger.factory'
   Drupal\mukurtu_migrate\SearchApiIndexerInterface: '@mukurtu_migrate.search_api_indexer'
+  mukurtu_migrate.recording_repair:
+    class: Drupal\mukurtu_migrate\RecordingRepair
+    arguments:
+      - '@database'
+      - '@entity_type.manager'
+      - '@state'
+      - '@datetime.time'
