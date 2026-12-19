@@ -549,6 +549,9 @@ function mukurtu_migrate_update_40215(): ?string {
  * Record unattached Mukurtu CMS v3 paragraphs as skipped in the related person migration.
  */
 function mukurtu_migrate_update_40217(): ?string {
+  // Keep the docblock above to one line; see mukurtu_core_update_40201() for
+  // why.
+  //
   // The Paragraphs module's d7_paragraphs_item source drops a paragraph with
   // no host entity without recording it, which leaves the migration
   // incomplete and stops mukurtu_cms_v3_person from running. Only a site
