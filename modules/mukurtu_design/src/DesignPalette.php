@@ -7,6 +7,7 @@ namespace Drupal\mukurtu_design;
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
+use Drupal\Core\StreamWrapper\PublicStream;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\Core\Theme\ThemeManagerInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -160,10 +161,17 @@ final class DesignPalette implements ContainerInjectionInterface {
         }
 
         // Custom palette uses generated CSS file from custom public directory.
+        // The version query is a hash of the file, so the URL changes when
+        // the colours do. Without it browsers and CDNs keep serving the old
+        // colours from cache, for as long as the server tells them to.
+        // A path from the Drupal root, not an absolute URL, for the reasons
+        // given in CustomCss::alterThemeLibraries().
+        $path = '/' . PublicStream::basePath() . '/' . substr(self::CUSTOM_PALETTE_CSS_URI, strlen('public://'));
+        $version = substr((string) hash_file('sha256', self::CUSTOM_PALETTE_CSS_URI), 0, 12);
         $libraries["palette.$palette"] = [
           'css' => [
             'theme' => [
-              \Drupal::service('file_url_generator')->generateAbsoluteString(self::CUSTOM_PALETTE_CSS_URI) => [
+              $path . '?v=' . $version => [
                 'weight' => 1000000,
                 'preprocess' => FALSE,
               ],

@@ -9,3 +9,9 @@ services:
       - '@account_switcher'
     tags:
       - { name: drush.command }
+  mukurtu_migrate.recording_repair_commands:
+    class: \Drupal\mukurtu_migrate\Commands\RecordingRepairCommands
+    arguments:
+      - '@mukurtu_migrate.recording_repair'
+    tags:
+      - { name: drush.command }

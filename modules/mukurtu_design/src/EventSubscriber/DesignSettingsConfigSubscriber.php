@@ -49,6 +49,9 @@ class DesignSettingsConfigSubscriber implements EventSubscriberInterface {
 
     $this->classResolver->getInstanceFromDefinition(DesignPalette::class)
       ->generateCustomCss($config->get('colors') ?? []);
+    // The stylesheet's version query is part of the cached library
+    // definitions.
+    Cache::invalidateTags(['library_info']);
   }
 
   /**
