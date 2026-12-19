@@ -546,6 +546,47 @@ function mukurtu_migrate_update_40215(): ?string {
 }
 
 /**
+ * Look up the migrated audio for Mukurtu 3 dictionary word recordings.
+ */
+function mukurtu_migrate_update_40216(): ?string {
+  // Keep the docblock above to one line; see mukurtu_core_update_40201() for
+  // why.
+  //
+  // The dictionary word migration copied each recording's Mukurtu 3 atom ID
+  // into field_recording as if it were a media ID. The media migrations were
+  // meant to keep atom IDs with "id: sid", but a media entity's ID key is mid,
+  // so that mapping never did anything and migrated media got new IDs. Each
+  // recording therefore pointed at whichever media had the atom's number.
+  // Only the shipped mappings are changed, so a site's own mapping is kept.
+  $config_factory = \Drupal::configFactory();
+  $updated = FALSE;
+
+  $config = $config_factory->getEditable('migrate_plus.migration.mukurtu_cms_v3_dictionary_word');
+  if (!$config->isNew() && $config->get('process.field_recording') === 'field_dictionary_word_recording') {
+    $module_path = \Drupal::service('extension.list.module')->getPath('mukurtu_migrate');
+    $record = (new FileStorage($module_path . '/config/install'))->read('migrate_plus.migration.mukurtu_cms_v3_dictionary_word');
+    $config->set('process.field_recording', $record['process']['field_recording'])->save();
+    // Words imported from now on hold media IDs, so the repair leaves them be.
+    \Drupal::state()->set('mukurtu_migrate.recording_repair_cutoff', \Drupal::time()->getRequestTime());
+    $updated = TRUE;
+  }
+
+  // Remove the mapping that never did anything, so nobody relies on it.
+  foreach (['audio', 'document', 'image', 'video'] as $type) {
+    $config = $config_factory->getEditable('migrate_plus.migration.mukurtu_cms_v3_media_' . $type);
+    if (!$config->isNew() && $config->get('process.id') === 'sid') {
+      $config->clear('process.id')->save();
+    }
+  }
+
+  \Drupal::service('plugin.manager.migration')->clearCachedDefinitions();
+  if (!$updated) {
+    return NULL;
+  }
+  return (string) t('Updated the Mukurtu 3 dictionary word migration so recordings point at the right audio. To fix dictionary words that were already migrated, run drush mukurtu:repair-migrated-recordings.');
+}
+
+/**
  * Record unattached Mukurtu CMS v3 paragraphs as skipped in the related person migration.
  */
 function mukurtu_migrate_update_40217(): ?string {
