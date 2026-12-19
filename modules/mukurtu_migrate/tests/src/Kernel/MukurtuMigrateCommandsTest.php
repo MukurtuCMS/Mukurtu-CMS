@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mukurtu_migrate\Kernel;
 
+use Drupal\Component\Serialization\Yaml;
 use Drupal\Core\Database\Database;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\migrate\Plugin\MigrationInterface;
@@ -200,6 +201,28 @@ class MukurtuMigrateCommandsTest extends KernelTestBase {
       proc_terminate($live);
       proc_close($live);
     }
+  }
+
+  /**
+   * Tests which document root each file migration copies files from.
+   *
+   * The --public-files and --private-files options are document roots: the
+   * Mukurtu 3 files path is appended to them. A blank --private-files falls
+   * back to --public-files.
+   *
+   * @see https://github.com/MukurtuCMS/Mukurtu-CMS/issues/3025
+   */
+  public function testFileSourceBasePath(): void {
+    $module_path = \Drupal::service('extension.list.module')->getPath('mukurtu_migrate');
+    $public = Yaml::decode(file_get_contents($module_path . '/config/install/migrate_plus.migration.mukurtu_cms_v3_file.yml'));
+    $private = Yaml::decode(file_get_contents($module_path . '/config/install/migrate_plus.migration.mukurtu_cms_v3_file_private.yml'));
+    $both = ['source_base_path' => '/v3/public-root/', 'source_private_file_path' => '/v3/private-root'];
+    $public_only = ['source_base_path' => '/v3/public-root', 'source_private_file_path' => ''];
+
+    $this->assertSame('/v3/public-root', MukurtuMigrateImportBatch::fileSourceBasePath($public, $both));
+    $this->assertSame('/v3/private-root', MukurtuMigrateImportBatch::fileSourceBasePath($private, $both));
+    $this->assertSame('/v3/public-root', MukurtuMigrateImportBatch::fileSourceBasePath($private, $public_only));
+    $this->assertSame('/v3/public-root', MukurtuMigrateImportBatch::fileSourceBasePath($public, $public_only));
   }
 
 }
