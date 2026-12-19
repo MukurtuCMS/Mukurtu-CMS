@@ -139,7 +139,8 @@ class InstallHomepageTest extends MigrateTestBase {
 
     $page = Node::create(['type' => 'page', 'title' => 'About', 'uid' => 0]);
     $page->save();
-    $this->assertFalse($this->installHomepage->isOnlyUneditedHomepage([$homepage->id() => $homepage->id(), $page->id() => $page->id()]));
+    $both = [$homepage->id() => $homepage->id(), $page->id() => $page->id()];
+    $this->assertFalse($this->installHomepage->isOnlyUneditedHomepage($both));
     $this->assertFalse($this->installHomepage->isOnlyUneditedHomepage([$page->id() => $page->id()]));
 
     $homepage->setNewRevision();
