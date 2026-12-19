@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\mukurtu_design\Kernel;
 
+use Drupal\Core\Cache\Cache;
+use Drupal\Core\StreamWrapper\PublicStream;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\mukurtu_design\DesignPalette;
 use PHPUnit\Framework\Attributes\Group;
@@ -124,6 +126,68 @@ class CustomPaletteConfigSyncTest extends KernelTestBase {
     $this->config(DesignPalette::SETTINGS)->set('header.text_treatment', 'dark')->save();
 
     $this->assertSame('/* stale */', $this->css());
+  }
+
+  /**
+   * Returns the URL the custom palette library points at.
+   */
+  protected function libraryUrl(): string {
+    $libraries = [];
+    \Drupal::classResolver(DesignPalette::class)->alterThemeLibraries($libraries, 'mukurtu_v4');
+    $stylesheets = $libraries['palette.custom']['css']['theme'];
+    $this->assertCount(1, $stylesheets);
+    return (string) array_key_first($stylesheets);
+  }
+
+  /**
+   * The library URL has no host and carries a hash of the file.
+   *
+   * Library definitions are cached for every host, so an absolute URL would
+   * send all visitors to whichever host built them. The hash changes the URL
+   * when the colours change, so browsers and CDNs fetch the new file.
+   */
+  public function testLibraryUrlIsVersionedPath(): void {
+    $this->config(DesignPalette::SETTINGS)
+      ->set('palette', 'custom')
+      ->set('colors', self::COLORS)
+      ->save();
+
+    $hash = substr(hash_file('sha256', DesignPalette::CUSTOM_PALETTE_CSS_URI), 0, 12);
+    $this->assertSame('/' . PublicStream::basePath() . '/mukurtu-design/custom-palette.css?v=' . $hash, $this->libraryUrl());
+  }
+
+  /**
+   * Changing a colour changes the URL and clears the cached libraries.
+   */
+  public function testColorChangeChangesLibraryUrl(): void {
+    $this->config(DesignPalette::SETTINGS)
+      ->set('palette', 'custom')
+      ->set('colors', self::COLORS)
+      ->save();
+    $before = $this->libraryUrl();
+    \Drupal::cache()->set('mukurtu_design_test', TRUE, Cache::PERMANENT, ['library_info']);
+
+    $this->config(DesignPalette::SETTINGS)
+      ->set('colors.brand_secondary', '#cfcfcf')
+      ->save();
+
+    $this->assertNotSame($before, $this->libraryUrl());
+    $this->assertFalse(\Drupal::cache()->get('mukurtu_design_test'));
+  }
+
+  /**
+   * Saving unrelated settings keeps the URL.
+   */
+  public function testUnrelatedChangeKeepsLibraryUrl(): void {
+    $this->config(DesignPalette::SETTINGS)
+      ->set('palette', 'custom')
+      ->set('colors', self::COLORS)
+      ->save();
+    $before = $this->libraryUrl();
+
+    $this->config(DesignPalette::SETTINGS)->set('header.text_treatment', 'dark')->save();
+
+    $this->assertSame($before, $this->libraryUrl());
   }
 
 }
