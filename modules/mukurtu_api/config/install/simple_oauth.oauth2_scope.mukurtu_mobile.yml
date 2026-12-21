@@ -1,0 +1,16 @@
+langcode: en
+status: true
+dependencies: {}
+id: mukurtu_mobile
+name: mukurtu_mobile
+description: 'Use the Mukurtu Mobile app as yourself. Your protocol and community memberships apply; site-wide roles such as Mukurtu Manager do not.'
+grant_types:
+  authorization_code:
+    status: true
+  refresh_token:
+    status: true
+umbrella: false
+parent: ''
+granularity_id: role
+granularity_configuration:
+  role: authenticated

@@ -21,6 +21,7 @@ final class SiteManifestTest extends KernelTestBase {
    * {@inheritdoc}
    */
   protected static $modules = [
+    'consumers',
     'field',
     'file',
     'filter',
@@ -40,6 +41,7 @@ final class SiteManifestTest extends KernelTestBase {
     'path',
     'path_alias',
     'serialization',
+    'simple_oauth',
     'system',
     'taxonomy',
     'text',
@@ -62,6 +64,7 @@ final class SiteManifestTest extends KernelTestBase {
     parent::setUp();
     $this->installConfig(['system', 'language']);
     $this->installEntitySchema('path_alias');
+    $this->installEntitySchema('consumer');
     $this->config('system.site')
       ->set('name', 'Example Archive')
       ->set('slogan', 'Shared with care')
@@ -116,6 +119,12 @@ final class SiteManifestTest extends KernelTestBase {
     $this->assertTrue($data['capabilities']['jsonapi']);
     $this->assertStringEndsWith('/jsonapi/mukurtu/v1/items', $data['capabilities']['endpoints']['items']);
     $this->assertStringEndsWith('/jsonapi/mukurtu/v1/collections', $data['capabilities']['endpoints']['collections']);
+    $this->assertStringEndsWith('/jsonapi/mukurtu/v1/search', $data['capabilities']['endpoints']['search']);
+    $this->assertStringEndsWith('/jsonapi/mukurtu/v1/devices', $data['capabilities']['endpoints']['devices']);
+    $this->assertStringEndsWith('/oauth/authorize', $data['capabilities']['sign_in']['authorize']);
+    $this->assertStringEndsWith('/oauth/token', $data['capabilities']['sign_in']['token']);
+    $this->assertSame('mukurtu_mobile', $data['capabilities']['sign_in']['client_id']);
+    $this->assertSame('mukurtu_mobile', $data['capabilities']['sign_in']['scope']);
 
     $languages = array_column($data['languages'], NULL, 'id');
     $this->assertArrayHasKey('en', $languages);

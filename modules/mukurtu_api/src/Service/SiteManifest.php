@@ -11,6 +11,8 @@ use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\Extension\ProfileExtensionList;
 use Drupal\Core\Extension\ThemeSettingsProvider;
 use Drupal\Core\Language\LanguageManagerInterface;
+use Drupal\Core\Url;
+use Drupal\mukurtu_api\Device\SignInSetup;
 use Drupal\mukurtu_api\Routing\ApiRoutes;
 use Drupal\mukurtu_design\DesignPalette;
 use Symfony\Component\HttpFoundation\Request;
@@ -85,6 +87,14 @@ final class SiteManifest {
           'items' => $this->absoluteUrl($request, $this->apiPath('/items')),
           'collections' => $this->absoluteUrl($request, $this->apiPath('/collections')),
           'search' => $this->absoluteUrl($request, $this->apiPath('/search')),
+          'devices' => $this->absoluteUrl($request, $this->apiPath('/devices')),
+        ],
+        // OAuth 2 authorization code with PKCE, as the shared app.
+        'sign_in' => [
+          'authorize' => $this->routeUrl('oauth2_token.authorize', $cacheability),
+          'token' => $this->routeUrl('oauth2_token.token', $cacheability),
+          'client_id' => SignInSetup::CLIENT_ID,
+          'scope' => SignInSetup::SCOPE,
         ],
       ],
     ];
@@ -103,6 +113,15 @@ final class SiteManifest {
       return $request->getSchemeAndHttpHost() . $url;
     }
     return $url;
+  }
+
+  /**
+   * Gets a route's absolute URL.
+   */
+  private function routeUrl(string $route, CacheableMetadata $cacheability): string {
+    $url = Url::fromRoute($route, [], ['absolute' => TRUE])->toString(TRUE);
+    $cacheability->addCacheableDependency($url);
+    return $url->getGeneratedUrl();
   }
 
   /**
