@@ -66,7 +66,10 @@ class LabelLookup extends ProcessPluginBase implements ContainerFactoryPluginInt
     $fields = $this->entityFieldManager->getFieldDefinitions($entity_type, $bundle);
     $field_config = $fields[$field_name];
     if ($field_config instanceof FieldDefinitionInterface) {
-      $allowed_values = $field_config->getSetting('allowed_values');
+      // Use the Options module's lookup so fields whose options come from an
+      // allowed_values_function (e.g. user notification preferences) match
+      // too, not just fields with a static allowed_values list.
+      $allowed_values = options_allowed_values($field_config->getFieldStorageDefinition());
       if (isset($allowed_values[$value])) {
         return $value;
       }
@@ -82,7 +85,8 @@ class LabelLookup extends ProcessPluginBase implements ContainerFactoryPluginInt
       // HTML (e.g., <img> and <a> tags).
       $stripped_values = array_map(fn ($label) => mb_strtolower(trim(preg_replace('/\s+/', ' ', strip_tags((string) $label)))), $allowed_values);
       $normalized_input = mb_strtolower(trim(preg_replace('/\s+/', ' ', $value)));
-      if ($key = array_search($normalized_input, $stripped_values)) {
+      $key = array_search($normalized_input, $stripped_values, TRUE);
+      if ($key !== FALSE) {
         return $key;
       }
     }

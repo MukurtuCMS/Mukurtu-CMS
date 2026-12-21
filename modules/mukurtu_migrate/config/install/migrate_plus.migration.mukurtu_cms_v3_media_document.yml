@@ -14,7 +14,6 @@ source:
   plugin: d7_scald_atom
   atom_type: file
 process:
-  id: sid
   uid:
     plugin: migration_lookup
     migration:

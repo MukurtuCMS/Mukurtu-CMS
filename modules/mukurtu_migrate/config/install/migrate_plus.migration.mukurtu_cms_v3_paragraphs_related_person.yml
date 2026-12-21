@@ -14,7 +14,7 @@ migration_tags:
 migration_group: mukurtu_cms_v3
 label: 'Paragraphs - Related Person'
 source:
-  plugin: d7_paragraphs_item
+  plugin: mukurtu_d7_paragraphs_item
   bundle: person_relationship_bundle
 process:
   field_related_person: field_related_person

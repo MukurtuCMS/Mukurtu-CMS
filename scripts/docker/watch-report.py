@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Turn the advisory watch's scan results into the body of an issue.
 
-    watch-report.py <composer-audit.json> <trivy.json> <image>
+    watch-report.py <composer-audit.json> <image> <architecture>=<trivy.json>...
 
-Prints Markdown when there is anything to report, and nothing when both scans are
-clean. The output lists findings in a fixed order, so the watch can compare it with the
-open issue and only update that issue when the findings change.
+Takes one Trivy result per architecture, for example amd64=trivy-amd64.json. Prints
+Markdown when there is anything to report, and nothing when every scan is clean. The
+output lists findings in a fixed order, so the watch can compare it with the open issue
+and only update that issue when the findings change.
 """
 import json
 import os
@@ -44,6 +45,21 @@ def trivy_rows(path):
             )
 
 
+def image_rows(scans):
+    """One row per finding, naming every architecture it was found on.
+
+    Alpine builds each architecture separately, so a fix can reach one before the other.
+    """
+    found_on = {}
+    for scan in scans:
+        architecture, _, path = scan.partition("=")
+        if not architecture or not path:
+            sys.exit(f"Expected <architecture>=<trivy.json>, got {scan!r}.")
+        for row in trivy_rows(path):
+            found_on.setdefault(row, set()).add(architecture)
+    return sorted((row + (", ".join(sorted(found_on[row])),) for row in found_on), key=str)
+
+
 def table(headers, rows):
     lines = ["| " + " | ".join(headers) + " |", "|" + " --- |" * len(headers)]
     lines += ["| " + " | ".join(cell(value) for value in row) + " |" for row in rows]
@@ -51,9 +67,11 @@ def table(headers, rows):
 
 
 def main():
-    audit_path, trivy_path, image = sys.argv[1:4]
+    if len(sys.argv) < 4:
+        sys.exit(__doc__)
+    audit_path, image, *scans = sys.argv[1:]
     composer = sorted(set(composer_rows(audit_path)), key=str)
-    trivy = sorted(set(trivy_rows(trivy_path)), key=str)
+    trivy = image_rows(scans)
     if not composer and not trivy:
         return
 
@@ -73,7 +91,7 @@ def main():
         lines += table(["Package", "Advisory", "Title"], composer)
     if trivy:
         lines += ["", "## Image scan (fixable, high and critical)", ""]
-        lines += table(["Package", "Advisory", "Severity", "Installed", "Fixed in"], trivy)
+        lines += table(["Package", "Advisory", "Severity", "Installed", "Fixed in", "Architectures"], trivy)
     print("\n".join(lines))
 
 
