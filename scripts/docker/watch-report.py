@@ -4,8 +4,9 @@
     watch-report.py <composer-audit.json> <image> <architecture>=<trivy.json>...
 
 Takes one Trivy result per architecture, for example amd64=trivy-amd64.json. Prints
-Markdown when there is anything to report, and nothing when every scan is clean. The output lists findings in a fixed order, so the watch can compare it with the
-open issue and only update that issue when the findings change.
+Markdown when there is anything to report, and nothing when every scan is clean. The
+output lists findings in a fixed order, so the watch can compare it with the open issue
+and only update that issue when the findings change.
 """
 import json
 import os
