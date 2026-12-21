@@ -7,6 +7,7 @@
 
 use Drupal\Core\Config\FileStorage;
 use Drupal\Core\Extension\Requirement\RequirementSeverity;
+use Drupal\Core\File\Exception\FileException;
 use Drupal\Core\Serialization\Yaml;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
@@ -1738,6 +1739,46 @@ function mukurtu_core_update_40238(): ?string {
     $changed = TRUE;
   }
   return $changed ? (string) t('Allowed 3D models in editor media embeds.') : NULL;
+}
+
+/**
+ * Moves the visitor location database off remote file storage, such as S3.
+ */
+function mukurtu_core_update_40242(): ?string {
+  // Earlier versions saved the DB-IP database to public:// or private://
+  // even when s3fs served them from S3, where the GeoIP reader can't open it
+  // and every cron run downloaded it again. DbIpDatabaseLocator now only
+  // uses local storage; this removes the remote copy and fetches a local one.
+  if (!\Drupal::moduleHandler()->moduleExists('visitors_geoip')) {
+    return NULL;
+  }
+
+  /** @var \Drupal\mukurtu_core\Service\DbIpDatabaseLocator $locator */
+  $locator = \Drupal::service('mukurtu_core.dbip_locator');
+  $remote_uris = $locator->remoteUris();
+  if (!$remote_uris) {
+    return NULL;
+  }
+
+  $file_system = \Drupal::service('file_system');
+  foreach ($remote_uris as $uri) {
+    try {
+      $file_system->delete($uri);
+    }
+    catch (FileException $e) {
+      \Drupal::logger('mukurtu_core')->notice('Could not delete %uri: @message', ['%uri' => $uri, '@message' => $e->getMessage()]);
+    }
+  }
+
+  if ($locator->realpath()) {
+    return NULL;
+  }
+
+  if (\Drupal::service('mukurtu_core.dbip_download')->download()) {
+    return (string) t("Downloaded the visitor location database to local storage. It was previously saved to remote file storage, where visitor reports couldn't read it.");
+  }
+
+  return (string) t('Could not download the visitor location database. See the site log for details. Run `drush mukurtu:geoip:download-dbip` to retry. Until then, visitor reports show only countries.');
 }
 
 /**

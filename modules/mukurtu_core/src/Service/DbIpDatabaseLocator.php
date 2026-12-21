@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\mukurtu_core\Service;
 
 use Drupal\Core\File\FileSystemInterface;
+use Drupal\Core\StreamWrapper\LocalStream;
 use Drupal\Core\StreamWrapper\StreamWrapperManagerInterface;
 
 /**
@@ -33,6 +34,14 @@ use Drupal\Core\StreamWrapper\StreamWrapperManagerInterface;
  * candidate too, since a previously-installed database could be sitting at
  * any of them.
  *
+ * Only local stream wrappers are candidates. The GeoIP reader needs a real
+ * path, and a remote wrapper has none: on a site where s3fs serves public://
+ * and private:// from S3, the download used to land in the bucket, realpath()
+ * then found nothing, and every cron run downloaded and uploaded the whole
+ * database again. temporary:// is the last candidate, for sites where neither
+ * public:// nor private:// is local; if it is cleared, isStale() sees the
+ * database missing and cron downloads it again.
+ *
  * @see \Drupal\mukurtu_core\Service\DbIpDownloadService
  * @see \Drupal\mukurtu_core\Service\DbIpFallbackGeoIpService
  */
@@ -54,21 +63,50 @@ class DbIpDatabaseLocator {
   /**
    * Candidate storage URIs, most preferred first.
    *
-   * private:// first when configured -- the database is not sensitive, but
-   * there is no reason to put a 100MB+ binary in the web-accessible public
-   * files directory when a non-public alternative is available and working
-   * -- then public:// always, as the fallback a successful Drupal install
-   * already guarantees is writable.
+   * The private file system comes first when configured -- the database is
+   * not sensitive, but there is no reason to put a 100MB+ binary in the
+   * web-accessible public files directory when a non-public alternative is
+   * available and working -- then public://, as the fallback a successful
+   * Drupal install already guarantees is writable, then temporary://. Each
+   * only if it is local.
    *
    * @return string[]
+   *   Stream-wrapper URIs for the database file.
    */
   public function candidateUris(): array {
     $uris = [];
-    if ($this->streamWrapperManager->isValidScheme('private')) {
-      $uris[] = 'private://mukurtu_core_geoip/' . self::FILENAME;
+    foreach (['private', 'public', 'temporary'] as $scheme) {
+      if ($this->isLocalScheme($scheme)) {
+        $uris[] = $scheme . '://mukurtu_core_geoip/' . self::FILENAME;
+      }
     }
-    $uris[] = 'public://mukurtu_core_geoip/' . self::FILENAME;
     return $uris;
+  }
+
+  /**
+   * Candidate URIs on remote stream wrappers, such as s3fs's public://.
+   *
+   * Older versions stored the database at these, where it could not be read.
+   *
+   * @return string[]
+   *   Stream-wrapper URIs for the database file.
+   */
+  public function remoteUris(): array {
+    $uris = [];
+    foreach (['private', 'public'] as $scheme) {
+      if ($this->streamWrapperManager->isValidScheme($scheme) && !$this->isLocalScheme($scheme)) {
+        $uris[] = $scheme . '://mukurtu_core_geoip/' . self::FILENAME;
+      }
+    }
+    return $uris;
+  }
+
+  /**
+   * Whether a scheme is registered and stores files on the local disk.
+   */
+  private function isLocalScheme(string $scheme): bool {
+    return $this->streamWrapperManager->isValidScheme($scheme)
+      && $this->streamWrapperManager->getViaScheme($scheme) instanceof LocalStream;
   }
 
   /**

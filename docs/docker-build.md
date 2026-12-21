@@ -521,7 +521,9 @@ So `.github/workflows/docker-watch.yml` checks the newest published image every 
 
 - It runs `composer audit` on the `composer.lock` inside the image, using the image's own
   `composer.json`, so `config.audit.ignore` applies.
-- It runs Trivy on the image, for fixable high and critical findings. Trivy reads `.trivyignore`.
+- It runs Trivy on the amd64 and arm64 images, for fixable high and critical findings, and the issue
+  says which architecture each finding is on. Alpine builds each architecture separately, so a fix
+  can reach one before the other. Trivy reads `.trivyignore`.
 - If either finds something, it opens one issue, titled with the image version. When the findings
   change it updates that issue and comments, so the change notifies people. It stays quiet when
   they don't.

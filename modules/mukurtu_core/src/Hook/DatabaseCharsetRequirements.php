@@ -34,6 +34,17 @@ class DatabaseCharsetRequirements {
   protected const ALLOWED_CHARACTER_SETS = ['utf8mb4', 'ascii'];
 
   /**
+   * Tables whose module sets another character set on purpose.
+   *
+   * The s3fs module converts its file metadata tables to utf8 with utf8_bin
+   * collation, for case-sensitive URIs, and does it again every time it
+   * refreshes its cache, so converting them on a site would be undone. s3fs
+   * also refuses object names that contain 4-byte characters, so nothing is
+   * lost.
+   */
+  protected const EXCLUDED_TABLES = ['s3fs_file', 's3fs_file_temp'];
+
+  /**
    * How many table names to list before summarizing the rest as a count.
    *
    * A site still on unpatched search_api_db has 80 or more affected tables,
@@ -108,6 +119,7 @@ class DatabaseCharsetRequirements {
   protected function tablesWithOtherCharacterSets(): array {
     // Views also appear in information_schema.COLUMNS, but they inherit their
     // columns from base tables, so only base tables are reported.
+    $prefix = $this->connection->getPrefix();
     return $this->connection->query(
       "SELECT DISTINCT c.TABLE_NAME
         FROM information_schema.COLUMNS c
@@ -117,10 +129,12 @@ class DatabaseCharsetRequirements {
           AND t.TABLE_TYPE = 'BASE TABLE'
           AND c.TABLE_NAME LIKE :prefix
           AND c.CHARACTER_SET_NAME IS NOT NULL
+          AND c.TABLE_NAME NOT IN (:excluded[])
           AND c.CHARACTER_SET_NAME NOT IN (:allowed[])
         ORDER BY c.TABLE_NAME",
       [
-        ':prefix' => $this->connection->escapeLike($this->connection->getPrefix()) . '%',
+        ':prefix' => $this->connection->escapeLike($prefix) . '%',
+        ':excluded[]' => array_map(fn (string $table): string => $prefix . $table, static::EXCLUDED_TABLES),
         ':allowed[]' => static::ALLOWED_CHARACTER_SETS,
       ],
     )->fetchCol();
