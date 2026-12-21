@@ -84,16 +84,20 @@ JSON
 cat > "$fixtures/trivy.json" <<'JSON'
 {"Results":[{"Vulnerabilities":[{"VulnerabilityID":"CVE-2026-1","PkgName":"musl","Severity":"HIGH","InstalledVersion":"1","FixedVersion":"2"}]}]}
 JSON
-assert_eq "" "$(python3 "$REPORT" "$fixtures/clean-audit.json" "$fixtures/clean-trivy.json" image:1)" "report: clean scans print nothing"
-report="$(python3 "$REPORT" "$fixtures/audit.json" "$fixtures/trivy.json" image:1)"
+assert_eq "" "$(python3 "$REPORT" "$fixtures/clean-audit.json" image:1 amd64="$fixtures/clean-trivy.json" arm64="$fixtures/clean-trivy.json")" "report: clean scans print nothing"
+report="$(python3 "$REPORT" "$fixtures/audit.json" image:1 amd64="$fixtures/trivy.json" arm64="$fixtures/trivy.json")"
 assert_contains "$report" "image:1" "report: names the image"
 assert_contains "$report" "[SA-CORE-2026-014](https://example.org/sa)" "report: links a Composer advisory"
 assert_contains "$report" "Remote code \\| execution" "report: a pipe can't break the table"
 assert_contains "$report" "PKSA-abc" "report: reads an advisory list Composer returned as an object"
 assert_contains "$report" "CVE-2026-1" "report: includes the image scan"
-assert_eq "$report" "$(python3 "$REPORT" "$fixtures/audit.json" "$fixtures/trivy.json" image:1)" "report: the same findings give the same text"
-composer_only="$(python3 "$REPORT" "$fixtures/audit.json" "$fixtures/clean-trivy.json" image:1)"
+assert_eq "$report" "$(python3 "$REPORT" "$fixtures/audit.json" image:1 arm64="$fixtures/trivy.json" amd64="$fixtures/trivy.json")" "report: the same findings give the same text"
+assert_contains "$report" "| amd64, arm64 |" "report: a finding on both architectures is one row"
+arm_only="$(python3 "$REPORT" "$fixtures/clean-audit.json" image:1 amd64="$fixtures/clean-trivy.json" arm64="$fixtures/trivy.json")"
+assert_contains "$arm_only" "| 2 | arm64 |" "report: names the architecture a finding is on"
+composer_only="$(python3 "$REPORT" "$fixtures/audit.json" image:1 amd64="$fixtures/clean-trivy.json" arm64="$fixtures/clean-trivy.json")"
 assert_not_contains "$composer_only" "Image scan" "report: leaves out an empty section"
+assert_fails "report: a scan without its architecture is refused" python3 "$REPORT" "$fixtures/audit.json" image:1 "$fixtures/trivy.json"
 rm -rf "$fixtures"
 
 echo "image scan: which findings block"
