@@ -53,6 +53,18 @@ jobs:
             echo "ref=$ref"
             echo "version=${version:-$TAG}"
           } >> "$GITHUB_OUTPUT"
+          # docker pull fetches only the runner's architecture, so each architecture's
+          # image is scanned by its digest from the tag's index. Alpine builds each
+          # architecture separately, so one can have a finding the other doesn't.
+          index="$(docker buildx imagetools inspect --raw "$ref")"
+          for arch in amd64 arm64; do
+            digest="$(jq -r --arg arch "$arch" '.manifests[]? | select(.platform.os == "linux" and .platform.architecture == $arch) | .digest' <<<"$index")"
+            if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              echo "::error::$ref has no linux/$arch image to scan."
+              exit 1
+            fi
+            echo "$arch=${ref%:*}@$digest" >> "$GITHUB_OUTPUT"
+          done
 
       # composer audit exits non-zero when it finds something, so its exit code says
       # nothing here. Output that isn't a report fails the job, so a broken watch can't
@@ -66,16 +78,28 @@ jobs:
             --no-plugins --no-scripts --abandoned=ignore --format=json > composer-audit.json || true
           jq -e 'has("advisories")' composer-audit.json >/dev/null
 
-      - name: Scan the image for fixable HIGH and CRITICAL vulnerabilities
+      - name: Scan the amd64 image for fixable HIGH and CRITICAL vulnerabilities
         if: steps.image.outputs.ref
         uses: aquasecurity/trivy-action@v0.36.0
         with:
-          image-ref: ${{ steps.image.outputs.ref }}
+          image-ref: ${{ steps.image.outputs.amd64 }}
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "0"
           format: json
-          output: trivy.json
+          output: trivy-amd64.json
+
+      - name: Scan the arm64 image for fixable HIGH and CRITICAL vulnerabilities
+        if: steps.image.outputs.ref
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ${{ steps.image.outputs.arm64 }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "0"
+          format: json
+          output: trivy-arm64.json
+          skip-setup-trivy: true
 
       - name: Open or update the issue
         if: steps.image.outputs.ref
@@ -88,7 +112,8 @@ jobs:
           ASSIGNEE: michael-wynne-wsu
         run: |
           set -euo pipefail
-          scripts/docker/watch-report.py composer-audit.json trivy.json "$REF" > report.md
+          scripts/docker/watch-report.py composer-audit.json "$REF" \
+            amd64=trivy-amd64.json arm64=trivy-arm64.json > report.md
           if [[ ! -s report.md ]]; then
             echo "::notice::No advisories affect $REF."
             exit 0
