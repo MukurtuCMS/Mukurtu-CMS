@@ -6,13 +6,7 @@ namespace Drupal\mukurtu_api\Resource;
 
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Cache\CacheableResponseInterface;
-use Drupal\Core\Http\Exception\CacheableBadRequestHttpException;
-use Drupal\Core\Url;
-use Drupal\jsonapi\JsonApiResource\Link;
-use Drupal\jsonapi\JsonApiResource\LinkCollection;
-use Drupal\jsonapi\JsonApiResource\ResourceObject;
 use Drupal\jsonapi\JsonApiResource\ResourceObjectData;
-use Drupal\jsonapi\Query\OffsetPage;
 use Drupal\jsonapi\ResourceResponse;
 use Drupal\mukurtu_api\Serializer\ItemSerializer;
 use Drupal\mukurtu_api\Serializer\NormalizerContext;
@@ -41,28 +35,11 @@ final class CollectionItemsResource extends MukurtuResourceBase {
     $cacheability->addCacheContexts(['url.query_args:page']);
     $collection = $this->loadViewable($uuid, 'collection', $cacheability);
 
-    $page = OffsetPage::createFromQueryParameter($request->query->all(OffsetPage::KEY_NAME));
-    $offset = filter_var($page->getOffset(), FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
-    $size = filter_var($page->getSize(), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-    if ($offset === FALSE || $size === FALSE) {
-      throw new CacheableBadRequestHttpException($cacheability, 'The page offset must be 0 or more, and the page limit must be 1 or more.');
-    }
-    $page = new OffsetPage($offset, min($size, OffsetPage::SIZE_MAX));
+    $page = $this->page($request, $cacheability);
 
     $context = new NormalizerContext($this->currentUser, $cacheability, $this->serializer);
     $items = $this->viewableItems($collection, $cacheability);
-    $objects = [];
-    foreach (array_slice($items, $page->getOffset(), $page->getSize()) as $node) {
-      $summary = $this->summarizer->summarize($node, $context);
-      $objects[] = new ResourceObject(
-        $cacheability,
-        static::summaryType(),
-        $summary['id'],
-        NULL,
-        array_diff_key($summary, ['id' => TRUE]),
-        new LinkCollection([]),
-      );
-    }
+    $objects = $this->summaryObjects(array_slice($items, $page->getOffset(), $page->getSize()), $context);
 
     $links = $this->pagerLinks($request, $page, count($items));
     $data = new ResourceObjectData($objects);
@@ -119,33 +96,6 @@ final class CollectionItemsResource extends MukurtuResourceBase {
       }
     }
     return $items;
-  }
-
-  /**
-   * Builds the first, previous and next links.
-   */
-  private function pagerLinks(Request $request, OffsetPage $page, int $total): LinkCollection {
-    $links = new LinkCollection([]);
-    $offset = $page->getOffset();
-    $size = $page->getSize();
-    $pages = ['self' => $offset];
-    if ($offset > 0) {
-      $pages['first'] = 0;
-      $pages['prev'] = max(0, $offset - $size);
-    }
-    if ($offset + $size < $total) {
-      $pages['next'] = $offset + $size;
-    }
-    $query = $request->query->all();
-    foreach ($pages as $rel => $page_offset) {
-      $query[OffsetPage::KEY_NAME] = [
-        OffsetPage::OFFSET_KEY => $page_offset,
-        OffsetPage::SIZE_KEY => $size,
-      ];
-      $url = Url::fromUri($request->getSchemeAndHttpHost() . $request->getBaseUrl() . $request->getPathInfo(), ['query' => $query]);
-      $links = $links->withLink($rel, new Link(new CacheableMetadata(), $url, $rel));
-    }
-    return $links;
   }
 
 }

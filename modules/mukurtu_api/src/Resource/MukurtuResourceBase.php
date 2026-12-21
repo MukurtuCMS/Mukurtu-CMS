@@ -8,17 +8,23 @@ use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
 use Drupal\Core\Entity\EntityRepositoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Http\Exception\CacheableBadRequestHttpException;
 use Drupal\Core\Http\Exception\CacheableNotFoundHttpException;
 use Drupal\Core\Session\AccountInterface;
+use Drupal\Core\Url;
+use Drupal\jsonapi\JsonApiResource\Link;
 use Drupal\jsonapi\JsonApiResource\LinkCollection;
 use Drupal\jsonapi\JsonApiResource\ResourceObject;
+use Drupal\jsonapi\Query\OffsetPage;
 use Drupal\jsonapi\ResourceType\ResourceType;
 use Drupal\jsonapi\ResourceType\ResourceTypeAttribute;
 use Drupal\jsonapi_resources\Resource\ResourceBase;
 use Drupal\mukurtu_api\Serializer\ItemSerializer;
 use Drupal\mukurtu_api\Serializer\ItemSummarizer;
+use Drupal\mukurtu_api\Serializer\NormalizerContext;
 use Drupal\node\NodeInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
+use Symfony\Component\HttpFoundation\Request;
 
 /**
  * Shared parts of the Mukurtu Mobile app's JSON:API resources.
@@ -137,6 +143,76 @@ abstract class MukurtuResourceBase extends ResourceBase implements ContainerInje
       ],
       new LinkCollection([]),
     );
+  }
+
+  /**
+   * Gets the requested page, up to 50 results.
+   *
+   * @throws \Drupal\Core\Http\Exception\CacheableBadRequestHttpException
+   */
+  protected function page(Request $request, CacheableMetadata $cacheability): OffsetPage {
+    $page = OffsetPage::createFromQueryParameter($request->query->all(OffsetPage::KEY_NAME));
+    $offset = filter_var($page->getOffset(), FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+    $size = filter_var($page->getSize(), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($offset === FALSE || $size === FALSE) {
+      throw new CacheableBadRequestHttpException($cacheability, 'The page offset must be 0 or more, and the page limit must be 1 or more.');
+    }
+    return new OffsetPage($offset, min($size, OffsetPage::SIZE_MAX));
+  }
+
+  /**
+   * Builds summary resource objects for items the person can view.
+   *
+   * @param \Drupal\node\NodeInterface[] $nodes
+   *   The items' translations, already access-checked.
+   * @param \Drupal\mukurtu_api\Serializer\NormalizerContext $context
+   *   The normalizer context.
+   *
+   * @return \Drupal\jsonapi\JsonApiResource\ResourceObject[]
+   *   The summaries.
+   */
+  protected function summaryObjects(array $nodes, NormalizerContext $context): array {
+    $objects = [];
+    foreach ($nodes as $node) {
+      $summary = $this->summarizer->summarize($node, $context);
+      $objects[] = new ResourceObject(
+        $context->cacheability,
+        static::summaryType(),
+        $summary['id'],
+        NULL,
+        array_diff_key($summary, ['id' => TRUE]),
+        new LinkCollection([]),
+      );
+    }
+    return $objects;
+  }
+
+  /**
+   * Builds the self, first, previous and next links for a page.
+   */
+  protected function pagerLinks(Request $request, OffsetPage $page, int $total): LinkCollection {
+    $links = new LinkCollection([]);
+    $offset = $page->getOffset();
+    $size = $page->getSize();
+    $pages = ['self' => $offset];
+    if ($offset > 0) {
+      $pages['first'] = 0;
+      $pages['prev'] = max(0, $offset - $size);
+    }
+    if ($offset + $size < $total) {
+      $pages['next'] = $offset + $size;
+    }
+    $query = $request->query->all();
+    $path = $request->getSchemeAndHttpHost() . $request->getBaseUrl() . $request->getPathInfo();
+    foreach ($pages as $rel => $page_offset) {
+      $query[OffsetPage::KEY_NAME] = [
+        OffsetPage::OFFSET_KEY => $page_offset,
+        OffsetPage::SIZE_KEY => $size,
+      ];
+      $url = Url::fromUri($path, ['query' => $query]);
+      $links = $links->withLink($rel, new Link(new CacheableMetadata(), $url, $rel));
+    }
+    return $links;
   }
 
 }

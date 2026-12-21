@@ -1,3 +1,10 @@
+parameters:
+  # The browse view and display the app's search runs, for each search
+  # backend, as MukurtuBrowseController chooses them.
+  mukurtu_api.search_views:
+    db: { view: mukurtu_browse, display: mukurtu_browse_block }
+    solr: { view: mukurtu_browse_solr, display: mukurtu_browse_block }
+
 services:
   _defaults:
     autowire: true
@@ -11,6 +18,10 @@ services:
       $jsonApiBasePath: '%jsonapi.base_path%'
 
   Drupal\mukurtu_api\Serializer\ItemSummarizer: {}
+
+  Drupal\mukurtu_api\Search\BrowseViewSearch:
+    arguments:
+      $views: '%mukurtu_api.search_views%'
 
   Drupal\mukurtu_api\Serializer\ItemSerializer:
     arguments:
