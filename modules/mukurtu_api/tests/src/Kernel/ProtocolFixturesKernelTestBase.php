@@ -31,6 +31,7 @@ use Drupal\Tests\media\Traits\MediaTypeCreationTrait;
 use Drupal\user\Entity\Role;
 use Drupal\user\Entity\User;
 use Drupal\user\RoleInterface;
+use Symfony\Component\HttpFoundation\Request;
 
 /**
  * Shared protocol fixtures for the Mukurtu API tests.
@@ -387,6 +388,21 @@ abstract class ProtocolFixturesKernelTestBase extends KernelTestBase {
     ]);
     $multipage->save();
     $this->fixtures['secret_multipage'] = $multipage;
+  }
+
+  /**
+   * Sends a GET request as someone and decodes the JSON:API response.
+   *
+   * @return array{0: int, 1: array, 2: \Symfony\Component\HttpFoundation\Response}
+   *   The status code, the decoded body and the response.
+   */
+  protected function get(string $path, AccountInterface $account): array {
+    $this->resetRequestState();
+    $this->container->get('current_user')->setAccount($account);
+    $request = Request::create($path);
+    $request->headers->set('Accept', 'application/vnd.api+json');
+    $response = $this->container->get('http_kernel')->handle($request);
+    return [$response->getStatusCode(), json_decode((string) $response->getContent(), TRUE) ?? [], $response];
   }
 
   /**
