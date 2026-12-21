@@ -58,12 +58,12 @@ process:
               - mukurtu_cms_v3_file_private
               - mukurtu_cms_v3_file
             source: sid
-  field_date_born/value:
+  field_date_born:
     plugin: format_date
     source: field_date_born/0/value
     from_format: 'Y-m-d H:i:s'
     to_format: Y-m-d
-  field_date_died/value:
+  field_date_died:
     plugin: format_date
     source: field_date_died/0/value
     from_format: 'Y-m-d H:i:s'

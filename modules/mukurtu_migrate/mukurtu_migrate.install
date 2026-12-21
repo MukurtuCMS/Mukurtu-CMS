@@ -605,3 +605,48 @@ function mukurtu_migrate_update_40217(): ?string {
   \Drupal::service('plugin.manager.migration')->clearCachedDefinitions();
   return (string) t("Updated the Mukurtu CMS v3 related person paragraph migration to record paragraphs that aren't attached to any content as skipped, so they no longer stop Person items from migrating.");
 }
+
+/**
+ * Fix the Mukurtu 3 person migration so Date Born and Date Died are migrated.
+ */
+function mukurtu_migrate_update_40218(): ?string {
+  // Keep the docblock above to one line; see mukurtu_core_update_40201() for
+  // why.
+  //
+  // The person migration wrote the dates to field_date_born/value and
+  // field_date_died/value, but original_date fields have no value property,
+  // so every date was dropped as empty. Writing the YYYY-MM-DD string to the
+  // field itself lets the field parse it. Only the shipped mappings are
+  // changed; a site that customized either one is left alone.
+  $config = \Drupal::configFactory()->getEditable('migrate_plus.migration.mukurtu_cms_v3_person');
+  if ($config->isNew()) {
+    return NULL;
+  }
+  $process = $config->get('process');
+  $changed = FALSE;
+  foreach (['field_date_born', 'field_date_died'] as $field_name) {
+    $old_key = $field_name . '/value';
+    $shipped = [
+      'plugin' => 'format_date',
+      'source' => $field_name . '/0/value',
+      'from_format' => 'Y-m-d H:i:s',
+      'to_format' => 'Y-m-d',
+    ];
+    if (!isset($process[$old_key]) || isset($process[$field_name]) || $process[$old_key] != $shipped) {
+      continue;
+    }
+    // Rename the key in place so the process order stays the same.
+    $renamed = [];
+    foreach ($process as $key => $value) {
+      $renamed[$key === $old_key ? $field_name : $key] = $value;
+    }
+    $process = $renamed;
+    $changed = TRUE;
+  }
+  if (!$changed) {
+    return NULL;
+  }
+  $config->set('process', $process)->save();
+  \Drupal::service('plugin.manager.migration')->clearCachedDefinitions();
+  return (string) t('Updated the Mukurtu 3 person migration so Date Born and Date Died are migrated.');
+}
