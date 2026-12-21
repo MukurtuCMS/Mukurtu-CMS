@@ -11,6 +11,7 @@ use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\State\StateInterface;
 use Drupal\Core\TempStore\PrivateTempStoreFactory;
 use Drupal\migrate\Plugin\MigrationPluginManagerInterface;
+use Drupal\migrate\Plugin\migrate\source\SqlBase;
 use Drupal\migrate_drupal\MigrationState;
 use Drupal\migrate_drupal_ui\Batch\MigrateUpgradeImportBatch;
 use Drupal\mukurtu_migrate\Batch\MukurtuMigrateImportBatch;
@@ -178,6 +179,20 @@ class ReviewForm extends MukurtuMigrateFormBase {
    * {@inheritdoc}
    */
   public function submitForm(array &$form, FormStateInterface $form_state) {
+    // Keep Mukurtu 3 content from being written onto the install-time
+    // homepage. An edited homepage counts as site content, which the
+    // wizard doesn't allow, so only an unedited one can be in the way.
+    foreach ($this->migrationPluginManager->createInstances(array_keys($this->migrations)) as $migration) {
+      $source = $migration->getSourcePlugin();
+      if ($source instanceof SqlBase) {
+        $notice = \Drupal::service('mukurtu_migrate.install_homepage')->clearForSource($source->getDatabase());
+        if ($notice) {
+          $this->messenger()->addStatus($notice);
+        }
+        break;
+      }
+    }
+
     $config['source_base_path'] = $this->store->get('source_base_path');
     $config['source_private_file_path'] = $this->store->get('source_private_file_path');
     $batch_builder = (new BatchBuilder())
