@@ -111,13 +111,7 @@ class MukurtuMigrateImportBatch extends MigrateUpgradeImportBatch {
     // @todo https://www.drupal.org/node/2804611.
     //   Find a way to avoid having to set configuration here.
     if ($definition['destination']['plugin'] === 'entity:file') {
-      // Use the private file path if the scheme property is set in the source
-      // plugin definition and is 'private' otherwise use the public file path.
-      $scheme = $definition['source']['scheme'] ?? NULL;
-      $base_path = ($scheme === 'private' && $config['source_private_file_path'])
-        ? $config['source_private_file_path']
-        : $config['source_base_path'];
-      $configuration['source']['constants']['source_base_path'] = rtrim($base_path, '/');
+      $configuration['source']['constants']['source_base_path'] = static::fileSourceBasePath($definition, $config);
     }
 
     /** @var \Drupal\migrate\Plugin\Migration $migration */
@@ -283,6 +277,32 @@ class MukurtuMigrateImportBatch extends MigrateUpgradeImportBatch {
     }
 
     $context['finished'] = 1 - count($context['sandbox']['migration_ids']) / $context['sandbox']['max'];
+  }
+
+  /**
+   * Returns the folder a file migration copies Mukurtu 3 files from.
+   *
+   * The d7_file source builds each file's path from the Mukurtu 3 public or
+   * private files path, such as sites/default/files/private/image.jpg, and
+   * prepends this folder, so it is the document root that contains that path.
+   * A private file migration uses the private files document root when one is
+   * given, and the public one otherwise.
+   *
+   * @param array $definition
+   *   The file migration's plugin definition.
+   * @param array $config
+   *   The migration run's settings, with the source_base_path and
+   *   source_private_file_path document roots.
+   *
+   * @return string
+   *   The document root, without a trailing slash.
+   */
+  public static function fileSourceBasePath(array $definition, array $config): string {
+    $scheme = $definition['source']['scheme'] ?? NULL;
+    $base_path = ($scheme === 'private' && $config['source_private_file_path'])
+      ? $config['source_private_file_path']
+      : $config['source_base_path'];
+    return rtrim((string) $base_path, '/');
   }
 
   /**

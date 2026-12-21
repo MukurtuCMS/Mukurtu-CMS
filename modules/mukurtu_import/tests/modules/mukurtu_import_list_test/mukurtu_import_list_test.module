@@ -1,0 +1,26 @@
+<?php
+
+/**
+ * @file
+ * Test helpers for mukurtu_import list field coverage.
+ */
+
+declare(strict_types=1);
+
+use Drupal\Core\Entity\FieldableEntityInterface;
+use Drupal\Core\Field\FieldStorageDefinitionInterface;
+
+/**
+ * Allowed-values callback, shaped like field_notify_frequency's.
+ *
+ * @return array<string, string>
+ *   Machine name => label.
+ */
+function mukurtu_import_list_test_allowed_values(FieldStorageDefinitionInterface $definition, ?FieldableEntityInterface $entity = NULL, &$cacheable = NULL): array {
+  $cacheable = TRUE;
+  return [
+    'immediate' => 'Immediate',
+    'daily' => 'Daily',
+    'weekly' => 'Weekly',
+  ];
+}

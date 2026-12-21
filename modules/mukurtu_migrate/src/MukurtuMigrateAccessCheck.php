@@ -84,9 +84,13 @@ class MukurtuMigrateAccessCheck {
     $contentTypes = ['node', 'media', 'community', 'protocol'];
     foreach ($contentTypes as $contentType) {
       $query = \Drupal::entityQuery($contentType)
-        ->range(0, 1)
+        ->range(0, 2)
         ->accessCheck(FALSE);
       $result = $query->execute();
+      // The homepage every install creates isn't content of the site's own.
+      if ($contentType === 'node' && \Drupal::service('mukurtu_migrate.install_homepage')->isOnlyUneditedHomepage($result)) {
+        continue;
+      }
       if ($result) {
         return TRUE;
       }

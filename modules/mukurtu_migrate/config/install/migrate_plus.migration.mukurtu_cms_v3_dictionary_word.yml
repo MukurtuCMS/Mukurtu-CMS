@@ -100,7 +100,16 @@ process:
   field_translation: field_translation
   field_definition: field_definition
   field_pronunciation: field_pronunciation
-  field_recording: field_dictionary_word_recording
+  field_recording:
+    -
+      plugin: sub_process
+      source: field_dictionary_word_recording
+      process:
+        target_id:
+          plugin: migration_lookup
+          migration: mukurtu_cms_v3_media_audio
+          source: target_id
+          no_stub: true
   field_word_type: field_part_of_speech
   field_pronunciation/value:
     -
@@ -156,6 +165,7 @@ destination:
 migration_dependencies:
   required:
     - mukurtu_cms_v3_paragraphs_dictionary_word_entry
+    - mukurtu_cms_v3_media_audio
     - mukurtu_cms_v3_communities
     - mukurtu_cms_v3_cultural_protocols
     - mukurtu_cms_v3_language_community_protocols
