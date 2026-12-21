@@ -438,3 +438,37 @@ function mukurtu_export_views_data() {
   ];
   return $data;
 }
+
+/**
+ * Implements hook_modules_installed().
+ */
+function mukurtu_export_modules_installed($modules, $is_syncing) {
+  if (!$is_syncing) {
+    mukurtu_export_apply_child_reference_defaults();
+  }
+}
+
+/**
+ * Declares the child fields that export follows on Mukurtu's own bundles.
+ *
+ * The collection and word list node types ship in other modules, which can
+ * install before or after this one, so the setting is added here rather than
+ * in their config. A node type that already has the setting is left alone.
+ */
+function mukurtu_export_apply_child_reference_defaults(): void {
+  $defaults = [
+    'collection' => [
+      'field_items_in_collection' => [],
+      'field_child_collections' => ['recurse' => TRUE],
+    ],
+    'word_list' => [
+      'field_words' => [],
+    ],
+  ];
+  $node_types = \Drupal::entityTypeManager()->getStorage('node_type')->loadMultiple(array_keys($defaults));
+  foreach ($node_types as $id => $node_type) {
+    if ($node_type->getThirdPartySetting('mukurtu_export', 'child_reference_fields') === NULL) {
+      $node_type->setThirdPartySetting('mukurtu_export', 'child_reference_fields', $defaults[$id])->save();
+    }
+  }
+}

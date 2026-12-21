@@ -103,7 +103,18 @@ test.describe('Import wizard without browser validation', () => {
     const form = page.locator('form#mukurtu-import-import');
     await expect(form).toBeVisible({ timeout: 30000 });
 
-    // Gin moves the form's buttons into its sticky header, outside <form>.
+    // The upload field keeps the files of an import the admin started and
+    // didn't finish, and then Next goes on to the next step (#3005). Reset
+    // starts a new import first, with no files.
+    // Gin moves the form's buttons into its sticky header, outside <form>,
+    // and puts Reset in its "More actions" menu.
+    await page.getByRole('button', { name: 'More actions', exact: true }).click({ timeout: 30000 });
+    const resetDone = page.waitForResponse((response) => response.request().method() === 'POST'
+      && new URL(response.url()).pathname === '/admin/import');
+    await page.locator('#gin-sticky-edit-reset').click();
+    await resetDone;
+    await page.waitForLoadState('domcontentloaded');
+    await expect(form).toBeVisible({ timeout: 30000 });
     await submitEntityForm(page, 'Next');
     await page.waitForLoadState('domcontentloaded');
 

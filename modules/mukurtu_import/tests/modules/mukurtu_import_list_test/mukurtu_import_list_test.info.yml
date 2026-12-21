@@ -1,0 +1,7 @@
+name: 'Mukurtu Import list testing module'
+type: module
+description: 'Provides an allowed-values callback so kernel tests can cover list fields whose options come from an allowed_values_function.'
+package: Testing
+hidden: true
+dependencies:
+  - drupal:options

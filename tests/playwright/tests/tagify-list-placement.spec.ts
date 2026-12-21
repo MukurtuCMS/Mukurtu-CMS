@@ -1,13 +1,19 @@
 import { test, expect } from '@playwright/test';
 import { ADMIN_STATE } from '~helpers/auth-state';
 
+// The row waits on a suggestions request, which a busy site can be slow to
+// answer.
+const SLOW = { timeout: 20000 };
+
 /**
  * Tagify added its suggestion list to the end of <body>, outside every
  * landmark (#2721). mukurtu_core adds it to the field's wrapper instead, and
  * corrects its position there, since Tagify adds the page's scroll offset.
  *
  * Types text that matches no keyword, so the list shows its "No matching
- * suggestions" row on any site, whatever terms it has.
+ * suggestions" row on any site, whatever terms it has. Clicking the field
+ * first lists every keyword until the typed text's suggestions arrive, so
+ * the tests wait for that row, not for any row (#3004).
  */
 test.describe('Tagify suggestion list placement', () => {
   test.use({ storageState: ADMIN_STATE });
@@ -27,7 +33,7 @@ test.describe('Tagify suggestion list placement', () => {
     await page.keyboard.type('zqxj');
 
     const list = page.locator('.tagify__dropdown');
-    await expect(list.locator('.tagify__dropdown__item')).toBeVisible();
+    await expect(list.locator('.tagify--dropdown-item-no-match')).toBeVisible(SLOW);
     expect(await list.evaluate((element) => !!element.closest('main'))).toBe(true);
 
     const [listBox, fieldBox] = await Promise.all([list.boundingBox(), field.boundingBox()]);
@@ -58,8 +64,8 @@ test.describe('Tagify suggestion list placement', () => {
     await page.keyboard.type('zqxj');
 
     const list = page.locator('.tagify__dropdown');
-    const option = list.locator('.tagify__dropdown__item');
-    await expect(option).toBeVisible();
+    const option = list.locator('.tagify--dropdown-item-no-match');
+    await expect(option).toBeVisible(SLOW);
     await expect(list).toHaveAttribute('placement', 'top');
     // The option is drawn where it is, not hidden by the container's edge.
     // Polled, because the list slides into place as it opens.

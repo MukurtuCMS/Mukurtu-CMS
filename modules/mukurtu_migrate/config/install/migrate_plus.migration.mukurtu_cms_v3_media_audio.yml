@@ -22,7 +22,6 @@ process:
         scald_soundcloud: soundcloud
         scald_audio: audio
       default_value: audio
-  id: sid
   uid:
     plugin: migration_lookup
     migration:

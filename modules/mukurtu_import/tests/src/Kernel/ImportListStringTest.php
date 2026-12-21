@@ -130,6 +130,52 @@ class ImportListStringTest extends MukurtuImportTestBase {
   }
 
   /**
+   * Labels import for a list field whose options come from a callback.
+   *
+   * Like the user notification preference fields, this field has an
+   * allowed_values_function and an empty allowed_values setting, so the
+   * label lookup has to ask the Options module for the options (#3022).
+   */
+  public function testListImportByLabelWithAllowedValuesFunction() {
+    $this->enableModules(['mukurtu_import_list_test']);
+    // enableModules() rebuilds the container, so refresh the cached service.
+    $this->entityTypeManager = $this->container->get('entity_type.manager');
+    FieldStorageConfig::create([
+      'field_name' => 'field_list_callback',
+      'entity_type' => 'node',
+      'type' => 'list_string',
+      'cardinality' => 1,
+      'settings' => [
+        'allowed_values' => [],
+        'allowed_values_function' => 'mukurtu_import_list_test_allowed_values',
+      ],
+    ])->save();
+    FieldConfig::create([
+      'field_name' => 'field_list_callback',
+      'entity_type' => 'node',
+      'bundle' => 'protocol_aware_content',
+      'label' => 'List callback',
+    ])->save();
+
+    $data = [
+      ['nid', 'List callback'],
+      [$this->node->id(), 'Daily'],
+    ];
+    $import_file = $this->createCsvFile($data);
+
+    $mapping = [
+      ['target' => 'nid', 'source' => 'nid'],
+      ['target' => 'field_list_callback', 'source' => 'List callback'],
+    ];
+
+    $result = $this->importCsvFile($import_file, $mapping);
+    $this->assertEquals(MigrationInterface::RESULT_COMPLETED, $result);
+    $this->entityTypeManager->getStorage('node')->resetCache();
+    $updated_node = $this->entityTypeManager->getStorage('node')->load($this->node->id());
+    $this->assertEquals('daily', $updated_node->get('field_list_callback')->value);
+  }
+
+  /**
    * Test importing a file whose header row doesn't include the mapped source column.
    */
   public function testMissingColumnListImport() {

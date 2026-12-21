@@ -5,6 +5,8 @@ declare(strict_types = 1);
 namespace Drupal\Tests\mukurtu_import\Kernel;
 
 use Drupal\Core\Form\FormState;
+use Drupal\field\Entity\FieldConfig;
+use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\mukurtu_import\Form\ImportFieldDescriptionListForm;
 use Drupal\node\Entity\NodeType;
 use PHPUnit\Framework\Attributes\Group;
@@ -201,6 +203,43 @@ class ImportFieldDescriptionListFormTest extends MukurtuImportTestBase {
     $optional_options = $form['table_optional']['#options'];
     $this->assertArrayHasKey('roles', $optional_options);
     $this->assertStringContainsString('automatically receives the "Authenticated user" role', (string) $optional_options['roles']['description']);
+  }
+
+  /**
+   * A user list field whose options come from a callback renders (#3022).
+   *
+   * The notification preference fields mukurtu_notifications adds to user
+   * accounts are list_string fields with an allowed_values_function and an
+   * empty allowed_values setting. The format description read only the
+   * setting, so its '%value' placeholder was NULL, and rendering the table
+   * fatally errored in Html::escape(). Building the form alone doesn't
+   * trigger it, so this renders the whole form.
+   */
+  public function testUserListFieldWithAllowedValuesFunctionRenders(): void {
+    $this->enableModules(['mukurtu_import_list_test']);
+    FieldStorageConfig::create([
+      'field_name' => 'field_list_callback',
+      'entity_type' => 'user',
+      'type' => 'list_string',
+      'cardinality' => 1,
+      'settings' => [
+        'allowed_values' => [],
+        'allowed_values_function' => 'mukurtu_import_list_test_allowed_values',
+      ],
+    ])->save();
+    FieldConfig::create([
+      'field_name' => 'field_list_callback',
+      'entity_type' => 'user',
+      'bundle' => 'user',
+      'label' => 'List callback',
+    ])->save();
+
+    $form = $this->container->get('form_builder')
+      ->getForm(ImportFieldDescriptionListForm::class, 'user', 'user');
+    $html = (string) $this->container->get('renderer')->renderInIsolation($form);
+
+    $this->assertStringContainsString('List callback', $html);
+    $this->assertStringContainsString('immediate', $html);
   }
 
 }
