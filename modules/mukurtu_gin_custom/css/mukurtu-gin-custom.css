@@ -1400,9 +1400,8 @@ scrolled-off columns. */
    .admin-toolbar is added to the selector so this outranks Gin's rule
    (0,4,2 vs 0,3,2) regardless of stylesheet order. The related
    aria-toolbar-link__labelledby typo on the toolbar <ul>s (3 further
-   axe failures) is a Twig attribute, not reachable from CSS; that one is
-   carried as a composer patch of Gin's RTBC fix instead - see
-   patches/gin-aria-labelledby-toolbar-menus-3598613.patch. */
+   axe failures) was a Twig attribute, not reachable from CSS; Gin 5.0.17
+   fixed it. */
 html:not(.admin-toolbar-expanded) .admin-toolbar .toolbar-menu__item--level-1 > .toolbar-link span {
   display: inline;
   position: absolute !important;
