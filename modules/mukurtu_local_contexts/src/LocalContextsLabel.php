@@ -42,6 +42,7 @@ class LocalContextsLabel extends LocalContextsHubBase {
     $tResult = $tQuery->execute();
 
     $label = $result->fetchAssoc();
+    $this->valid = $label !== FALSE;
     $this->name = $label['name'] ?? '';
     $this->img_url = $label['img_url'] ?? NULL;
     $this->svg_url = $label['svg_url'] ?? NULL;
@@ -52,6 +53,16 @@ class LocalContextsLabel extends LocalContextsHubBase {
     $this->language = $label['language'] ?? NULL;
 
     $this->translations = $this->indexTranslations($tResult->fetchAll(\PDO::FETCH_ASSOC));
+  }
+
+  /**
+   * Whether the label exists on this site.
+   *
+   * @return bool
+   *   TRUE when its record was found.
+   */
+  public function isValid(): bool {
+    return (bool) $this->valid;
   }
 
 }
