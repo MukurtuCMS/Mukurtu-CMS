@@ -175,6 +175,10 @@ services:
           # A11Y_* environment variables are set on this Tugboat project,
           # so a preview without them behaves exactly as before. See #2241.
           sudo -E -u www-data ./vendor/bin/drush php:script $TUGBOAT_ROOT/scripts/tugboat/provision-a11y-accounts.php
+          # Mukurtu Mobile testing branch (milestone-14-all) only: turn on the
+          # installable site, which turns on mukurtu_api, and add test items.
+          sudo -E -u www-data ./vendor/bin/drush en -y mukurtu_pwa
+          sudo -E -u www-data ./vendor/bin/drush php:script $TUGBOAT_ROOT/modules/mukurtu_pwa/scripts/seed.php
       update:
         # Ensure settings.php is always present with the correct database
         # credentials, guarding against site-install rewrites or refresh-only
