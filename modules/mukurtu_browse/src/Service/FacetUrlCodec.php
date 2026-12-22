@@ -86,6 +86,13 @@ class FacetUrlCodec {
    */
   protected bool $accessDependent = FALSE;
 
+  /**
+   * The entity facets found so far, keyed by view ID.
+   *
+   * @var array[]
+   */
+  protected array $entityFacets = [];
+
   public function __construct(
     protected ConfigFactoryInterface $configFactory,
     protected EntityTypeManagerInterface $entityTypeManager,
@@ -125,6 +132,9 @@ class FacetUrlCodec {
    *   can't view, such as community-only communities.
    */
   public function getEntityFacets(string $view_id): array {
+    if (isset($this->entityFacets[$view_id])) {
+      return $this->entityFacets[$view_id];
+    }
     $facets = [];
     // The service is optional so that Kernel tests can enable this module
     // without mukurtu_search.
@@ -147,7 +157,7 @@ class FacetUrlCodec {
         $facets[$identifier] = $fields[$field_id] + ['access_check' => !$skip];
       }
     }
-    return $facets;
+    return $this->entityFacets[$view_id] = $facets;
   }
 
   /**
