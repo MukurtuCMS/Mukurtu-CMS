@@ -107,6 +107,10 @@ class OriginalDateField extends FieldItemBase {
     if ($day != '' && (intval($day) < 1 || intval($day) > 31)) {
       throw new InvalidArgumentException("Invalid day '{$day}'.");
     }
+    // Reject dates that do not exist, such as February 30.
+    if ($year != '' && $month != '' && $day != '' && !checkdate(intval($month), intval($day), intval($year))) {
+      throw new InvalidArgumentException((string) t("Invalid date '@date'.", ['@date' => "{$year}-{$month}-{$day}"]));
+    }
   }
 
   /**

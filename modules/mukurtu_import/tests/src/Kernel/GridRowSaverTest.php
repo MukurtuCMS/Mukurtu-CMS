@@ -193,6 +193,19 @@ class GridRowSaverTest extends MukurtuImportTestBase {
   }
 
   /**
+   * A date that does not exist is reported against its cell.
+   */
+  public function testImpossibleDateReported(): void {
+    $node = $this->item();
+    $before = $this->revisions($node);
+
+    $errors = (new GridRowSaver())->save($node, ['field_original_date' => '1700-02-30'], 'Grid log');
+
+    $this->assertSame(['field_original_date' => ["Invalid date '1700-02-30'."]], $errors);
+    $this->assertSame($before, $this->revisions($node));
+  }
+
+  /**
    * An unexpected error's message loses the server path core adds.
    */
   public function testServerPathRemoved(): void {
