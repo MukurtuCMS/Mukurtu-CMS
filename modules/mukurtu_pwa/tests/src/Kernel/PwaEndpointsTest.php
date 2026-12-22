@@ -24,6 +24,7 @@ class PwaEndpointsTest extends KernelTestBase {
    * {@inheritdoc}
    */
   protected static $modules = [
+    'consumers',
     'field',
     'file',
     'geofield',
@@ -36,8 +37,11 @@ class PwaEndpointsTest extends KernelTestBase {
     'mukurtu_core',
     'mukurtu_design',
     'mukurtu_pwa',
+    'options',
     'original_date',
+    'path_alias',
     'serialization',
+    'simple_oauth',
     'system',
     'user',
   ];
@@ -57,6 +61,7 @@ class PwaEndpointsTest extends KernelTestBase {
     parent::setUp();
     $this->installConfig(['system', 'mukurtu_pwa']);
     $this->installEntitySchema('user');
+    $this->installEntitySchema('consumer');
     $this->config('system.site')->set('name', 'Example Archive')->save();
     $this->config('mukurtu_design.settings')
       ->set('colors', ['brand_primary' => '#123456'])
