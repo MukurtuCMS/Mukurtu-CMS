@@ -34,7 +34,6 @@ class ImportFileSummaryMessageTest extends MukurtuImportTestBase {
     $form->setImportConfig($file->id(), $strategy);
 
     $ref = new \ReflectionMethod($form, 'getMappedFieldsMessage');
-    $ref->setAccessible(TRUE);
     return (string) $ref->invoke($form, $file->id());
   }
 

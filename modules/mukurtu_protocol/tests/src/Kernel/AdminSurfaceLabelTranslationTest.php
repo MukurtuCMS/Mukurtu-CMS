@@ -58,7 +58,6 @@ class AdminSurfaceLabelTranslationTest extends ProtocolAwareEntityTestBase {
 
     $languageManager = \Drupal::languageManager();
     $property = new \ReflectionProperty($languageManager, 'negotiatedLanguages');
-    $property->setAccessible(TRUE);
     $property->setValue($languageManager, [LanguageInterface::TYPE_CONTENT => new Language(['id' => 'es'])]);
   }
 
@@ -79,7 +78,6 @@ class AdminSurfaceLabelTranslationTest extends ProtocolAwareEntityTestBase {
 
     $form = AddMemberToCommunityForm::create(\Drupal::getContainer());
     $method = new \ReflectionMethod($form, 'getProtocolsForCommunity');
-    $method->setAccessible(TRUE);
     $rows = $method->invoke($form, $this->community, $user);
 
     $row = reset($rows);
@@ -93,7 +91,6 @@ class AdminSurfaceLabelTranslationTest extends ProtocolAwareEntityTestBase {
     $form = AddUserToCommunityForm::create(\Drupal::getContainer());
 
     $availableMethod = new \ReflectionMethod($form, 'getAvailableCommunities');
-    $availableMethod->setAccessible(TRUE);
     // Grant the current user (used internally via $this->currentUser()) an
     // admin role so the admin branch (loads and translates all communities)
     // is the one under test.
@@ -102,7 +99,6 @@ class AdminSurfaceLabelTranslationTest extends ProtocolAwareEntityTestBase {
     $this->assertEquals('Comunidad Abierta', reset($communities)->getName());
 
     $protocolsMethod = new \ReflectionMethod($form, 'getProtocolsForCommunities');
-    $protocolsMethod->setAccessible(TRUE);
     $rows = $protocolsMethod->invoke($form, [$this->community->id()], $user);
     $row = reset($rows);
     $this->assertEquals('Comunidad Abierta', $row['community_name']);
