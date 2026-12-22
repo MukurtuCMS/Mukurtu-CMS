@@ -1,4 +1,5 @@
 diff --git a/templates/navigation/fix-toolbar-js-error.html.twig b/templates/navigation/fix-toolbar-js-error.html.twig
+index b5b82a5..26f3741 100644
 --- a/templates/navigation/fix-toolbar-js-error.html.twig
 +++ b/templates/navigation/fix-toolbar-js-error.html.twig
 @@ -1,5 +1,5 @@
@@ -9,18 +10,20 @@ diff --git a/templates/navigation/fix-toolbar-js-error.html.twig b/templates/nav
      <div class="toolbar-tab--toolbar-item-shortcuts" hidden>
        <a id="toolbar-item-shortcuts" class="toolbar-item" data-toolbar-tray="toolbar-item-shortcuts-tray" hidden></a>
 diff --git a/templates/navigation/menu-region--middle.html.twig b/templates/navigation/menu-region--middle.html.twig
+index 08a1f23..0dec973 100644
 --- a/templates/navigation/menu-region--middle.html.twig
 +++ b/templates/navigation/menu-region--middle.html.twig
-@@ -10,7 +10,7 @@
- {% macro menu_items(items, attributes) %}
-   {% for key, item in items %}
-     {% set item_class = 'toolbar-link--' ~ item.class|clean_class %}
+@@ -23,7 +23,7 @@
+         'toolbar-link--' ~ item.class|clean_class,
+       ]}) %}
+     {% endif %}
 -    <li id="{{ item_id }}" class="{{ item.below ? 'toolbar-menu__item--has-dropdown' }} toolbar-menu__item toolbar-menu__item--level-1" data-url="{{ item.url }}">
 +    <li class="{{ item.below ? 'toolbar-menu__item--has-dropdown' }} toolbar-menu__item toolbar-menu__item--level-1" data-url="{{ item.url }}">
        {% if item.below is empty %}
          {% if item.url %}
-           <a href="{{ item.url }}" class="toolbar-link toolbar-link--has-icon {{ item_class }}">
+           <a href="{{ item.url }}" class="{{ item_class_attribute.class }}">
 diff --git a/templates/navigation/navigation--gin.html.twig b/templates/navigation/navigation--gin.html.twig
+index 89218b5..ab3904b 100644
 --- a/templates/navigation/navigation--gin.html.twig
 +++ b/templates/navigation/navigation--gin.html.twig
 @@ -10,7 +10,7 @@
@@ -33,6 +36,7 @@ diff --git a/templates/navigation/navigation--gin.html.twig b/templates/navigati
              {% if icon_path %}
                <a class="toolbar-link" href="{{ path('<front>') }}">
 diff --git a/templates/navigation/toolbar--gin--secondary.html.twig b/templates/navigation/toolbar--gin--secondary.html.twig
+index ebfe61f..593b67e 100644
 --- a/templates/navigation/toolbar--gin--secondary.html.twig
 +++ b/templates/navigation/toolbar--gin--secondary.html.twig
 @@ -65,6 +65,8 @@
@@ -53,6 +57,7 @@ diff --git a/templates/navigation/toolbar--gin--secondary.html.twig b/templates/
        {% endif %}
      {% endfor %}
 diff --git a/templates/views/views-view-table.html.twig b/templates/views/views-view-table.html.twig
+index 7669c16..43f7f9b 100644
 --- a/templates/views/views-view-table.html.twig
 +++ b/templates/views/views-view-table.html.twig
 @@ -56,7 +56,9 @@
@@ -67,6 +72,7 @@ diff --git a/templates/views/views-view-table.html.twig b/templates/views/views-
              <input
                type="checkbox"
 diff --git a/templates/dataset/table.html.twig b/templates/dataset/table.html.twig
+index 6ab31be..e8f05aa 100644
 --- a/templates/dataset/table.html.twig
 +++ b/templates/dataset/table.html.twig
 @@ -42,7 +42,7 @@
