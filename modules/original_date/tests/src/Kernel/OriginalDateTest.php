@@ -8,6 +8,7 @@ use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\KernelTests\KernelTestBase;
 use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class OriginalDateTest extends KernelTestBase {
   /**
@@ -213,6 +214,41 @@ class OriginalDateTest extends KernelTestBase {
     $this->expectExceptionMessage("Invalid day '60'.");
     $this->expectException(InvalidArgumentException::class);
     $this->node->set('field_original_date', '1999-12-60');
+  }
+
+  /**
+   * Test that dates that do not exist are rejected.
+   */
+  #[DataProvider('impossibleDateProvider')]
+  public function testImpossibleDate(string $value, string $message) {
+    $this->expectException(InvalidArgumentException::class);
+    $this->expectExceptionMessage($message);
+    $this->node->set('field_original_date', $value);
+  }
+
+  /**
+   * Data provider for testImpossibleDate().
+   */
+  public static function impossibleDateProvider(): array {
+    return [
+      'February 30' => ['1700-02-30', "Invalid date '1700-02-30'."],
+      'April 31, slash delimited' => ['1999/4/31', "Invalid date '1999-4-31'."],
+      'February 29 in a non-leap century' => ['1900-02-29', "Invalid date '1900-02-29'."],
+    ];
+  }
+
+  /**
+   * Test that a real leap day is accepted.
+   */
+  public function testLeapDay() {
+    $this->node->set('field_original_date', '2000-02-29');
+
+    $originalDate = $this->node->get('field_original_date')->getValue();
+    $this->assertEquals('2000-02-29', $originalDate[0]['date']);
+    $this->assertEquals('2000', $originalDate[0]['year']);
+    $this->assertEquals('2', $originalDate[0]['month']);
+    $this->assertEquals('29', $originalDate[0]['day']);
+    $this->assertEquals(strtotime('2000-02-29'), $originalDate[0]['timestamp']);
   }
 
   /**
