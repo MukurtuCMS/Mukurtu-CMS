@@ -271,8 +271,30 @@ class MukurtuCmsV3DigitalHeritageMapAndDateTest extends MukurtuCmsV3UsersMigrati
     $real->save();
     // Load the items, so the update must clear them from the entity cache.
     Node::loadMultiple();
+    // Record what the update queues for search indexing.
+    $tracking = new class() {
+
+      /**
+       * Each queued item's Map Points, keyed by node ID.
+       *
+       * @var array
+       */
+      public array $tracked = [];
+
+      /**
+       * Records a queued item.
+       */
+      public function trackEntityChange(Node $node): void {
+        $this->tracked[$node->id()] = $node->get('field_coverage')->value;
+      }
+
+    };
+    $this->container->set('search_api.entity_datasource.tracking_manager', $tracking);
 
     $this->assertSame('Removed empty map points from 2 items that had no location in Mukurtu 3.', mukurtu_migrate_update_40220());
+
+    // Both items are queued, as they are now: without the empty point.
+    $this->assertSame([$empty->id() => NULL, $no_latitude->id() => NULL], $tracking->tracked);
 
     $this->assertTrue(Node::load($empty->id())->get('field_coverage')->isEmpty());
     $this->assertTrue(Node::load($no_latitude->id())->get('field_coverage')->isEmpty());

@@ -736,5 +736,16 @@ function mukurtu_migrate_update_40220(): ?string {
   $nids = array_keys($nids);
   $node_storage->resetCache($nids);
   Cache::invalidateTags(array_map(fn($nid) => 'node:' . $nid, $nids));
+  // The browse map reads Map Points from the search index, so queue the
+  // items for indexing again, through Search API's own tracking.
+  if (\Drupal::hasService('search_api.entity_datasource.tracking_manager')) {
+    $tracking = \Drupal::service('search_api.entity_datasource.tracking_manager');
+    foreach (array_chunk($nids, 50) as $chunk) {
+      foreach ($node_storage->loadMultiple($chunk) as $node) {
+        $tracking->trackEntityChange($node);
+      }
+      $node_storage->resetCache($chunk);
+    }
+  }
   return (string) \Drupal::translation()->formatPlural(count($nids), 'Removed an empty map point from 1 item that had no location in Mukurtu 3.', 'Removed empty map points from @count items that had no location in Mukurtu 3.');
 }
