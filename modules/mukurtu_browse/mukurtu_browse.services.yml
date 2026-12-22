@@ -10,13 +10,17 @@ services:
     tags:
       - { name: event_subscriber }
 
+  mukurtu_browse.facet_url_codec:
+    class: Drupal\mukurtu_browse\Service\FacetUrlCodec
+    arguments: ['@config.factory', '@entity_type.manager', '@entity.repository', '@language_manager', '@?mukurtu_search.nested_term_facets']
+
   mukurtu_browse.browse_link_builder:
     class: Drupal\mukurtu_browse\Service\BrowseLinkBuilder
-    arguments: ['@config.factory', '@entity_type.manager']
+    arguments: ['@config.factory', '@entity_type.manager', '@mukurtu_browse.facet_url_codec']
 
   mukurtu_browse.term_facet_name_redirect:
     class: Drupal\mukurtu_browse\EventSubscriber\TermFacetNameRedirectSubscriber
-    arguments: ['@config.factory', '@entity_type.manager', '@?mukurtu_search.nested_term_facets']
+    arguments: ['@entity_type.manager', '@mukurtu_browse.facet_url_codec']
     tags:
       - { name: event_subscriber }
   mukurtu_browse.header_suggestion_builder:
