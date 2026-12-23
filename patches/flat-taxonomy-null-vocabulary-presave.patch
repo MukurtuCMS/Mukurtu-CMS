@@ -1,14 +1,14 @@
-diff --git a/flat_taxonomy.module b/flat_taxonomy.module
-index 1e17e5b..ce273b5 100644
---- a/flat_taxonomy.module
-+++ b/flat_taxonomy.module
-@@ -98,6 +98,9 @@ function flat_taxonomy_taxonomy_term_presave(Term $term): void {
-   // edit form as the parent field is hidden but it may occur via a
-   // programmatical save (migration, services, ...).
-   $vocabulary = Vocabulary::load($term->bundle());
-+  if (!$vocabulary) {
-+    return;
-+  }
+diff --git a/src/Hook/FlatTaxonomyTermHooks.php b/src/Hook/FlatTaxonomyTermHooks.php
+index b5f6b49..dcb6c5d 100644
+--- a/src/Hook/FlatTaxonomyTermHooks.php
++++ b/src/Hook/FlatTaxonomyTermHooks.php
+@@ -40,6 +40,9 @@ final class FlatTaxonomyTermHooks {
+     // edit form as the parent field is hidden but it may occur via a
+     // programmatic save (migration, services, ...).
+     $vocabulary = $this->entityTypeManager->getStorage('taxonomy_vocabulary')->load($term->bundle());
++    if (!$vocabulary) {
++      return;
++    }
  
-   if (
-     $vocabulary->getThirdPartySetting('flat_taxonomy', 'flat') == FlatConstants::FLAT_TAXONOMY_FLAT
+     if (
+       $vocabulary->getThirdPartySetting('flat_taxonomy', 'flat') == FlatConstants::FLAT_TAXONOMY_FLAT
