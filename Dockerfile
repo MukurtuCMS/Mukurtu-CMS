@@ -19,7 +19,7 @@
 # (so Composer resolves against the real platform instead of ignoring it) and
 # by `runtime`, so the extensions are compiled once.
 # ---------------------------------------------------------------------------
-FROM php:8.4.28-fpm-alpine3.24@sha256:c0e41e0c856bf97b2e749f40a804031ce938d0d496c4c7d91ad416d993172826 AS php-base
+FROM php:8.4.29-fpm-alpine3.24@sha256:b17790ec7569d9df9ce72528112213ddb2fb2ee7710b09d5b766e6e1a26fd1eb AS php-base
 
 # Alpine's security updates first: the official PHP image is rebuilt only now and
 # then, so its packages (OpenSSL, curl, musl, ...) can lag fixes Alpine has already
