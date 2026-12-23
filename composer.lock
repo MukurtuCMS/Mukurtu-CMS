@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "12ad41634cc840cdd5fefdefac1a6b20",
+    "content-hash": "f3dc1590f840bec303934acb39a94c63",
     "packages": [
         {
             "name": "altcha-org/altcha",
@@ -3127,26 +3127,26 @@
         },
         {
             "name": "drupal/flat_taxonomy",
-            "version": "2.0.3",
+            "version": "2.1.0",
             "source": {
                 "type": "git",
                 "url": "https://git.drupalcode.org/project/flat_taxonomy.git",
-                "reference": "2.0.3"
+                "reference": "2.1.0"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://ftp.drupal.org/files/projects/flat_taxonomy-2.0.3.zip",
-                "reference": "2.0.3",
-                "shasum": "7967d70257144bd0b958875e802d19c91ee7e887"
+                "url": "https://ftp.drupal.org/files/projects/flat_taxonomy-2.1.0.zip",
+                "reference": "2.1.0",
+                "shasum": "84b8545176124d7332d01ef53a14b2ca6881172e"
             },
             "require": {
-                "drupal/core": "^8 || ^9 || ^10 || ^11"
+                "drupal/core": "^11.3 || ^12"
             },
             "type": "drupal-module",
             "extra": {
                 "drupal": {
-                    "version": "2.0.3",
-                    "datestamp": "1794307679",
+                    "version": "2.1.0",
+                    "datestamp": "1797590049",
                     "security-coverage": {
                         "status": "covered",
                         "message": "Covered by Drupal's security advisory policy"
@@ -3168,7 +3168,11 @@
                 }
             ],
             "description": "Provide a new option in vocabulary creation/edition form to enforce it to be flat.",
-            "homepage": "https://www.drupal.org/project/flat_taxonomy",
+            "homepage": "https://classic.drupal.org/project/flat_taxonomy",
+            "keywords": [
+                "Actively maintained",
+                "Site structure"
+            ],
             "support": {
                 "source": "https://git.drupalcode.org/project/flat_taxonomy"
             }
