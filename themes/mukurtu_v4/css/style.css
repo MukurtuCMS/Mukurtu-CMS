@@ -2155,6 +2155,7 @@ a .mukurtu-content-warnings__actions {
   -webkit-box-flex: 1;
       -ms-flex: 1;
           flex: 1;
+  overflow-wrap: break-word;
 }
 .field--name-field-featured-content h3 .featured-item__title-link,
 .field--name-field-all-related-content .field__items h3 .featured-item__title-link,

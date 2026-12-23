@@ -9,6 +9,8 @@ import path = require('path');
  * `minmax(auto, 1fr)` and so can't shrink below its content's min-content
  * width. A broken image shows its alt text instead, and migrated images
  * often use the file name as alt text, a single word too wide for a phone.
+ * A card title that is one long word, such as a file name or a URL, spilled
+ * out of its card the same way.
  *
  * Tests against the real compiled theme CSS with a static fixture that
  * mirrors mukurtu-related-content-grouped.html.twig inside a Digital
@@ -46,25 +48,24 @@ const card = (title: string, img: string) => `
     </article>
   </div>`;
 
-const html = (img: string) => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Related content fixture</title><style>${THEME_CSS}</style></head><body>
+const html = (img: string, titles = ['Copy of Petition of Captain Tom and Other Indians to the Massachusetts General Court', 'Letter']) => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Related content fixture</title><style>${THEME_CSS}</style></head><body>
   <div class="layout-container"><main role="main">
     <article><div class="full-node"><div class="full-node__grid">
       <div class="full-node__main"><div class="full-node__content"><div><div class="related-content">
         <div class="field--name-field-all-related-content"><div class="field__items">
-          ${card('Copy of Petition of Captain Tom and Other Indians to the Massachusetts General Court', img)}
-          ${card('Letter', img)}
+          ${titles.map((t) => card(t, img)).join('')}
         </div></div>
       </div></div></div></div>
     </div></div></article>
   </main></div>
 </body></html>`;
 
-async function open(p: Page, img: string, width: number): Promise<void> {
+async function open(p: Page, img: string, width: number, titles?: string[]): Promise<void> {
   await p.setViewportSize({ width, height: 800 });
   await p.route('https://layout.test/broken.jpg', (route) => route.fulfill({ status: 404, body: '' }));
   // Never answered, so the image stays loading.
   await p.route('https://layout.test/pending.jpg', () => {});
-  await p.route('https://layout.test/', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: html(img) }));
+  await p.route('https://layout.test/', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: html(img, titles) }));
   await p.goto('https://layout.test/', { waitUntil: 'domcontentloaded' });
   await p.locator('.field--name-field-all-related-content img').first().scrollIntoViewIfNeeded();
   await p.waitForTimeout(200);
@@ -89,3 +90,41 @@ for (const [state, img] of Object.entries(IMG)) {
     });
   }
 }
+
+// Titles that are one long word, as migrated content often has.
+const LONG_TITLES = [
+  'Copy_of_Petition_of_Captain_Tom_and_Other_Indians_Massachusetts.jpg',
+  'https://www.example.org/reviews/showrev.php?id=1234567890123456789012345678901234567890',
+  'Letter',
+  'Deed',
+];
+
+for (const width of [320, 1280]) {
+  test(`A Related Content card title that is one long word stays in its card at ${width}px`, async ({ page }) => {
+    await open(page, IMG.loaded, width, LONG_TITLES);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), 'the page does not scroll sideways').toBeLessThanOrEqual(width);
+    for (const item of await page.locator('.field__items > .field__item').all()) {
+      const card = (await item.boundingBox())!;
+      const title = (await item.locator('.featured-item__title-link').evaluate((el) => {
+        const rects = [...el.getClientRects()];
+        return { left: Math.min(...rects.map((r) => r.left)), right: Math.max(...rects.map((r) => r.right)) };
+      }));
+      expect(title.right, 'the title ends inside its card').toBeLessThanOrEqual(card.x + card.width + 0.5);
+      expect(title.left, 'the title starts inside its card').toBeGreaterThanOrEqual(card.x - 0.5);
+    }
+  });
+}
+
+test('Ordinary card titles still break only between words', async ({ page }) => {
+  await open(page, IMG.loaded, 1280, ['Petition of the Mashpee Proprietors', 'Letter', 'Deed', 'Map']);
+  const word = await page.locator('.featured-item__title-link').first().evaluate((el) => {
+    // "Proprietors" is the longest word; it must stay on one line.
+    const text = el.firstChild as Text;
+    const start = text.data.indexOf('Proprietors');
+    const range = document.createRange();
+    range.setStart(text, start);
+    range.setEnd(text, start + 'Proprietors'.length);
+    return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+  });
+  expect(word, '"Proprietors" stays on one line').toBe(1);
+});
