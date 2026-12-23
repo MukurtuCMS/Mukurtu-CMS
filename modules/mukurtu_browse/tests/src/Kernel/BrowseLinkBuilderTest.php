@@ -81,11 +81,12 @@ class BrowseLinkBuilderTest extends KernelTestBase {
     $this->setBackend('db');
     $url = $this->builder->getCommunityBrowseUrl('California City');
     $this->assertStringContainsString('/browse', $url->toString());
-    // The exposed filter renders as a Checkboxes element, whose
-    // valueCallback() reads the raw input's *keys* as the selected values -
-    // so the query parameter must map the value to itself, not just wrap it
-    // in an indexed array (which would select the literal key "0" instead).
-    $this->assertSame(['California City' => 'California City'], $this->getQuery($url)['community_title'] ?? NULL);
+    // Links use the readable key (#659). This test has no browse view, so the
+    // builder can't tell which facets hold entities and passes values as
+    // they are; FacetUrlCodecTest covers names and IDs.
+    $query = $this->getQuery($url);
+    $this->assertSame('California City', $query['community'] ?? NULL);
+    $this->assertArrayNotHasKey('community_title', $query);
   }
 
   public function testCommunityUrlOnSolrBackend(): void {
@@ -111,7 +112,7 @@ class BrowseLinkBuilderTest extends KernelTestBase {
   public function testCommunityEntityUrlOnDbBackend(): void {
     $this->setBackend('db');
     $url = $this->builder->getCommunityBrowseUrl($this->community(7, '𐓏𐓘𐓻𐓘𐓻𐓟 𐒻𐓟 / Osage Nation'));
-    $this->assertSame(['7' => '7'], $this->getQuery($url)['community_title'] ?? NULL);
+    $this->assertSame('7', $this->getQuery($url)['community'] ?? NULL);
   }
 
   /**
@@ -140,7 +141,7 @@ class BrowseLinkBuilderTest extends KernelTestBase {
     $this->setBackend('db');
     $url = $this->builder->getCategoryBrowseUrl($this->category(12, 'Places'));
     $this->assertStringContainsString('/digital-heritage', $url->toString());
-    $this->assertSame(['12' => '12'], $this->getQuery($url)['category'] ?? NULL);
+    $this->assertSame('12', $this->getQuery($url)['category'] ?? NULL);
   }
 
   /**
@@ -149,7 +150,7 @@ class BrowseLinkBuilderTest extends KernelTestBase {
   public function testCategoryUrlFromName(): void {
     $this->setBackend('db');
     $url = $this->builder->getCategoryBrowseUrl('Places');
-    $this->assertSame(['Places' => 'Places'], $this->getQuery($url)['category'] ?? NULL);
+    $this->assertSame('Places', $this->getQuery($url)['category'] ?? NULL);
   }
 
   public function testCategoryUrlOnSolrBackend(): void {
@@ -163,7 +164,7 @@ class BrowseLinkBuilderTest extends KernelTestBase {
     $this->setBackend('db');
     $url = $this->builder->getProtocolBrowseUrl('12');
     $this->assertStringContainsString('/browse', $url->toString());
-    $this->assertSame(['12' => '12'], $this->getQuery($url)['cultural_protocols'] ?? NULL);
+    $this->assertSame('12', $this->getQuery($url)['protocol'] ?? NULL);
   }
 
   /**
@@ -198,7 +199,7 @@ class BrowseLinkBuilderTest extends KernelTestBase {
     $url = $this->builder->getTypeBrowseUrl('dictionary_word', 'buffalo & bison');
     $this->assertStringContainsString('/browse', $url->toString());
     $query = $this->getQuery($url);
-    $this->assertSame(['dictionary_word' => 'dictionary_word'], $query['type'] ?? NULL);
+    $this->assertSame('dictionary_word', $query['type'] ?? NULL);
     $this->assertSame('buffalo & bison', $query['search_api_fulltext'] ?? NULL);
   }
 

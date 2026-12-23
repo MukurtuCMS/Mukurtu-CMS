@@ -4,41 +4,51 @@ declare(strict_types=1);
 
 namespace Drupal\mukurtu_browse\EventSubscriber;
 
-use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
-use Drupal\Core\TypedData\TranslatableInterface;
 use Drupal\Core\Routing\LocalRedirectResponse;
+use Drupal\Core\TypedData\TranslatableInterface;
 use Drupal\Core\Url;
-use Drupal\mukurtu_search\NestedTermFacets;
+use Drupal\mukurtu_browse\Service\FacetUrlCodec;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
 
 /**
- * Redirects browse links that filter by a name to the entity's ID.
+ * Keeps facet URLs on the browse and dictionary pages readable.
  *
- * Facets on the browse and dictionary pages used names, so older bookmarks
- * and links carry them, for example ?category[Arts]=Arts. The term facets
- * now use term IDs (#2522), and the Community, Collections and Word Lists
- * facets use entity IDs, since transliteration turned names in scripts such
- * as Osage into "?". A name that matches exactly one entity the facet can
- * hold is swapped for its ID; anything else is left alone.
+ * The facet checkboxes submit ?community_title[448]=448&category[68]=68.
+ * This redirects that, and every other form of a facet link, to the readable
+ * form, for example ?community=nne-tribe-448&category=plants-68 (#659). It
+ * also redirects a readable link whose name is out of date, such as after a
+ * rename. A readable request is passed to the view as exposed input.
+ *
+ * Facets on these pages used names, so older bookmarks and links carry them,
+ * for example ?category[Arts]=Arts. The term facets now use term IDs (#2522),
+ * and the Community, Collections and Word Lists facets use entity IDs, since
+ * transliteration turned names in scripts such as Osage into "?". A name
+ * that matches exactly one entity the facet can hold is swapped for its ID;
+ * anything else is left alone.
+ *
+ * @see \Drupal\mukurtu_browse\Service\FacetUrlCodec
+ * @see \Drupal\mukurtu_browse\Hook\FacetUrlHooks::viewsPreView()
  */
 class TermFacetNameRedirectSubscriber implements EventSubscriberInterface {
 
   /**
    * The database search view behind each browse page, keyed by route name.
    */
-  const PAGES = [
-    'mukurtu_browse.browse_page' => 'mukurtu_browse',
-    'mukurtu_browse.browse_digital_heritage_page' => 'mukurtu_digital_heritage_browse',
-    'mukurtu_dictionary.dictionary_page' => 'mukurtu_dictionary',
-  ];
+  const PAGES = FacetUrlCodec::PAGES;
+
+  /**
+   * The request attribute that carries a readable request's exposed input.
+   *
+   * An array with 'view', the view ID, and 'input', its exposed input.
+   */
+  const INPUT_ATTRIBUTE = '_mukurtu_facet_input';
 
   public function __construct(
-    protected ConfigFactoryInterface $configFactory,
     protected EntityTypeManagerInterface $entityTypeManager,
-    protected ?NestedTermFacets $nestedTermFacets = NULL,
+    protected FacetUrlCodec $codec,
   ) {}
 
   /**
@@ -51,83 +61,90 @@ class TermFacetNameRedirectSubscriber implements EventSubscriberInterface {
   }
 
   /**
-   * Redirects to the same page with term names swapped for term IDs.
+   * Redirects facet links to their readable form, or reads a readable one.
    */
   public function redirectTermNames(RequestEvent $event): void {
     $request = $event->getRequest();
     $route_name = (string) $request->attributes->get('_route');
-    // The service is optional so that Kernel tests can enable this module
-    // without mukurtu_search.
-    if (!$this->nestedTermFacets || !$event->isMainRequest() || !isset(self::PAGES[$route_name]) || !$request->query->count()) {
+    if (!$event->isMainRequest() || !$request->query->count()) {
       return;
     }
-    if (($this->configFactory->get('mukurtu_search.settings')->get('backend') ?? 'db') !== 'db') {
+    $view_id = $this->codec->getViewForRoute($route_name);
+    if ($view_id === NULL) {
       return;
     }
 
     $query = $request->query->all();
-    $changed = FALSE;
+    [$input, $cache_tags] = $this->swapNamesForIds($view_id, $this->codec->toExposedInput($view_id, $query));
+    $readable = $this->codec->toReadableQuery($view_id, $input);
+
+    if (!$this->sameQuery($readable, $query)) {
+      foreach ($this->codec->getEntityFacets($view_id) as $identifier => $target) {
+        if (isset($input[$identifier])) {
+          // Renaming or deleting an entity changes the readable form.
+          $cache_tags[] = $target['entity_type'] . '_list';
+        }
+      }
+      $url = Url::fromRoute($route_name, $request->attributes->get('_raw_variables')?->all() ?? [], ['query' => $readable]);
+      // Commas separate values and are allowed in a query string, so keep
+      // them readable rather than as %2C.
+      $response = new LocalRedirectResponse(str_replace('%2C', ',', $url->toString()), 301);
+      // The redirect is only right for this query string. Without this, the
+      // Dynamic Page Cache would serve it for every query on the page.
+      $cacheability = $response->getCacheableMetadata()
+        ->addCacheContexts(['url.query_args'])
+        ->addCacheTags(array_values(array_unique($cache_tags)));
+      // The name of an entity the facet only lists to people who can view it
+      // must not reach anyone else through a cached redirect.
+      if ($this->codec->lastQueryWasAccessDependent()) {
+        $cacheability->setCacheMaxAge(0);
+      }
+      $event->setResponse($response);
+      return;
+    }
+
+    if (!$this->sameQuery($input, $query)) {
+      $request->attributes->set(self::INPUT_ATTRIBUTE, ['view' => $view_id, 'input' => $input]);
+    }
+  }
+
+  /**
+   * Whether two queries hold the same values, in any order.
+   */
+  protected function sameQuery(array $a, array $b): bool {
+    $normalize = static function (array $query) use (&$normalize): array {
+      ksort($query);
+      return array_map(static fn ($value) => is_array($value) ? $normalize($value) : (string) $value, $query);
+    };
+    return $normalize($a) === $normalize($b);
+  }
+
+  /**
+   * Swaps names in exposed input for the IDs of the entities they name.
+   *
+   * @return array
+   *   The exposed input, and the cache tags of the entity types looked up.
+   */
+  protected function swapNamesForIds(string $view_id, array $input): array {
     $cache_tags = [];
-    foreach ($this->getEntityFacets(self::PAGES[$route_name]) as $identifier => $target) {
-      if (!isset($query[$identifier]) || !is_array($query[$identifier])) {
+    foreach ($this->codec->getEntityFacets($view_id) as $identifier => $target) {
+      if (!isset($input[$identifier]) || !is_array($input[$identifier])) {
         continue;
       }
       $values = [];
-      foreach ($query[$identifier] as $key => $value) {
+      foreach ($input[$identifier] as $key => $value) {
         $id = ctype_digit((string) $key) ? NULL : $this->findEntity($target['entity_type'], $target['bundles'], (string) $key, $target['access_check']);
         if ($id === NULL) {
           $values[$key] = $value;
           continue;
         }
         $values[$id] = $id;
-        $changed = TRUE;
         // Renaming or deleting an entity changes where the name points.
         $cache_tags[] = $target['entity_type'] . '_list';
       }
-      $query[$identifier] = $values;
+      $input[$identifier] = $values;
     }
-
-    if ($changed) {
-      $url = Url::fromRoute($route_name, $request->attributes->get('_raw_variables')?->all() ?? [], ['query' => $query]);
-      $response = new LocalRedirectResponse($url->toString(), 301);
-      // The redirect is only right for this query string. Without this, the
-      // Dynamic Page Cache would serve it for every query on the page.
-      $response->getCacheableMetadata()
-        ->addCacheContexts(['url.query_args'])
-        ->addCacheTags(array_values(array_unique($cache_tags)));
-      $event->setResponse($response);
-    }
-  }
-
-  /**
-   * Gets a view's facet filters on entity IDs.
-   *
-   * @return array
-   *   What each facet can hold, keyed by the facet's URL identifier. See
-   *   \Drupal\mukurtu_search\NestedTermFacets::entityIdFieldTargets(). Also
-   *   'access_check': FALSE if the facet lists labels of entities the viewer
-   *   can't view, such as community-only communities.
-   */
-  protected function getEntityFacets(string $view_id): array {
-    $facets = [];
-    $filters = $this->configFactory->get("views.view.$view_id")->get('display.default.display_options.filters') ?? [];
-    foreach ($filters as $filter) {
-      if (($filter['plugin_id'] ?? NULL) !== 'facets_filter' || !str_starts_with((string) ($filter['table'] ?? ''), 'search_api_index_')) {
-        continue;
-      }
-      $index = $this->entityTypeManager->getStorage('search_api_index')->load(substr($filter['table'], strlen('search_api_index_')));
-      if (!$index) {
-        continue;
-      }
-      $fields = $this->nestedTermFacets->entityIdFieldTargets($index);
-      $field_id = substr((string) ($filter['field'] ?? ''), strlen('facets_'));
-      $identifier = $filter['expose']['identifier'] ?? NULL;
-      if ($identifier && isset($fields[$field_id])) {
-        $skip = !empty($filter['facet']['processor_configs']['translate_entity']['settings']['skip_access_check']);
-        $facets[$identifier] = $fields[$field_id] + ['access_check' => !$skip];
-      }
-    }
-    return $facets;
+    return [$input, $cache_tags];
   }
 
   /**

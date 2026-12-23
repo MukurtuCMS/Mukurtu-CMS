@@ -21,6 +21,7 @@ class BrowseLinkBuilder {
   public function __construct(
     protected ConfigFactoryInterface $configFactory,
     protected EntityTypeManagerInterface $entityTypeManager,
+    protected ?FacetUrlCodec $facetUrlCodec = NULL,
   ) {}
 
   /**
@@ -126,7 +127,9 @@ class BrowseLinkBuilder {
    * (`identifier[value]=value`), matching what a browser submits when a
    * checkbox is actually checked. A bare scalar crashes form rendering
    * entirely, and a plain indexed array (`identifier[0]=value`) is silently
-   * read as if the literal key "0" were selected. On the Solr
+   * read as if the literal key "0" were selected. The link then uses the
+   * readable form of that input, such as `?community=name-448`, which the
+   * page turns back into it (see FacetUrlCodec). On the Solr
    * backend, filters are real Facets config entities read from the
    * `f[]=<url_alias>:<value>` query scheme; the facet's real url_alias is
    * looked up dynamically so this keeps working if a facet is reconfigured.
@@ -160,9 +163,14 @@ class BrowseLinkBuilder {
       return Url::fromRoute($routeName);
     }
 
-    return Url::fromRoute($routeName, [], [
-      'query' => [$dbIdentifier => [$rawValue => $rawValue]],
-    ]);
+    $query = [$dbIdentifier => [$rawValue => $rawValue]];
+    // Link straight to the readable form, for example ?community=name-448,
+    // rather than through a redirect (#659).
+    $view_id = $this->facetUrlCodec?->getViewForRoute($routeName);
+    if ($view_id !== NULL) {
+      $query = $this->facetUrlCodec->toReadableQuery($view_id, $query);
+    }
+    return Url::fromRoute($routeName, [], ['query' => $query]);
   }
 
 }
