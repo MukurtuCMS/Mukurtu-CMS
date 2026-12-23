@@ -5,6 +5,64 @@ a tagged release; see the
 [releases page](https://github.com/MukurtuCMS/Mukurtu-CMS/releases) for the tags
 themselves.
 
+## 4.0.14
+
+A security and maintenance release. It fixes a denial of service advisory in
+spreadsheet import, lets paragraph sheets add paragraphs to existing items, and
+fixes Mukurtu 3 migration, import, and design settings bugs.
+
+Security:
+
+- OpenSpout 5.16.2 fixes GHSA-84qc-g7hh-cwgg, a high severity advisory: a
+  small, crafted XLSX or ODS file uploaded for import could use up the server's
+  memory. Mukurtu now requires it.
+- Twig 3.32.1 fixes four security advisories.
+
+Behavior changes:
+
+- A paragraph sheet can add paragraphs to an existing item. Fill in Parent ID
+  (an ID or UUID) and Parent type (`node` or `paragraph`), and the paragraph is
+  added after the item's other paragraphs. In 4.0.13, imports ignored these
+  columns.
+- An original date that doesn't exist, such as `1700-02-30`, now fails with
+  "Invalid date" when it's set by a CSV import or from code. Before, it saved
+  and sorted as a later date.
+- Import row errors can now be translated.
+- Gin 5.0.18 now places the "Save as" state select in the header of content
+  forms itself. It looks the same as before.
+
+The Mukurtu 3 migration is faster, because it no longer indexes each item for
+search or sends notifications as it goes. It now migrates people's birth and
+death dates and dictionary word recordings, and it migrates Person items on
+sites that have a related-person paragraph attached to nothing. It no longer
+overwrites the install homepage with the Mukurtu 3 item that has the same ID.
+On sites that are already migrated, `drush mukurtu:repair-migrated-recordings`
+lists dictionary words whose recordings point at the wrong media, and
+`--apply` fixes them.
+
+This release also fixes several bugs. A saved custom palette reaches visitors
+right away, instead of after browser and CDN caches expire. The user import
+format page no longer crashes, and imports convert notification preference
+labels such as "Daily". On sites that store files on S3, the visitor location
+database is kept on local storage, and the status report no longer warns about
+the s3fs table's character set.
+
+It also updates Gin to 5.0.18, flat_taxonomy to 2.1.0, and Field Group to
+4.1.0. The container image for this release is
+`ghcr.io/mukurtucms/mukurtu:4.0.14`, and it uses PHP 8.4.29.
+
+To update, back up your site, run `composer update`, then
+`composer patches-relock` and `composer patches-repatch`, and then run database
+updates (`drush updb`). This release changes the patches for Tagify, Gin, and
+flat_taxonomy, which Composer doesn't apply until you relock and repatch. This
+release includes 4 database updates. They:
+
+- Update the Mukurtu 3 migration's mappings for dictionary word recordings,
+  unattached related-person paragraphs, and people's birth and death dates.
+  Customized mappings are left alone.
+- On sites that store public or private files on remote storage such as S3,
+  move the visitor location database to local storage.
+
 ## 4.0.13
 
 A security and maintenance release. It updates Drupal core for a
