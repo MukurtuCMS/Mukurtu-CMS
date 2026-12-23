@@ -34,8 +34,22 @@
     }
   }
 
+  /* Open, the button is the drawer's close button and sits in the strip the
+   * drawer leaves for it at its top (see .header-nav's top border). The drawer
+   * is fixed to the viewport, so the button is too. Absolute positioning
+   * measured from whichever ancestor happened to be positioned: on stock
+   * markup that was the fixed body, which lined up, but a site that positions
+   * its header (Custom CSS that overlays the header on a hero, for example)
+   * moved the button down into the menu links and, for a logged-in user,
+   * added the toolbar offset twice.
+   *
+   * A fixed element always starts its own stacking context, so the button's
+   * own z-index no longer reaches past this wrapper. The wrapper has to clear
+   * the drawer and its overlay (both 101) itself, or the drawer covers the
+   * button and the menu cannot be closed. */
   .is-overlay-active & {
-    position: absolute;
+    position: fixed;
+    z-index: 102;
     inset-block-start: calc(var(--v-space-2xs) + var(--drupal-displace-offset-top, 0px));
     inset-inline-end: var(--v-space-xs);
   }

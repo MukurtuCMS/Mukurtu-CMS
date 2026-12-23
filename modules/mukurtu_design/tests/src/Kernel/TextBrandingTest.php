@@ -315,6 +315,8 @@ class TextBrandingTest extends KernelTestBase {
    * The menu button also needs `color: inherit`: a <button> takes `buttontext`
    * from the UA stylesheet rather than inheriting, so currentcolor resolved to
    * white under both treatments and drew a white ring on the white scrim.
+   * Only while the menu is closed: open, the button sits on the drawer, see
+   * MobileMenuCloseButtonTest.
    */
   public function testFocusRingsFollowTheHeaderTreatment(): void {
     foreach ($this->headerOnImageScopes() as $scope) {
@@ -325,12 +327,12 @@ class TextBrandingTest extends KernelTestBase {
       );
       $this->assertMatchesRegularExpression(
         '/(^|;)\s*color:\s*inherit/',
-        $this->declarationsFor("$scope .mobile-nav-button"),
+        $this->declarationsFor("$scope .mobile-nav-button:not([aria-expanded=true])"),
         "Without this currentcolor on the button is not the treatment colour: $scope"
       );
       $this->assertMatchesRegularExpression(
         '/outline-color:\s*currentcolor/',
-        $this->declarationsFor("$scope .mobile-nav-button:focus"),
+        $this->declarationsFor("$scope .mobile-nav-button:not([aria-expanded=true]):focus"),
         "The menu button's focus ring must contrast with the scrim: $scope"
       );
     }

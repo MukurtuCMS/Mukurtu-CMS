@@ -385,13 +385,15 @@ header {
  * image covers the header instead and the header gets no background class of
  * its own - the treatment is set on .layout-container by .page--text-*, and
  * reaches the header through inheritance. Both cases need these rules, or the
- * front page keeps brand red on the scrim and ignores the "Page text" choice. */
+ * front page keeps brand red on the scrim and ignores the "Page text" choice.
+ *
+ * Only while the menu is closed. Open, the button is the drawer's close button
+ * and sits on the drawer's white panel, not on the image, so it keeps the
+ * colours it has on a plain header. With the treatment colour it was a white X
+ * on that white panel under the light treatment, and phone users had no
+ * visible way to close the menu. */
 .site-header--has-background,
 .page--has-background .site-header {
-  .mobile-nav-button__label {
-    color: inherit;
-  }
-
   /* The button's own outline is --brand-primary-dark, which measures 1.16:1 on
    * the light scrim. currentcolor is the treatment colour, picked for contrast
    * against that scrim, so the focus ring is as legible as the label it
@@ -401,20 +403,24 @@ header {
    * the UA stylesheet gives it `buttontext` - so without this currentcolor
    * resolved to white under both treatments, and the dark treatment drew a
    * white ring on the white scrim at 1:1. */
-  .mobile-nav-button {
+  .mobile-nav-button:not([aria-expanded="true"]) {
     color: inherit;
 
     &:focus,
     &:focus-visible {
       outline-color: currentcolor;
     }
-  }
 
-  /* The bars are border-block-start, not a background. */
-  .mobile-nav-button__icon,
-  .mobile-nav-button__icon::before,
-  .mobile-nav-button__icon::after {
-    border-block-start-color: currentcolor;
+    .mobile-nav-button__label {
+      color: inherit;
+    }
+
+    /* The bars are border-block-start, not a background. */
+    .mobile-nav-button__icon,
+    .mobile-nav-button__icon::before,
+    .mobile-nav-button__icon::after {
+      border-block-start-color: currentcolor;
+    }
   }
 }
 
