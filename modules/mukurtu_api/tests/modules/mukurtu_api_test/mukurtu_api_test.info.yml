@@ -1,0 +1,9 @@
+name: 'Mukurtu API Test'
+type: module
+description: 'Gives test media the people support that content warnings need.'
+package: Testing
+hidden: true
+core_version_requirement: '^10 || ^11'
+dependencies:
+  - 'mukurtu_core:mukurtu_core'
+  - 'mukurtu_protocol:mukurtu_protocol'

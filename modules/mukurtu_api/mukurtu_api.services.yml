@@ -1,0 +1,58 @@
+parameters:
+  # The browse view and display the app's search runs, for each search
+  # backend, as MukurtuBrowseController chooses them.
+  mukurtu_api.search_views:
+    db: { view: mukurtu_browse, display: mukurtu_browse_block }
+    solr: { view: mukurtu_browse_solr, display: mukurtu_browse_block }
+
+services:
+  _defaults:
+    autowire: true
+
+  Drupal\mukurtu_api\EventSubscriber\HideStandardResourceTypes:
+    tags:
+      - { name: event_subscriber }
+
+  Drupal\mukurtu_api\Service\SiteManifest:
+    arguments:
+      $jsonApiBasePath: '%jsonapi.base_path%'
+
+  Drupal\mukurtu_api\Serializer\ItemSummarizer: {}
+
+  Drupal\mukurtu_api\Search\BrowseViewSearch:
+    arguments:
+      $views: '%mukurtu_api.search_views%'
+
+  Drupal\mukurtu_api\Device\Devices: {}
+
+  # SignInSetup and ReuseDetectingRefreshTokenRepository use Simple OAuth's
+  # services, so MukurtuApiServiceProvider adds them only when it's installed.
+
+  Drupal\mukurtu_api\Serializer\ItemSerializer:
+    arguments:
+      $normalizers: !tagged_iterator mukurtu_api.field_normalizer
+
+  # Field normalizers, asked in the order listed. Media and paragraphs come
+  # before other references only for clarity: their conditions don't overlap.
+  Drupal\mukurtu_api\Serializer\Normalizer\PlainValueNormalizer:
+    tags: [{ name: mukurtu_api.field_normalizer }]
+  Drupal\mukurtu_api\Serializer\Normalizer\FormattedTextNormalizer:
+    tags: [{ name: mukurtu_api.field_normalizer }]
+  Drupal\mukurtu_api\Serializer\Normalizer\ListNormalizer:
+    tags: [{ name: mukurtu_api.field_normalizer }]
+  Drupal\mukurtu_api\Serializer\Normalizer\LinkNormalizer:
+    tags: [{ name: mukurtu_api.field_normalizer }]
+  Drupal\mukurtu_api\Serializer\Normalizer\MediaNormalizer:
+    tags: [{ name: mukurtu_api.field_normalizer }]
+  Drupal\mukurtu_api\Serializer\Normalizer\ParagraphNormalizer:
+    tags: [{ name: mukurtu_api.field_normalizer }]
+  Drupal\mukurtu_api\Serializer\Normalizer\EntityReferenceNormalizer:
+    tags: [{ name: mukurtu_api.field_normalizer }]
+  Drupal\mukurtu_api\Serializer\Normalizer\OriginalDateNormalizer:
+    tags: [{ name: mukurtu_api.field_normalizer }]
+  Drupal\mukurtu_api\Serializer\Normalizer\GeofieldNormalizer:
+    tags: [{ name: mukurtu_api.field_normalizer }]
+  Drupal\mukurtu_api\Serializer\Normalizer\LocalContextsLabelNormalizer:
+    tags: [{ name: mukurtu_api.field_normalizer }]
+  Drupal\mukurtu_api\Serializer\Normalizer\LocalContextsProjectNormalizer:
+    tags: [{ name: mukurtu_api.field_normalizer }]

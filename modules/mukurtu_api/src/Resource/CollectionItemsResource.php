@@ -1,0 +1,101 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\mukurtu_api\Resource;
+
+use Drupal\Core\Cache\CacheableMetadata;
+use Drupal\Core\Cache\CacheableResponseInterface;
+use Drupal\jsonapi\JsonApiResource\ResourceObjectData;
+use Drupal\jsonapi\ResourceResponse;
+use Drupal\mukurtu_api\Serializer\ItemSerializer;
+use Drupal\mukurtu_api\Serializer\NormalizerContext;
+use Drupal\node\NodeInterface;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\Routing\Route;
+
+/**
+ * Answers with a page of a collection's item summaries, in collection order.
+ *
+ * Items the person can't view are left out before paging, so neither the
+ * count nor the paging links show that they exist.
+ */
+final class CollectionItemsResource extends MukurtuResourceBase {
+
+  /**
+   * The field that lists a collection's items, in order.
+   */
+  private const ITEMS_FIELD = 'field_items_in_collection';
+
+  /**
+   * Builds the response.
+   */
+  public function process(Request $request, string $uuid): ResourceResponse {
+    $cacheability = new CacheableMetadata();
+    $cacheability->addCacheContexts(['url.query_args:page']);
+    $collection = $this->loadViewable($uuid, 'collection', $cacheability);
+
+    $page = $this->page($request, $cacheability);
+
+    $context = new NormalizerContext($this->currentUser, $cacheability, $this->serializer);
+    $items = $this->viewableItems($collection, $cacheability);
+    $objects = $this->summaryObjects(array_slice($items, $page->getOffset(), $page->getSize()), $context);
+
+    $links = $this->pagerLinks($request, $page, count($items));
+    $data = new ResourceObjectData($objects);
+    $response = $this->createJsonapiResponse($data, $request, 200, [], $links, ['count' => count($items)]);
+    if ($response instanceof CacheableResponseInterface) {
+      $response->addCacheableDependency($cacheability);
+    }
+    return $response;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getRouteResourceTypes(Route $route, string $route_name): array {
+    return [static::summaryType()];
+  }
+
+  /**
+   * Gets the collection's items the person can view, in collection order.
+   *
+   * An access-checked query narrows the list first, so node grants and the
+   * protocol query alters apply as on the website's lists. Each remaining
+   * item's translation then gets the same view check as an item page, so the
+   * count and paging links match exactly what the person can see.
+   *
+   * @return \Drupal\node\NodeInterface[]
+   *   The items' translations, in collection order.
+   */
+  private function viewableItems(NodeInterface $collection, CacheableMetadata $cacheability): array {
+    $access = $collection->get(self::ITEMS_FIELD)->access('view', $this->currentUser, TRUE);
+    $cacheability->addCacheableDependency($access);
+    if (!$access->isAllowed()) {
+      return [];
+    }
+    $ids = array_values(array_unique(array_map('intval', array_column($collection->get(self::ITEMS_FIELD)->getValue(), 'target_id'))));
+    if (!$ids) {
+      return [];
+    }
+    $cacheability->addCacheContexts(['user.node_grants:view']);
+    $storage = $this->entityTypeManager->getStorage('node');
+    $candidates = $storage->getQuery()
+      ->accessCheck(TRUE)
+      ->condition('nid', $ids, 'IN')
+      ->execute();
+    $nodes = $storage->loadMultiple(array_intersect($ids, array_map('intval', $candidates)));
+    $items = [];
+    foreach ($ids as $id) {
+      if (!isset($nodes[$id])) {
+        continue;
+      }
+      $node = $this->serializer->translate($nodes[$id], $cacheability);
+      if (ItemSerializer::allows($node->access('view', $this->currentUser, TRUE), $cacheability)) {
+        $items[] = $node;
+      }
+    }
+    return $items;
+  }
+
+}
