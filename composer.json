@@ -43,7 +43,7 @@
         "drupal/facets_reset_button": "^1.0",
         "drupal/field_group": "4.1.0",
         "drupal/flag": "^5.1",
-        "drupal/flat_taxonomy": "2.0.3",
+        "drupal/flat_taxonomy": "2.1.0",
         "drupal/genpass": "^3.0",
         "drupal/geocoder": "^4.30",
         "drupal/geofield": "^10.3",
