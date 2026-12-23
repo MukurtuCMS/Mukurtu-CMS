@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "f3dc1590f840bec303934acb39a94c63",
+    "content-hash": "db052753701f8d0eb8c6ec965f0dafd2",
     "packages": [
         {
             "name": "altcha-org/altcha",
