@@ -1952,6 +1952,12 @@ or pushed off screen at any width from 320px to 1920px. */
   max-width: 100%;
 }
 
+/* Space between the "Save as" label and its select in the sticky header, so
+the select's focus outline doesn't touch the label. */
+.gin-sticky-form-actions .field--name-moderation-state .form-item--moderation-state-0-state .form-item__label {
+  margin-inline-end: var(--gin-spacing-xs);
+}
+
 /* Text spacing (WCAG 1.4.12) made node forms scroll sideways at 320px
 (#2763), from two causes.
 

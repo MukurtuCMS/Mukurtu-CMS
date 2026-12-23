@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "db052753701f8d0eb8c6ec965f0dafd2",
+    "content-hash": "7b98d502b244e711f71fd134dae25eb0",
     "packages": [
         {
             "name": "altcha-org/altcha",
@@ -3411,17 +3411,17 @@
         },
         {
             "name": "drupal/gin",
-            "version": "5.0.17",
+            "version": "5.0.18",
             "source": {
                 "type": "git",
                 "url": "https://git.drupalcode.org/project/gin.git",
-                "reference": "5.0.17"
+                "reference": "5.0.18"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://ftp.drupal.org/files/projects/gin-5.0.17.zip",
-                "reference": "5.0.17",
-                "shasum": "6d9f03e1f0121a99f788442a07fc922102c26688"
+                "url": "https://ftp.drupal.org/files/projects/gin-5.0.18.zip",
+                "reference": "5.0.18",
+                "shasum": "1ac62c6d6048f0fd33452b5aec5e6c4520ff037c"
             },
             "require": {
                 "drupal/core": "^11.2"
@@ -3432,8 +3432,8 @@
             "type": "drupal-theme",
             "extra": {
                 "drupal": {
-                    "version": "5.0.17",
-                    "datestamp": "1797855757",
+                    "version": "5.0.18",
+                    "datestamp": "1798018547",
                     "security-coverage": {
                         "status": "covered",
                         "message": "Covered by Drupal's security advisory policy"
