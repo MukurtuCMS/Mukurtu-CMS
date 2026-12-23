@@ -62,6 +62,7 @@ class PwaEndpointsTest extends KernelTestBase {
     $this->installConfig(['system', 'mukurtu_pwa']);
     $this->installEntitySchema('user');
     $this->installEntitySchema('consumer');
+    $this->installEntitySchema('path_alias');
     $this->config('system.site')->set('name', 'Example Archive')->save();
     $this->config('mukurtu_design.settings')
       ->set('colors', ['brand_primary' => '#123456'])
