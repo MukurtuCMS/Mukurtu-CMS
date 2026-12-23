@@ -321,7 +321,8 @@ function mukurtu_gin_custom_moderation_state_label_after_build(array $form, Form
   if (isset($form['moderation_state']['widget'][0]['state'])) {
     $form['moderation_state']['widget'][0]['state']['#title_display'] = 'before';
   }
-  if (isset($form['moderation_state']['widget'][0]['current'])) {
+  // Gin sets #gin_form_html_id only on the widget it moved into its header.
+  if (isset($form['moderation_state']['widget'][0]['current']) && !empty($form['moderation_state']['#gin_form_html_id'])) {
     $form['moderation_state']['widget'][0]['current']['#wrapper_attributes']['class'][] = 'visually-hidden';
   }
   return $form;
