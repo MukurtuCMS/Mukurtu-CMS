@@ -6,6 +6,7 @@ namespace Drupal\Tests\mukurtu_taxonomy\Unit;
 
 use Drupal\Core\Entity\EntityFormInterface;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\flat_taxonomy\Hook\FlatTaxonomyFormHooks;
 use Drupal\taxonomy\VocabularyForm;
 use Drupal\taxonomy\VocabularyInterface;
 use Drupal\Tests\UnitTestCase;
@@ -99,7 +100,7 @@ class FlatTaxonomyGuardTest extends UnitTestCase {
     $otherBuilder = [new \stdClass(), 'build'];
     $form = [
       'flat' => ['#type' => 'checkbox', '#default_value' => TRUE],
-      '#entity_builders' => [$otherBuilder, 'flat_taxonomy_form_taxonomy_vocabulary_form_builder'],
+      '#entity_builders' => [$otherBuilder, FlatTaxonomyFormHooks::class . '::vocabularyFormBuilder'],
       'actions' => ['submit' => ['#submit' => ['::submitForm', '::save']]],
     ];
 
