@@ -2194,7 +2194,7 @@ a .mukurtu-content-warnings__actions {
 }
 
 .field--name-field-all-related-content .field__items {
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
 }
 @media (min-width: 48rem) {
   .field--name-field-all-related-content .field__items {

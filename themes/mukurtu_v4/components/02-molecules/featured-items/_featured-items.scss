@@ -202,7 +202,9 @@
 // Related Content grid (full-width contexts, e.g. node.page.featured,
 // node.collection.default, grid_browse displays): unchanged, viewport-driven.
 .field--name-field-all-related-content .field__items {
-  grid-template-columns: 1fr;
+  // Not a bare 1fr: that's minmax(auto, 1fr), which can't shrink below the
+  // card image's natural width, so a phone page scrolled sideways.
+  grid-template-columns: minmax(0, 1fr);
 
   @include include-media.media('>=md') {
     grid-template-columns: repeat(2, minmax(0, 1fr));
