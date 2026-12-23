@@ -962,10 +962,11 @@ chapters:
                 container, which 1.4.10 permits for content that needs a
                 two-dimensional layout; the page itself does not scroll.
                 A wide table that an author puts in formatted text is the
-                exception: it makes the page itself scroll sideways, because
-                the theme can't give author tables a scroll container from
-                CSS alone. Long words and URLs in text fields, which also
-                made pages scroll sideways, were fixed in issue #3051.
+                exception: it runs past the edge of the screen, where it is
+                cut off or makes the page scroll sideways depending on the
+                browser, because the theme can't give author tables a scroll
+                container from CSS alone. Long words and URLs in text fields,
+                which overflowed the same way, were fixed in issue #3051.
                 Text resize (1.4.4) is a separate criterion and is evaluated
                 separately; several pages still overflow at 200% text size.
                 Evidence is recorded by criterion in
