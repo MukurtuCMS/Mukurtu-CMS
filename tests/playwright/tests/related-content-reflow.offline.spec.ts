@@ -68,7 +68,9 @@ async function open(p: Page, img: string, width: number, titles?: string[]): Pro
   await p.route('https://layout.test/', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: html(img, titles) }));
   await p.goto('https://layout.test/', { waitUntil: 'domcontentloaded' });
   await p.locator('.field--name-field-all-related-content img').first().scrollIntoViewIfNeeded();
-  await p.waitForTimeout(200);
+  // Wait until each image has loaded or failed, except the one that never
+  // answers, so a broken image is showing its alt text before measuring.
+  await p.waitForFunction(() => [...document.images].every((i) => i.complete || i.src.endsWith('/pending.jpg')));
 }
 
 for (const [state, img] of Object.entries(IMG)) {
