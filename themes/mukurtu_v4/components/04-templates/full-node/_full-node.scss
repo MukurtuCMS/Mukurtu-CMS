@@ -241,6 +241,12 @@
       a {
         word-break: normal;
         overflow-wrap: anywhere;
+
+        // External Links keeps a link's last word with its icon; when the
+        // link text is a bare URL, that word is the whole URL (#3051).
+        .extlink-nobreak {
+          white-space: normal;
+        }
       }
     }
 

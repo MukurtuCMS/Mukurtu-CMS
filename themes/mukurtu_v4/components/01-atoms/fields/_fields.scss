@@ -13,3 +13,42 @@
     }
   }
 }
+
+// A long unbroken word in a text field (usually a URL pasted as plain text)
+// would otherwise push the page wider than a narrow screen and make it
+// scroll sideways (WCAG 1.4.10 Reflow, issue #3051). Break it mid-word only
+// when it can't fit; ordinary text wraps as before. `anywhere` rather than
+// `break-word` because only `anywhere` lowers the min-content width, which
+// is what lets the field shrink inside the page's flex and grid layouts.
+.field--type-text,
+.field--type-text-long,
+.field--type-text-with-summary,
+.field--type-string,
+.field--type-string-long {
+  overflow-wrap: anywhere;
+  word-break: normal;
+
+  // But not in table cells: automatic table layout sizes columns from that
+  // same min-content width, so `anywhere` squeezes columns and breaks
+  // ordinary words ("Septemb/er") even on a wide screen. `break-word` leaves
+  // the column sizes alone and still breaks a word too long for its cell.
+  // A table wider than a phone can still scroll sideways, which the Reflow
+  // exception for data tables allows.
+  td,
+  th {
+    overflow-wrap: break-word;
+  }
+
+  // External Links keeps a link's last word and its icon together with
+  // `white-space: nowrap`. A long URL is a single word, so that span has to
+  // be allowed to wrap too.
+  .extlink-nobreak {
+    white-space: normal;
+  }
+
+  // Fixed-width embeds in formatted text, such as a 640px video. Images are
+  // already capped in base.
+  iframe {
+    max-inline-size: 100%;
+  }
+}
