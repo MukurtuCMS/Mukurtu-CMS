@@ -8,7 +8,8 @@ import path = require('path');
  * 1.4.10 Reflow). Text fields now break such a word mid-word when it can't
  * fit, including inside External Links' no-wrap span, and fixed-width
  * iframes shrink to the field. Table cells only break a word too long for
- * the cell, so table columns keep their widths.
+ * the cell, so table columns keep their widths. The Digital Heritage External
+ * Links field, a link field, gets the same no-wrap span fix.
  *
  * Tests against the real compiled theme CSS with a static fixture that
  * mirrors a Digital Heritage item's full page, so it needs no site content
@@ -38,7 +39,8 @@ const field = (name: string, type: string, body: string, label = '') => `
 const EXTLINK = `<a href="${URL}" class="ext"><span class="extlink-nobreak">${URL}<svg focusable="false" width="1em" height="1em" class="ext" role="img" aria-label="(link is external)"></svg></span></a>`;
 
 // Mirrors node--digital-heritage--full.html.twig: Description in the main
-// column and Rights and Usage (plain long text) in the sidebar.
+// column, and Rights and Usage (plain long text) and External Links with a
+// bare URL as its text in the sidebar.
 const DH_PAGE = `
   <div class="layout-container"><main role="main">
     <article><div class="full-node"><div class="full-node__grid">
@@ -52,6 +54,7 @@ const DH_PAGE = `
       </div></div>
       <div class="full-node__list"><aside class="full-node__sidebar"><div class="sidebar-section">
         ${field('field-rights-and-usage', 'string-long', `Rights: ${URL}`, 'Rights and Usage')}
+        ${field('field-external-links', 'link', EXTLINK, 'External Links')}
       </div></aside></div>
     </div></div></article>
   </main></div>`;
@@ -78,8 +81,13 @@ for (const width of [320, 412]) {
       const box = (await page.locator(`#${id}`).boundingBox())!;
       expect(box.x + box.width, `#${id} ends inside the screen`).toBeLessThanOrEqual(width);
     }
-    const rights = (await page.locator('.field--name-field-rights-and-usage').boundingBox())!;
-    expect(rights.x + rights.width, 'Rights and Usage ends inside the screen').toBeLessThanOrEqual(width);
+    for (const name of ['rights-and-usage', 'external-links']) {
+      const box = (await page.locator(`.field--name-field-${name} .field__item`).boundingBox())!;
+      expect(box.x + box.width, `${name} ends inside the screen`).toBeLessThanOrEqual(width);
+      // The text itself must fit, not just its box.
+      const overflow = await page.locator(`.field--name-field-${name} .field__item`).evaluate((el) => el.scrollWidth - el.clientWidth);
+      expect(overflow, `${name} text fits its box`).toBeLessThanOrEqual(0);
+    }
 
     // An ordinary word that fits on a line still isn't broken.
     const lines = await page.locator('#word').evaluate((el) => el.getClientRects().length);

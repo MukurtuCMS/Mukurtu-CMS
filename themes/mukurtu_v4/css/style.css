@@ -10318,6 +10318,9 @@ body.is-always-mobile-nav .header:not(:has(.header__logo-text)) {
   word-break: normal;
   overflow-wrap: anywhere;
 }
+.full-node__sidebar .sidebar-section .field--name-field-external-links a .extlink-nobreak {
+  white-space: normal;
+}
 .full-node__sidebar .sidebar-section .field--name-field-citation {
   overflow-wrap: anywhere;
   word-break: normal;
