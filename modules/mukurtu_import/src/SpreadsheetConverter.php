@@ -311,7 +311,7 @@ class SpreadsheetConverter {
    *   The cell values.
    */
   protected function rowToStrings(Row $row): array {
-    return array_map(fn (Cell $cell): string => $this->cellToString($cell), $row->getCells());
+    return array_map(fn (Cell $cell): string => $this->cellToString($cell), $row->cells);
   }
 
   /**
