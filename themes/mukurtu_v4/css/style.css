@@ -819,6 +819,41 @@ input[type=reset]:disabled,
   }
 }
 
+.field--type-text,
+.field--type-text-long,
+.field--type-text-with-summary,
+.field--type-string,
+.field--type-string-long {
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+.field--type-text td,
+.field--type-text th,
+.field--type-text-long td,
+.field--type-text-long th,
+.field--type-text-with-summary td,
+.field--type-text-with-summary th,
+.field--type-string td,
+.field--type-string th,
+.field--type-string-long td,
+.field--type-string-long th {
+  overflow-wrap: break-word;
+}
+.field--type-text .extlink-nobreak,
+.field--type-text-long .extlink-nobreak,
+.field--type-text-with-summary .extlink-nobreak,
+.field--type-string .extlink-nobreak,
+.field--type-string-long .extlink-nobreak {
+  white-space: normal;
+}
+.field--type-text iframe,
+.field--type-text-long iframe,
+.field--type-text-with-summary iframe,
+.field--type-string iframe,
+.field--type-string-long iframe {
+  max-inline-size: 100%;
+}
+
 figure,
 figure.align-center {
   display: table;
