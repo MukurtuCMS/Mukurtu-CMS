@@ -81,4 +81,37 @@ class LabelGroupRenderTest extends LocalContextsTestBase {
     $this->assertCount(2, $build[0]['#items']);
   }
 
+  /**
+   * Labels and notices with no record on the site are left out.
+   *
+   * A Mukurtu 3 migration could leave items pointing at labels it never
+   * created, which rendered as empty buttons with no accessible name.
+   */
+  public function testLabelFormatterSkipsMissingLabels() {
+    $this->seedSiteProject('project-c', 'Project C');
+    $this->seedLabel('tk-3', 'project-c', 'TK Label 3', 'TK');
+
+    $entity = $this->createTestNode();
+    $entity->set('field_local_contexts_labels_and_notices', [
+      'project-c:tk-3:label',
+      'project-c:tk-missing:label',
+      'project-c:attribution-incomplete:notice',
+      'default_tk:default_tk_v:label',
+    ]);
+    $entity->save();
+
+    $build = $entity->get('field_local_contexts_labels_and_notices')->view(['type' => 'local_contexts_label_and_notice']);
+
+    // Only the label that exists is shown, and the project with no labels
+    // left gets no group.
+    $this->assertCount(1, array_filter(array_keys($build), 'is_int'));
+    $this->assertEquals('Project C', $build[0]['#project_title']);
+    $this->assertSame(['TK Label 3'], array_column($build[0]['#items'], '#name'));
+    // Both projects are tagged, so creating the missing labels later shows
+    // them.
+    $tags = $build['#cache']['tags'];
+    $this->assertContains(LocalContextsProject::getCacheTagsFor('project-c')[0], $tags);
+    $this->assertContains(LocalContextsProject::getCacheTagsFor('default_tk')[0], $tags);
+  }
+
 }
