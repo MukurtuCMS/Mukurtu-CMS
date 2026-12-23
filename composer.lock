@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "e3fae1cab74c2644bff081cc3701c3d2",
+    "content-hash": "7b98d502b244e711f71fd134dae25eb0",
     "packages": [
         {
             "name": "altcha-org/altcha",
@@ -3127,26 +3127,26 @@
         },
         {
             "name": "drupal/flat_taxonomy",
-            "version": "2.0.3",
+            "version": "2.1.0",
             "source": {
                 "type": "git",
                 "url": "https://git.drupalcode.org/project/flat_taxonomy.git",
-                "reference": "2.0.3"
+                "reference": "2.1.0"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://ftp.drupal.org/files/projects/flat_taxonomy-2.0.3.zip",
-                "reference": "2.0.3",
-                "shasum": "7967d70257144bd0b958875e802d19c91ee7e887"
+                "url": "https://ftp.drupal.org/files/projects/flat_taxonomy-2.1.0.zip",
+                "reference": "2.1.0",
+                "shasum": "84b8545176124d7332d01ef53a14b2ca6881172e"
             },
             "require": {
-                "drupal/core": "^8 || ^9 || ^10 || ^11"
+                "drupal/core": "^11.3 || ^12"
             },
             "type": "drupal-module",
             "extra": {
                 "drupal": {
-                    "version": "2.0.3",
-                    "datestamp": "1794307679",
+                    "version": "2.1.0",
+                    "datestamp": "1797590049",
                     "security-coverage": {
                         "status": "covered",
                         "message": "Covered by Drupal's security advisory policy"
@@ -3168,7 +3168,11 @@
                 }
             ],
             "description": "Provide a new option in vocabulary creation/edition form to enforce it to be flat.",
-            "homepage": "https://www.drupal.org/project/flat_taxonomy",
+            "homepage": "https://classic.drupal.org/project/flat_taxonomy",
+            "keywords": [
+                "Actively maintained",
+                "Site structure"
+            ],
             "support": {
                 "source": "https://git.drupalcode.org/project/flat_taxonomy"
             }
@@ -3407,27 +3411,29 @@
         },
         {
             "name": "drupal/gin",
-            "version": "5.0.16",
+            "version": "5.0.18",
             "source": {
                 "type": "git",
                 "url": "https://git.drupalcode.org/project/gin.git",
-                "reference": "5.0.16"
+                "reference": "5.0.18"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://ftp.drupal.org/files/projects/gin-5.0.16.zip",
-                "reference": "5.0.16",
-                "shasum": "e6f6d582ccab1f3a5012afcd0a673a1ddaa67312"
+                "url": "https://ftp.drupal.org/files/projects/gin-5.0.18.zip",
+                "reference": "5.0.18",
+                "shasum": "1ac62c6d6048f0fd33452b5aec5e6c4520ff037c"
             },
             "require": {
-                "drupal/core": "^11.2",
-                "drupal/gin_toolbar": "^3.0"
+                "drupal/core": "^11.2"
+            },
+            "suggest": {
+                "drupal/gin_toolbar": "Only for sites that still use core's deprecated Toolbar module: Gin styling for the toolbar on pages rendered by a front-end theme other than Gin."
             },
             "type": "drupal-theme",
             "extra": {
                 "drupal": {
-                    "version": "5.0.16",
-                    "datestamp": "1791998634",
+                    "version": "5.0.18",
+                    "datestamp": "1798018547",
                     "security-coverage": {
                         "status": "covered",
                         "message": "Covered by Drupal's security advisory policy"
@@ -3456,6 +3462,9 @@
             ],
             "description": "For a better Admin and Content Editor Experience.",
             "homepage": "https://www.drupal.org/project/gin",
+            "keywords": [
+                "Minimally maintained"
+            ],
             "support": {
                 "source": "https://git.drupalcode.org/project/gin",
                 "issues": "https://www.drupal.org/project/issues/gin"
