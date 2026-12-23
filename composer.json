@@ -92,7 +92,7 @@
         "drupal/visitors": "^2.34",
         "drush/drush": "^13",
         "geocoder-php/nominatim-provider": "^5.8",
-        "openspout/openspout": "^4.28",
+        "openspout/openspout": "^5.16.1",
         "sibyx/phpgpx": "^1.3",
         "twig/html-extra": "^3.31.1",
         "twig/twig": "^3.31.1"
