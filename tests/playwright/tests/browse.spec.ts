@@ -112,11 +112,16 @@ test('Browse tests - applied facets have readable URLs', async ({ page }) => {
  */
 const FILTERS = 'form[id^="views-exposed-form-"]';
 
-/** Counts full page loads from here on. */
+/**
+ * Counts full page loads from here on.
+ *
+ * A redirect's next hop is part of the same load: Apply redirects to the
+ * readable URL (#659).
+ */
 function countLoads(page: Page): () => number {
   let loads = 0;
   page.on('request', (request) => {
-    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame() && !request.redirectedFrom()) {
       loads += 1;
     }
   });
