@@ -32,7 +32,6 @@ class CommunityRecordOrderingTest extends CommunityRecordTestBase {
 
     $viewBuilder = \Drupal::entityTypeManager()->getViewBuilder('node');
     $method = new \ReflectionMethod($viewBuilder, 'sortRecords');
-    $method->setAccessible(TRUE);
     return $method->invoke($viewBuilder, $records);
   }
 

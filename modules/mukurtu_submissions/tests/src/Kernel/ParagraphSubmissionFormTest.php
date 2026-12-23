@@ -208,7 +208,6 @@ class ParagraphSubmissionFormTest extends MukurtuSubmissionsKernelTestBase {
     $display = $this->container->get('entity_display.repository')->getFormDisplay('node', static::TEST_BUNDLE, 'submission');
 
     $method = new \ReflectionMethod($form_object, 'createUploadedMediaOnEntity');
-    $method->setAccessible(TRUE);
     $method->invoke($form_object, $node, $display, [], $form_state, 0);
 
     $target_id = $paragraph->get('field_test_recording')->target_id;

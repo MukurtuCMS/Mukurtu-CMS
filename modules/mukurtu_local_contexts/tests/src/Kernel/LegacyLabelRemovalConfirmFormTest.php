@@ -35,7 +35,6 @@ class LegacyLabelRemovalConfirmFormTest extends LocalContextsTestBase {
    */
   protected function setPending($form_object, array $pending): void {
     $property = new \ReflectionProperty($form_object, 'pending');
-    $property->setAccessible(TRUE);
     $property->setValue($form_object, $pending);
   }
 

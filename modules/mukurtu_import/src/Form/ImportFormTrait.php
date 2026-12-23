@@ -291,7 +291,8 @@ trait ImportFormTrait {
    *   The field definitions.
    */
   protected function getFieldDefinitions(string $entity_type_id, ?string $bundle = NULL): array {
-    if (empty($this->fieldDefinitions[$entity_type_id][$bundle])) {
+    $bundle_key = $bundle ?? '';
+    if (empty($this->fieldDefinitions[$entity_type_id][$bundle_key])) {
       $entity_definition = $this->entityTypeManager->getDefinition($entity_type_id);
       $entity_keys = $entity_definition->getKeys();
       $revision_metadata_keys = $entity_definition->getRevisionMetadataKeys();
@@ -373,10 +374,10 @@ trait ImportFormTrait {
           unset($field_defs[$field_name]);
         }
       }
-      $this->fieldDefinitions[$entity_type_id][$bundle] = $field_defs;
+      $this->fieldDefinitions[$entity_type_id][$bundle_key] = $field_defs;
     }
 
-    return $this->fieldDefinitions[$entity_type_id][$bundle];
+    return $this->fieldDefinitions[$entity_type_id][$bundle_key];
   }
 
   /**

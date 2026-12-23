@@ -143,7 +143,7 @@ function mukurtu_drafts_preprocess_node(array &$variables): void {
     'archived' => t('Archived'),
   ];
 
-  $state = $node->get('moderation_state')->value;
+  $state = $node->get('moderation_state')->value ?? '';
   if (isset($banner_states[$state])) {
     $label = $banner_states[$state];
     $modifier = str_replace('_', '-', $state);

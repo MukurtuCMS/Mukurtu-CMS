@@ -77,7 +77,6 @@ class GeofieldMukurtuLatLonWidgetTest extends KernelTestBase {
    */
   protected function parseStored(?string $value): array {
     $method = new \ReflectionMethod($this->widget, 'parseStoredValue');
-    $method->setAccessible(TRUE);
     return $method->invoke($this->widget, $value);
   }
 

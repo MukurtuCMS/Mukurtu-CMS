@@ -61,7 +61,6 @@ class NotYetTranslatedIndicatorTest extends EntityKernelTestBase {
   private function setActiveContentLanguage(string $langcode): void {
     $language_manager = \Drupal::languageManager();
     $property = new \ReflectionProperty($language_manager, 'negotiatedLanguages');
-    $property->setAccessible(TRUE);
     $property->setValue($language_manager, [LanguageInterface::TYPE_CONTENT => new Language(['id' => $langcode])]);
   }
 
