@@ -305,17 +305,24 @@ function mukurtu_gin_custom_form_node_form_alter(array &$form, FormStateInterfac
 }
 
 /**
- * Form #after_build callback: keeps the "Save as" label visible.
+ * Form #after_build callback: tidies the moderation state header widget.
  *
  * Gin hides the label of the moderation state select in its sticky header,
  * which leaves a bare "Published" or "Draft" beside Save. That reads as the
  * item's current state rather than what saving will do, and an input with
  * no visible label fails WCAG 2.2 3.3.2. Gin's theme form alter runs after
  * every module's, so the label is restored here, after all alters.
+ *
+ * On edit forms Gin also shows "Current state" beside the select, where it
+ * crowds the header. It's visually hidden but stays available to assistive
+ * technology.
  */
 function mukurtu_gin_custom_moderation_state_label_after_build(array $form, FormStateInterface $form_state): array {
   if (isset($form['moderation_state']['widget'][0]['state'])) {
     $form['moderation_state']['widget'][0]['state']['#title_display'] = 'before';
+  }
+  if (isset($form['moderation_state']['widget'][0]['current'])) {
+    $form['moderation_state']['widget'][0]['current']['#wrapper_attributes']['class'][] = 'visually-hidden';
   }
   return $form;
 }

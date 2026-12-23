@@ -31,6 +31,12 @@ test.describe('Moderation state select in the sticky header', () => {
       await expect(select).toBeVisible();
       await expect(page.getByLabel('Save as', { exact: true })).toBeVisible();
 
+      // The select's focus outline must not touch its label.
+      const id = await select.getAttribute('id');
+      const labelBox = await page.locator(`label[for="${id}"]`).boundingBox();
+      const selectBox = await select.boundingBox();
+      expect(selectBox!.x - (labelBox!.x + labelBox!.width), 'gap between the label and the select').toBeGreaterThanOrEqual(6);
+
       const formOf = (el: Element) => (el as HTMLInputElement | HTMLSelectElement).form?.id ?? null;
       const nodeFormId = await page.locator('[name="title[0][value]"]').evaluate(formOf);
       expect(nodeFormId, 'the title field belongs to the node form').not.toBeNull();
