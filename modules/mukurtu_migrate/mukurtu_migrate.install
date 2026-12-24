@@ -6,7 +6,9 @@
  */
 
 use Drupal\Component\Plugin\Exception\PluginException;
+use Drupal\Core\Cache\Cache;
 use Drupal\Core\Config\FileStorage;
+use Drupal\Core\Entity\Sql\SqlEntityStorageInterface;
 use Drupal\migrate\Plugin\migrate\id_map\Sql;
 use Drupal\mukurtu_migrate\Batch\MukurtuMigrateImportBatch;
 
@@ -649,4 +651,101 @@ function mukurtu_migrate_update_40218(): ?string {
   $config->set('process', $process)->save();
   \Drupal::service('plugin.manager.migration')->clearCachedDefinitions();
   return (string) t('Updated the Mukurtu 3 person migration so Date Born and Date Died are migrated.');
+}
+
+/**
+ * Fix the Mukurtu 3 digital heritage migration so Original Date is migrated.
+ */
+function mukurtu_migrate_update_40219(): ?string {
+  // Keep the docblock above to one line; see mukurtu_core_update_40201() for
+  // why.
+  //
+  // The migration read field_original_date/0/from/year, /from/month and
+  // /from/day, but the Mukurtu 3 source row gives the partial date's parts as
+  // flat year, month and day keys, so every Original Date was dropped. Only
+  // the shipped mappings are changed; a site that customized one is left
+  // alone.
+  $config = \Drupal::configFactory()->getEditable('migrate_plus.migration.mukurtu_cms_v3_digital_heritage');
+  if ($config->isNew()) {
+    return NULL;
+  }
+  $process = $config->get('process');
+  $changed = FALSE;
+  foreach (['year', 'month', 'day'] as $part) {
+    $key = 'field_original_date/' . $part;
+    $shipped = [['plugin' => 'get', 'source' => 'field_original_date/0/from/' . $part]];
+    if (($process[$key] ?? NULL) != $shipped) {
+      continue;
+    }
+    $process[$key][0]['source'] = 'field_original_date/0/' . $part;
+    $changed = TRUE;
+  }
+  if (!$changed) {
+    return NULL;
+  }
+  $config->set('process', $process)->save();
+  \Drupal::service('plugin.manager.migration')->clearCachedDefinitions();
+  return (string) t('Updated the Mukurtu 3 digital heritage migration so Original Date is migrated. To get the dates for items that were already migrated, run the digital heritage migration again with --update.');
+}
+
+/**
+ * Remove the empty map points the Mukurtu 3 migration gave items with no location.
+ */
+function mukurtu_migrate_update_40220(): ?string {
+  // Keep the docblock above to one line; see mukurtu_core_update_40201() for
+  // why.
+  //
+  // The geolocation process plugin wrote a point with no coordinates
+  // ("coordinates":[,]) for every digital heritage item that had no location
+  // in Mukurtu 3. That isn't valid GeoJSON, and the map formatter shows PHP
+  // warnings for it. The values hold no data, so they are deleted.
+  $definitions = \Drupal::service('entity_field.manager')->getFieldStorageDefinitions('node');
+  $node_storage = \Drupal::entityTypeManager()->getStorage('node');
+  if (!isset($definitions['field_coverage']) || !$node_storage instanceof SqlEntityStorageInterface) {
+    return NULL;
+  }
+  $definition = $definitions['field_coverage'];
+  $mapping = $node_storage->getTableMapping();
+  if (!$mapping->requiresDedicatedTableStorage($definition)) {
+    return NULL;
+  }
+  $column = $mapping->getFieldColumnName($definition, 'value');
+  $database = \Drupal::database();
+  $tables = [$mapping->getDedicatedDataTableName($definition)];
+  if ($node_storage->getEntityType()->isRevisionable()) {
+    $tables[] = $mapping->getDedicatedRevisionTableName($definition);
+  }
+  $nids = [];
+  foreach ($tables as $table) {
+    if (!$database->schema()->tableExists($table)) {
+      continue;
+    }
+    $condition = $database->condition('OR')
+      ->condition($column, '%' . $database->escapeLike('"coordinates":[,') . '%', 'LIKE')
+      ->condition($column, '%' . $database->escapeLike(',]}}]}'), 'LIKE');
+    $nids += array_flip($database->select($table, 't')
+      ->fields('t', ['entity_id'])
+      ->condition($condition)
+      ->execute()
+      ->fetchCol());
+    $database->delete($table)->condition($condition)->execute();
+  }
+  if (!$nids) {
+    return NULL;
+  }
+  $nids = array_keys($nids);
+  $node_storage->resetCache($nids);
+  Cache::invalidateTags(array_map(fn($nid) => 'node:' . $nid, $nids));
+  // The browse map reads Map Points from the search index, so queue the
+  // items for indexing again, through Search API's own tracking.
+  if (\Drupal::hasService('search_api.entity_datasource.tracking_manager')) {
+    $tracking = \Drupal::service('search_api.entity_datasource.tracking_manager');
+    foreach (array_chunk($nids, 50) as $chunk) {
+      foreach ($node_storage->loadMultiple($chunk) as $node) {
+        $tracking->trackEntityChange($node);
+      }
+      $node_storage->resetCache($chunk);
+    }
+  }
+  return (string) \Drupal::translation()->formatPlural(count($nids), 'Removed an empty map point from 1 item that had no location in Mukurtu 3.', 'Removed empty map points from @count items that had no location in Mukurtu 3.');
 }

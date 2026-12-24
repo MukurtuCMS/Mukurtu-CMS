@@ -97,15 +97,15 @@ process:
   field_original_date/year:
     -
       plugin: get
-      source: field_original_date/0/from/year
+      source: field_original_date/0/year
   field_original_date/month:
     -
       plugin: get
-      source: field_original_date/0/from/month
+      source: field_original_date/0/month
   field_original_date/day:
     -
       plugin: get
-      source: field_original_date/0/from/day
+      source: field_original_date/0/day
   field_date_description: field_date
   field_creator:
     plugin: migration_lookup
