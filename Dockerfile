@@ -19,7 +19,7 @@
 # (so Composer resolves against the real platform instead of ignoring it) and
 # by `runtime`, so the extensions are compiled once.
 # ---------------------------------------------------------------------------
-FROM php:8.4.28-fpm-alpine3.24@sha256:c0e41e0c856bf97b2e749f40a804031ce938d0d496c4c7d91ad416d993172826 AS php-base
+FROM php:8.4.29-fpm-alpine3.24@sha256:b17790ec7569d9df9ce72528112213ddb2fb2ee7710b09d5b766e6e1a26fd1eb AS php-base
 
 # Alpine's security updates first: the official PHP image is rebuilt only now and
 # then, so its packages (OpenSSL, curl, musl, ...) can lag fixes Alpine has already
@@ -110,6 +110,8 @@ RUN set -eux; \
       --no-install --no-dev --no-progress --no-scripts; \
     composer config repositories.local-dev \
       '{"type":"path","url":"/src/mukurtu","options":{"symlink":false,"versions":{"mukurtu/mukurtu":"4.9999.9999"}}}'; \
+    ignore="$(php -r 'echo json_encode((object) (json_decode(file_get_contents("/src/mukurtu/composer.json"), true)["config"]["audit"]["ignore"] ?? []));')"; \
+    composer config --json audit.ignore "$ignore"; \
     if [ -f /seed/composer.lock ]; then \
       cp /seed/composer.lock /seed/patches.lock.json /app/; \
       composer install --no-dev --no-progress --optimize-autoloader; \
@@ -122,15 +124,14 @@ RUN set -eux; \
 # refuses those lookups and Drupal cannot even start installing.
 
 # Fail the build on a known security advisory. Advisories the profile already
-# triages (config.audit.ignore in its composer.json) are copied into the root
-# project's config first, because Composer only reads that setting from the
-# root project. (COMPOSER_AUDIT_FLAGS is empty, and so strict, unless a build is started
+# triages (config.audit.ignore in its composer.json) were copied into the root
+# project's config before the install above, because Composer only reads that
+# setting from the root project, and it also refuses to install a package with
+# an advisory that is not ignored. (COMPOSER_AUDIT_FLAGS is empty, and so strict, unless a build is started
 # by hand while Drupal's advisory service is down: --ignore-unreachable. The Trivy scan
 # in the pipeline still checks the finished image against its own advisory database.)
 ARG COMPOSER_AUDIT_FLAGS=
 RUN set -eux; \
-    ignore="$(php -r 'echo json_encode((object) (json_decode(file_get_contents("/src/mukurtu/composer.json"), true)["config"]["audit"]["ignore"] ?? []));')"; \
-    composer config --json audit.ignore "$ignore"; \
     if [ -f /seed/composer.lock ]; then \
       advised="$(composer audit --no-dev --abandoned=ignore --format=json $COMPOSER_AUDIT_FLAGS \
         | php -r '$p = array_keys(json_decode(stream_get_contents(STDIN), true)["advisories"] ?? []); if (preg_grep("#^drupal/core(-|$)#", $p)) { $p = array_merge(preg_grep("#^drupal/core(-|$)#", $p, PREG_GREP_INVERT), ["drupal/core", "drupal/core-recommended", "drupal/core-composer-scaffold", "drupal/core-project-message"]); } echo implode(" ", $p);' \

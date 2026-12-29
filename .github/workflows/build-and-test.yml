@@ -149,6 +149,11 @@ jobs:
           # 4.x checkout under test", high enough never to need bumping within
           # this major.
           composer config repositories.local-dev '{"type":"path","url":"web/profiles/mukurtu","options":{"versions":{"mukurtu/mukurtu":"4.9999.9999"}}}'
+          # Composer refuses to install a package with a security advisory,
+          # and reads the advisories to ignore only from the root project.
+          # Copy the ones the profile triages (config.audit.ignore in its
+          # composer.json) into the root, as the Dockerfile does.
+          composer config --json audit.ignore "$(php -r 'echo json_encode((object) (json_decode(file_get_contents("web/profiles/mukurtu/composer.json"), true)["config"]["audit"]["ignore"] ?? []));')"
           composer install --no-interaction --optimize-autoloader
           cp ./web/profiles/mukurtu/phpunit.xml ./phpunit.xml
 
@@ -244,6 +249,11 @@ jobs:
         run: |
           # See the testing job for why the path repo declares a version.
           composer config repositories.local-dev '{"type":"path","url":"web/profiles/mukurtu","options":{"versions":{"mukurtu/mukurtu":"4.9999.9999"}}}'
+          # Composer refuses to install a package with a security advisory,
+          # and reads the advisories to ignore only from the root project.
+          # Copy the ones the profile triages (config.audit.ignore in its
+          # composer.json) into the root, as the Dockerfile does.
+          composer config --json audit.ignore "$(php -r 'echo json_encode((object) (json_decode(file_get_contents("web/profiles/mukurtu/composer.json"), true)["config"]["audit"]["ignore"] ?? []));')"
           composer install --no-interaction --optimize-autoloader
           ./vendor/bin/drush site:install mukurtu -y --db-url="mysql://db:db@127.0.0.1:3306/db" --account-pass=admin
           # The recipe's files use private://, as Mukurtu sites do.

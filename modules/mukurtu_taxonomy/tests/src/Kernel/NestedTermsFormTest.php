@@ -7,6 +7,7 @@ namespace Drupal\Tests\mukurtu_taxonomy\Kernel;
 use Drupal\Core\Form\FormState;
 use Drupal\Core\Render\RenderContext;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
+use Drupal\flat_taxonomy\Hook\FlatTaxonomyFormHooks;
 use Drupal\KernelTests\Core\Entity\EntityKernelTestBase;
 use Drupal\taxonomy\Entity\Term;
 use Drupal\taxonomy\Entity\Vocabulary;
@@ -90,7 +91,7 @@ class NestedTermsFormTest extends EntityKernelTestBase {
     $this->assertEmpty($form['flat']['#value']);
     $this->assertStringContainsString("can't be nested", (string) $form['flat']['#description']);
     $this->assertContains('mukurtu_taxonomy_vocabulary_flat_builder', $form['#entity_builders']);
-    $this->assertNotContains('flat_taxonomy_form_taxonomy_vocabulary_form_builder', $form['#entity_builders']);
+    $this->assertNotContains(FlatTaxonomyFormHooks::class . '::vocabularyFormBuilder', $form['#entity_builders']);
     $this->assertContains('mukurtu_taxonomy_vocabulary_flat_submit', $form['actions']['submit']['#submit']);
 
     $form = $this->buildVocabularyForm(Vocabulary::create(['vid' => 'new_one', 'name' => 'New one']));

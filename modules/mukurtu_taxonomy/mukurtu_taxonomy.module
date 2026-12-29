@@ -190,7 +190,7 @@ function mukurtu_taxonomy_flat_taxonomy_process($element, \Drupal\Core\Form\Form
 
   $element['#entity_builders'] = array_values(array_filter(
     $element['#entity_builders'] ?? [],
-    fn ($builder) => $builder !== 'flat_taxonomy_form_taxonomy_vocabulary_form_builder',
+    fn ($builder) => $builder !== \Drupal\flat_taxonomy\Hook\FlatTaxonomyFormHooks::class . '::vocabularyFormBuilder',
   ));
   $element['#entity_builders'][] = 'mukurtu_taxonomy_vocabulary_flat_builder';
 

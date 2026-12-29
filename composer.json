@@ -43,11 +43,11 @@
         "drupal/facets_reset_button": "^1.0",
         "drupal/field_group": "4.1.0",
         "drupal/flag": "^5.1",
-        "drupal/flat_taxonomy": "2.0.3",
+        "drupal/flat_taxonomy": "2.1.0",
         "drupal/genpass": "^3.0",
         "drupal/geocoder": "^4.30",
         "drupal/geofield": "^10.3",
-        "drupal/gin": "5.0.17",
+        "drupal/gin": "5.0.18",
         "drupal/gin_lb": "^3.0@beta",
         "drupal/gin_toolbar": "^3.0",
         "drupal/google_tag": "^2.0",
@@ -92,7 +92,7 @@
         "drupal/visitors": "^2.34",
         "drush/drush": "^13",
         "geocoder-php/nominatim-provider": "^5.8",
-        "openspout/openspout": "^4.28",
+        "openspout/openspout": "^5.16.1",
         "sibyx/phpgpx": "^1.3",
         "twig/html-extra": "^3.31.1",
         "twig/twig": "^3.31.1"
@@ -130,7 +130,15 @@
         "sort-packages": true,
         "audit": {
             "ignore": {
-                "PKSA-dwsq-ppd2-mb1x": "symfony/polyfill-intl-idn: advisory only affects the pure PHP fallback path; native PHP intl extension is required and available in all target environments"
+                "PKSA-dwsq-ppd2-mb1x": "symfony/polyfill-intl-idn: advisory only affects the pure PHP fallback path; native PHP intl extension is required and available in all target environments",
+                "PKSA-7dv8-vm1j-5q8t": "masterminds/html5: drupal/core-recommended 11.4.15 pins ~2.12.0; remove when a Drupal core release allows a fixed version",
+                "PKSA-bhsb-cczp-5nys": "masterminds/html5: drupal/core-recommended 11.4.15 pins ~2.12.0; remove when a Drupal core release allows a fixed version",
+                "PKSA-nxgs-rkrn-22zr": "masterminds/html5: drupal/core-recommended 11.4.15 pins ~2.12.0; remove when a Drupal core release allows a fixed version",
+                "PKSA-xf6q-n387-v9qt": "masterminds/html5: drupal/core-recommended 11.4.15 pins ~2.12.0; remove when a Drupal core release allows a fixed version",
+                "PKSA-544v-v37x-16cr": "masterminds/html5: drupal/core-recommended 11.4.15 pins ~2.12.0; remove when a Drupal core release allows a fixed version",
+                "PKSA-j9pz-585s-n1x9": "masterminds/html5: drupal/core-recommended 11.4.15 pins ~2.12.0; remove when a Drupal core release allows a fixed version",
+                "PKSA-c9ft-2xk7-hwc7": "masterminds/html5: drupal/core-recommended 11.4.15 pins ~2.12.0; remove when a Drupal core release allows a fixed version",
+                "PKSA-6wck-thwd-6py1": "masterminds/html5: drupal/core-recommended 11.4.15 pins ~2.12.0; remove when a Drupal core release allows a fixed version"
             }
         },
         "allow-plugins": {
@@ -180,13 +188,13 @@
             },
             "drupal/media_entity_soundcloud": {
                 "Add support for secret URL embeds": "https://raw.githubusercontent.com/MukurtuCMS/Mukurtu-CMS/03c3074c9cfaef093456c2a0072ea4c772862bc9/patches/media_entity_soundcloud-secret-token-3272077.patch",
-                "Default the media name to the oEmbed title (#1388)": "https://raw.githubusercontent.com/MukurtuCMS/Mukurtu-CMS/54c0cb3dcc35cbf34469c664366ebab22077897a/patches/media_entity_soundcloud-default-name.patch"
+                "Default the media name to the oEmbed title (#1388)": "https://raw.githubusercontent.com/MukurtuCMS/Mukurtu-CMS/80478496c473ea02bc5d23d64e078039e203f569/patches/media_entity_soundcloud-default-name.patch"
             },
             "drupal/og": {
                 "Remove bulk option to remove a user's roles": "https://raw.githubusercontent.com/MukurtuCMS/Mukurtu-CMS/b9cc77302d1a471dbc1d5c5eb6921285d2da0806/patches/832-disallow-og-role-removal.patch"
             },
             "drupal/search_api": {
-                "Store search_api_db tables as utf8mb4 so 4-byte characters can be indexed (#3060442)": "https://raw.githubusercontent.com/MukurtuCMS/Mukurtu-CMS/7e995fe14949139c5d38fe56f2b19b1206fa3572/patches/search_api_db-utf8mb4-3060442.patch"
+                "Store search_api_db tables as utf8mb4 so 4-byte characters can be indexed (#3060442)": "https://raw.githubusercontent.com/MukurtuCMS/Mukurtu-CMS/80478496c473ea02bc5d23d64e078039e203f569/patches/search_api_db-utf8mb4-3060442.patch"
             },
             "drupal/search_api_glossary": {
                 "TypeError: Cannot access offset of type string on string": "https://raw.githubusercontent.com/MukurtuCMS/Mukurtu-CMS/b9cc77302d1a471dbc1d5c5eb6921285d2da0806/patches/search_api_glossary_type-error-3492668-8.patch",
@@ -204,10 +212,10 @@
                 "Fix EntityViewDisplay/EntityFormDisplay::load() incompatibility with Drupal 11.3.x": "https://raw.githubusercontent.com/MukurtuCMS/Mukurtu-CMS/b9cc77302d1a471dbc1d5c5eb6921285d2da0806/patches/field_group-entity-load-11-3.patch"
             },
             "drupal/flat_taxonomy": {
-                "Fix null vocabulary crash in presave hook during migration": "https://raw.githubusercontent.com/MukurtuCMS/Mukurtu-CMS/b9cc77302d1a471dbc1d5c5eb6921285d2da0806/patches/flat-taxonomy-null-vocabulary-presave.patch"
+                "Fix null vocabulary crash in presave hook during migration": "https://raw.githubusercontent.com/MukurtuCMS/Mukurtu-CMS/80478496c473ea02bc5d23d64e078039e203f569/patches/flat-taxonomy-null-vocabulary-presave.patch"
             },
             "drupal/gin": {
-                "Stop repeating ids in the toolbar and sticky table headers (Mukurtu #2397)": "https://raw.githubusercontent.com/MukurtuCMS/Mukurtu-CMS/87e21a5ff30d119683c501d074a59ada3e41796a/patches/gin-duplicate-ids-2397.patch"
+                "Stop repeating ids in the toolbar and sticky table headers (Mukurtu #2397)": "https://raw.githubusercontent.com/MukurtuCMS/Mukurtu-CMS/80478496c473ea02bc5d23d64e078039e203f569/patches/gin-duplicate-ids-2397.patch"
             }
         }
     }
