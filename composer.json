@@ -130,7 +130,15 @@
         "sort-packages": true,
         "audit": {
             "ignore": {
-                "PKSA-dwsq-ppd2-mb1x": "symfony/polyfill-intl-idn: advisory only affects the pure PHP fallback path; native PHP intl extension is required and available in all target environments"
+                "PKSA-dwsq-ppd2-mb1x": "symfony/polyfill-intl-idn: advisory only affects the pure PHP fallback path; native PHP intl extension is required and available in all target environments",
+                "PKSA-7dv8-vm1j-5q8t": "masterminds/html5: drupal/core-recommended 11.4.15 pins ~2.12.0; remove when a Drupal core release allows a fixed version",
+                "PKSA-bhsb-cczp-5nys": "masterminds/html5: drupal/core-recommended 11.4.15 pins ~2.12.0; remove when a Drupal core release allows a fixed version",
+                "PKSA-nxgs-rkrn-22zr": "masterminds/html5: drupal/core-recommended 11.4.15 pins ~2.12.0; remove when a Drupal core release allows a fixed version",
+                "PKSA-xf6q-n387-v9qt": "masterminds/html5: drupal/core-recommended 11.4.15 pins ~2.12.0; remove when a Drupal core release allows a fixed version",
+                "PKSA-544v-v37x-16cr": "masterminds/html5: drupal/core-recommended 11.4.15 pins ~2.12.0; remove when a Drupal core release allows a fixed version",
+                "PKSA-j9pz-585s-n1x9": "masterminds/html5: drupal/core-recommended 11.4.15 pins ~2.12.0; remove when a Drupal core release allows a fixed version",
+                "PKSA-c9ft-2xk7-hwc7": "masterminds/html5: drupal/core-recommended 11.4.15 pins ~2.12.0; remove when a Drupal core release allows a fixed version",
+                "PKSA-6wck-thwd-6py1": "masterminds/html5: drupal/core-recommended 11.4.15 pins ~2.12.0; remove when a Drupal core release allows a fixed version"
             }
         },
         "allow-plugins": {
