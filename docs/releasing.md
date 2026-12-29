@@ -172,12 +172,25 @@ security fixes.
    git cherry-pick -x <commit>
    ```
 
+   A cherry-pick that applies without changes needs only the image owner's
+   approval, since the fix was already reviewed on `main`. One that had to be
+   changed to fit the release branch is reviewed like any other pull request.
+
+   Start its title with the branch, for example
+   "[4.1.x] Fix the comment form XSS (#1234)".
+
    If the code has changed too much, write the fix against the release branch and
    port it to `main` in a second pull request. Either way, both branches get the
    fix before the patch release ships.
 3. Don't add `hook_update_N()` on a release branch. Use
    `hook_post_update_NAME()`, with the same name on both branches. CI enforces
    this; see [update-hooks.md](update-hooks.md#release-branches-use-post-update-hooks).
+
+Fixes that keep CI working, such as a Composer audit ignore or a change to how
+CI installs, go to the release branch too, even when they don't need a release.
+Otherwise the release branch's CI stays broken, and the next patch release is
+blocked when it's needed. The nightly Composer audit of the release branch shows
+when one is missing.
 
 ### Cutting the patch release
 
