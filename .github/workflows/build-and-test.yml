@@ -4,6 +4,8 @@ on:
     branches:
       - main
       - develop
+      # Release branches (4.0.x, 4.1.x, ...). See docs/releasing.md.
+      - '[0-9]+.[0-9]+.x'
   pull_request:
     types: [opened, synchronize, reopened]
   # Nightly on main. CI installs without the profile's composer.lock, as a new
@@ -26,6 +28,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          # A release branch needs its history and tags, so the update hook
+          # check can compare it with its newest release.
+          fetch-depth: ${{ endsWith(github.base_ref || github.ref_name, '.x') && '0' || '1' }}
 
       - name: Check for untranslated UI strings
         run: ./scripts/lint/multilingual-guardrails.sh
@@ -36,6 +42,7 @@ jobs:
         run: ./scripts/lint/update-hook-numbering.sh
         env:
           MUKURTU_LINT_STRICT: '1'
+          MUKURTU_RELEASE_BRANCH: ${{ github.base_ref || github.ref_name }}
 
       - name: Check for single-character keyboard shortcuts (WCAG 2.1.4)
         run: node ./scripts/lint/character-key-shortcuts.js

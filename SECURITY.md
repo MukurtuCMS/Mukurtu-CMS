@@ -34,8 +34,13 @@ Whatever you have. These help most:
 
 ## Supported versions
 
-Security fixes are made against the most recent 4.0.x release. Sites on older
-releases should update before reporting, since the issue may already be fixed.
+Security fixes are made for the newest minor release, for example 4.1. They ship
+as patch releases (4.1.1, 4.1.2) without waiting for the next monthly feature
+release. When the next minor release comes out, the previous one stops getting
+fixes.
+
+Sites on older releases should update before reporting, since the issue may
+already be fixed.
 
 ## Scope
 

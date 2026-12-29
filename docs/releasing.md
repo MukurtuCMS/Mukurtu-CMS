@@ -1,5 +1,20 @@
 # Cutting a release
 
+## Version numbers
+
+From 4.1.0, Mukurtu numbers its releases like this:
+
+- A **minor release** (4.1.0, 4.2.0) is the monthly feature release. It's cut
+  from `main`, using the [release checklist](#release-checklist).
+- A **patch release** (4.1.1, 4.1.2) carries only security and emergency fixes.
+  It's cut from the release branch of its minor release (`4.1.x`). See
+  [Security and emergency releases](#security-and-emergency-releases).
+- An **image revision** (4.1.1-r1) changes only the container image. See
+  [Releasing an image revision](#releasing-an-image-revision).
+
+Releases up to 4.0.13 were all cut from `main` as 4.0.N. The `4.0.x` branch
+starts at 4.0.13 and carries 4.0 patch releases until 4.1.0 ships.
+
 ## Bumping the version
 
 From the repository root:
@@ -61,6 +76,9 @@ them from drifting apart again.
 
 ## Release checklist
 
+This checklist is for a minor release from `main`. For a patch release, see
+[Security and emergency releases](#security-and-emergency-releases).
+
 1. **Update from `main`** and confirm CI is green.
 2. **Check update hooks.** See [update-hooks.md](update-hooks.md). Any new
    `hook_update_N()` must be numbered above the module's existing maximum, and
@@ -105,6 +123,10 @@ them from drifting apart again.
     published, run `scripts/set-version.sh 4.x-dev` on a branch from `main`, and
     merge it as the first change after the release. See [Between releases, `main`
     reads `4.x-dev`](#between-releases-main-reads-4x-dev).
+11. **Create the release branch** from the new tag, for its patch releases:
+    `git push origin 4.1.0:refs/heads/4.1.x`. The previous release branch stops
+    getting fixes. Keep it, for its history. See [Security and emergency
+    releases](#security-and-emergency-releases).
 
 **Order.** These steps depend on each other by name, not by number, so other steps
 can be added around them. The order is: *Tag*, then *Check whether
@@ -117,6 +139,65 @@ To ship a fix to the platform without a new Mukurtu release, see [Releasing an
 image revision](#releasing-an-image-revision). To try the image before a release
 (from `main` or a pull request's branch), run the workflow by hand with `dev` ticked;
 see [Development images](docker-build.md#development-images).
+
+## Security and emergency releases
+
+A patch release ships a fix without the unreleased work on `main`. It's cut from
+the release branch of the newest minor release, such as `4.1.x`. Only the newest
+minor release gets patch releases: when 4.2.0 ships, `4.1.x` stops.
+
+### What goes in a patch release
+
+- A fix for a security advisory that affects Mukurtu: a Mukurtu advisory (GHSA),
+  a Drupal core or contributed module advisory (SA), or an advisory for any other
+  Composer dependency. The image owner decides whether a lower-severity advisory
+  waits for the next minor release.
+- A fix for a regression in the newest release that loses data or stops sites
+  from working.
+
+Nothing else: no features, no refactoring, and no dependency updates that aren't
+security fixes.
+
+### Getting a fix onto the release branch
+
+1. Merge the fix to `main` first, as usual. For a vulnerability that isn't public
+   yet, use the advisory's temporary private fork (see
+   [SECURITY.md](../SECURITY.md)).
+2. Cherry-pick it onto a branch from the release branch, and open a pull request
+   with the release branch as its base:
+
+   ```bash
+   git switch -c 4.1.x-fix-1234 origin/4.1.x
+   git cherry-pick -x <commit>
+   ```
+
+   If the code has changed too much, write the fix against the release branch and
+   port it to `main` in a second pull request. Either way, both branches get the
+   fix before the patch release ships.
+3. Don't add `hook_update_N()` on a release branch. Use
+   `hook_post_update_NAME()`, with the same name on both branches. CI enforces
+   this; see [update-hooks.md](update-hooks.md#release-branches-use-post-update-hooks).
+
+### Cutting the patch release
+
+1. On a branch from the release branch, run `scripts/set-version.sh 4.1.1`, add
+   the CHANGELOG entry, and update the version in [docker.md](docker.md). Open
+   the pull request against the release branch.
+2. Merge it when CI passes.
+3. Create the GitHub release with the release branch as its target:
+   `gh release create 4.1.1 --target 4.1.x --draft`. Publishing it tags the
+   commit and starts the image workflow, as in step 9 of the [release
+   checklist](#release-checklist).
+4. On `main`, add the same CHANGELOG entry in version order and update
+   [docker.md](docker.md). `main` keeps its `4.x-dev` version.
+
+CI runs on pull requests to a release branch and on pushes to one, and the
+nightly Composer audit also checks the newest release branch. The Playwright
+tests run only on pull requests to `main`.
+
+A patch release changes Mukurtu's code, so it gets a new version number and a
+Packagist release. An image revision (`-r1`) changes only the container image of
+a release that already exists.
 
 ## Before a release: the manual checks for the container image
 
