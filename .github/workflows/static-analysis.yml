@@ -141,6 +141,11 @@ jobs:
           # refuses to fall back to the released package on Packagist and the
           # whole install fails. Mirrors build-and-test.yml; see #2150.
           composer config repositories.local-dev '{"type":"path","url":"web/profiles/mukurtu","options":{"versions":{"mukurtu/mukurtu":"4.9999.9999"}}}'
+          # Composer refuses to install a package with a security advisory,
+          # and reads the advisories to ignore only from the root project.
+          # Copy the ones the profile triages (config.audit.ignore in its
+          # composer.json) into the root, as the Dockerfile does.
+          composer config --json audit.ignore "$(php -r 'echo json_encode((object) (json_decode(file_get_contents("web/profiles/mukurtu/composer.json"), true)["config"]["audit"]["ignore"] ?? []));')"
           composer install --no-interaction --optimize-autoloader
 
       # PHPCS is scoped to the files a PR touches. The tree carries ~4,900
