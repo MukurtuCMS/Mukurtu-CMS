@@ -2,7 +2,8 @@
 
 ## Version numbers
 
-From 4.1.0, Mukurtu numbers its releases like this:
+From 4.1.0, the first feature release of 2027, Mukurtu numbers its releases like
+this:
 
 - A **minor release** (4.1.0, 4.2.0) is the monthly feature release. It's cut
   from `main`, using the [release checklist](#release-checklist).
@@ -12,8 +13,8 @@ From 4.1.0, Mukurtu numbers its releases like this:
 - An **image revision** (4.1.1-r1) changes only the container image. See
   [Releasing an image revision](#releasing-an-image-revision).
 
-Releases up to 4.0.13 were all cut from `main` as 4.0.N. The `4.0.x` branch
-starts at 4.0.13 and carries 4.0 patch releases until 4.1.0 ships.
+Releases before 4.1.0 are cut from `main` as 4.0.N, including any security
+release.
 
 ## Bumping the version
 
