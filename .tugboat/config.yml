@@ -42,7 +42,7 @@ services:
           chmod 755 ~
           mkdir ~/mukurtu
           cd ~/mukurtu
-          composer create mukurtu/mukurtu-template:^4.0 .
+          composer create mukurtu/mukurtu-template:^4.0 . --no-install
           # Pin composer/installers to ^2.0 so the cached vendor directory already
           # has v2.x; this prevents PHP 8.x deprecation notices during build-phase
           # composer update runs (where v1.x would otherwise be the active plugin).
@@ -64,6 +64,12 @@ services:
           # before the build-phase patch below and may hit a cached image
           # built before that upstream default was added.
           composer config --no-plugins allow-plugins.symfony/runtime true
+          # Composer refuses to install a package with a security advisory,
+          # and reads the advisories to ignore only from the root project.
+          # Copy the ones the profile triages (config.audit.ignore in its
+          # composer.json) into the root before anything is resolved. This is
+          # also why the create above is --no-install.
+          composer config --json audit.ignore "$(php -r "echo json_encode((object) (json_decode(file_get_contents('$TUGBOAT_ROOT/composer.json'), true)['config']['audit']['ignore'] ?? []));")"
           composer update --no-install
           composer install --no-ansi --no-interaction --optimize-autoloader --no-progress
 
@@ -118,6 +124,11 @@ services:
             \$d['config']['preferred-install']['drupal/core*'] = 'dist';
             \$d['prefer-stable'] = true;
             \$d['config']['allow-plugins']['symfony/runtime'] = true;
+            // Add the advisories the profile triages (config.audit.ignore
+            // in its composer.json). Init copies them too, but a preview
+            // built from a cached base image skips init.
+            \$d['config']['audit']['ignore'] = (\$d['config']['audit']['ignore'] ?? [])
+              + (json_decode(file_get_contents('$TUGBOAT_ROOT/composer.json'), true)['config']['audit']['ignore'] ?? []);
             \$d['config']['audit']['ignore']['PKSA-dwsq-ppd2-mb1x'] =
               'Advisory only affects pure PHP fallback; native intl is installed';
             \$d['config']['audit']['ignore']['PKSA-fbvq-z33h-r2np'] =
