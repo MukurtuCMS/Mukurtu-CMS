@@ -43,6 +43,12 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    # three is held at the 0.x series model-viewer accepts (^0.183.0 for 4.4.0),
+    # because a newer one breaks its peer dependency. Patch updates still come
+    # through. When a new model-viewer accepts a newer series, move to it by hand.
+    ignore:
+      - dependency-name: "three"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: npm
     directory: "/tests/playwright"
