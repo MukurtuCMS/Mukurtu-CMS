@@ -76,7 +76,7 @@ WORKDIR /var/www/html
 # ---------------------------------------------------------------------------
 FROM php-base AS build
 
-ARG MUKURTU_TEMPLATE_VERSION=4.0.2
+ARG MUKURTU_TEMPLATE_VERSION=4.0.3
 
 COPY --from=composer /usr/bin/composer /usr/bin/composer
 RUN apk add --no-cache git unzip
