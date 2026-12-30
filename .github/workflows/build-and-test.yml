@@ -83,6 +83,7 @@ jobs:
         with:
           php-version: ${{ matrix.php-versions }}
           tools: composer:v2
+          coverage: none
 
       - name: Setup Mysql client
         run: |

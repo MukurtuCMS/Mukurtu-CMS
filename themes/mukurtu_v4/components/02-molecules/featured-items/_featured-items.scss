@@ -154,6 +154,11 @@
     margin-block-end: var(--v-space-5xs);
     flex: 1;
 
+    // A title that is one long word, such as a migrated file name or a URL,
+    // would otherwise spill out of the card or widen a phone page. Only such
+    // a word breaks; the card's width is set by its grid or carousel.
+    overflow-wrap: break-word;
+
     .featured-item__title-link {
       text-decoration: none;
       color: var(--color-white);
@@ -202,7 +207,11 @@
 // Related Content grid (full-width contexts, e.g. node.page.featured,
 // node.collection.default, grid_browse displays): unchanged, viewport-driven.
 .field--name-field-all-related-content .field__items {
-  grid-template-columns: 1fr;
+  // Not a bare 1fr: that's minmax(auto, 1fr), which can't shrink below its
+  // content's min-content width. An image that fails to load shows its alt
+  // text, often a long file name on migrated content, so a phone page
+  // scrolled sideways.
+  grid-template-columns: minmax(0, 1fr);
 
   @include include-media.media('>=md') {
     grid-template-columns: repeat(2, minmax(0, 1fr));
