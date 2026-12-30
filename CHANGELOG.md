@@ -5,6 +5,24 @@ a tagged release; see the
 [releases page](https://github.com/MukurtuCMS/Mukurtu-CMS/releases) for the tags
 themselves.
 
+## 4.0.15
+
+A security release. It updates OpenSpout for two advisories in spreadsheet import, and fixes two layout bugs on phones.
+
+Security:
+
+- OpenSpout 5.20.2 fixes GHSA-7g7f-p94m-g5hm and GHSA-pq3h-25qj-3r5g, two medium severity advisories: a crafted XLSX or ODS file uploaded for import could use up the server's memory. Mukurtu now requires it.
+
+Behavior changes:
+
+- A spreadsheet cell with more than 1 MiB of text now fails the import with a read error. Excel allows at most 32,767 characters in a cell.
+
+This release also fixes two bugs on phones. Long URLs and other long words in text fields wrap instead of running past the edge of the screen. On sites with a header or front-page background image, the main menu's close button stays visible, so the menu can be closed.
+
+The container image for this release is `ghcr.io/mukurtucms/mukurtu:4.0.15`.
+
+To update, back up your site, run `composer update`, and then run database updates (`drush updb`). This release has no database updates. If `composer update` stops with "Your requirements could not be resolved to an installable set of packages", copy the `audit` setting from the `config` section of [mukurtu-template 4.0.3's composer.json](https://github.com/MukurtuCMS/mukurtu-template/blob/4.0.3/composer.json) into your site's composer.json, as the 4.0.14 notes describe.
+
 ## 4.0.14
 
 A security and maintenance release. It fixes a denial of service advisory in
