@@ -71,7 +71,6 @@ class ProtocolLabelTranslationTest extends ProtocolAwareEntityTestBase {
     // directly; ConfigurableLanguageManager exposes no public setter for it.
     $languageManager = \Drupal::languageManager();
     $property = new \ReflectionProperty($languageManager, 'negotiatedLanguages');
-    $property->setAccessible(TRUE);
     $property->setValue($languageManager, [LanguageInterface::TYPE_CONTENT => new Language(['id' => 'es'])]);
   }
 

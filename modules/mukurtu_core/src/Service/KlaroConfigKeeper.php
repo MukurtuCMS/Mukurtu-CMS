@@ -153,7 +153,7 @@ class KlaroConfigKeeper {
     $entities = array_fill_keys(self::ENTITY_TYPES, []);
     foreach ($configs as $name => $data) {
       $entity_type_id = $this->configManager->getEntityTypeIdByName($name);
-      if (isset($entities[$entity_type_id])) {
+      if (isset($entity_type_id, $entities[$entity_type_id])) {
         $entities[$entity_type_id][$data['id']] = $data;
       }
       elseif ($entity_type_id === NULL) {

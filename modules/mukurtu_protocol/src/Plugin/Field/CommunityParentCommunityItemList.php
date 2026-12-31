@@ -29,8 +29,9 @@ class CommunityParentCommunityItemList extends EntityReferenceFieldItemList {
     $community = $this->getEntity();
 
     $parent_id = NULL;
-    if (isset($org[$community->id()])) {
-      $parent_id = $org[$community->id()]['parent'] ?? NULL;
+    $community_id = $community->id();
+    if (isset($community_id, $org[$community_id])) {
+      $parent_id = $org[$community_id]['parent'] ?? NULL;
     }
 
     if ($parent_id == 0) {

@@ -211,7 +211,7 @@ class MukurtuContentWarningsSettingsForm extends ConfigFormBase {
       // remaining rows' numbers would have a gap (e.g. "row 1", "row 3"),
       // which would be misleading read aloud. js/settings-form.js keeps this
       // in step with the select.
-      $remove_label = isset($availableTerms[$id])
+      $remove_label = isset($id, $availableTerms[$id])
         ? $this->t('Remove taxonomy warning for @term', ['@term' => $availableTerms[$id]])
         : $this->t('Remove empty taxonomy warning row');
 

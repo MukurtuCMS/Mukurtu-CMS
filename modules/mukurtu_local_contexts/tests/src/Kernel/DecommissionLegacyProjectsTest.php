@@ -35,7 +35,6 @@ class DecommissionLegacyProjectsTest extends LocalContextsTestBase {
   protected function invokeSubmitDecommission(array $selectedProjects, FormState $form_state): void {
     $form_object = ManageSupportedProjectsSite::create($this->container);
     $method = new \ReflectionMethod($form_object, 'submitDecommission');
-    $method->setAccessible(TRUE);
     $method->invoke($form_object, [], $selectedProjects, NULL, $form_state);
   }
 
@@ -162,7 +161,6 @@ class DecommissionLegacyProjectsTest extends LocalContextsTestBase {
 
     $form_object = DecommissionLegacyProjectsConfirmForm::create($this->container);
     $pending_property = new \ReflectionProperty($form_object, 'pending');
-    $pending_property->setAccessible(TRUE);
     $pending_property->setValue($form_object, [
       'scope' => 'site',
       'group_id' => NULL,
@@ -198,7 +196,6 @@ class DecommissionLegacyProjectsTest extends LocalContextsTestBase {
 
     $form_object = DecommissionLegacyProjectsConfirmForm::create($this->container);
     $pending_property = new \ReflectionProperty($form_object, 'pending');
-    $pending_property->setAccessible(TRUE);
     $pending_property->setValue($form_object, [
       'scope' => 'site',
       'group_id' => NULL,

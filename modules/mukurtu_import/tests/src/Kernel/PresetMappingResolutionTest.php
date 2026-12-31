@@ -58,7 +58,6 @@ class PresetMappingResolutionTest extends MukurtuImportTestBase {
 
     $reflection = new \ReflectionClass($form);
     $resolveMethod = $reflection->getMethod('resolveMappingForFile');
-    $resolveMethod->setAccessible(TRUE);
     $resolveMethod->invoke($form, $strategy, $file->id());
 
     $mapping = $strategy->getMapping();
@@ -72,9 +71,7 @@ class PresetMappingResolutionTest extends MukurtuImportTestBase {
     $this->assertEquals('mail', $targets_by_source['Email'] ?? NULL);
 
     $messageMethod = $reflection->getMethod('getMappedFieldsMessage');
-    $messageMethod->setAccessible(TRUE);
     $setImportConfigMethod = $reflection->getMethod('setImportConfig');
-    $setImportConfigMethod->setAccessible(TRUE);
     $setImportConfigMethod->invoke($form, $file->id(), $strategy);
     $message = (string) $messageMethod->invoke($form, $file->id());
     $this->assertEquals('2 of 2 importable fields mapped', $message);
@@ -142,7 +139,6 @@ class PresetMappingResolutionTest extends MukurtuImportTestBase {
     $form = ImportFileSummaryForm::create($this->container);
     $reflection = new \ReflectionClass($form);
     $resolveMethod = $reflection->getMethod('resolveMappingForFile');
-    $resolveMethod->setAccessible(TRUE);
     $resolveMethod->invoke($form, $strategy, $file->id());
 
     $targets = array_column($strategy->getMapping(), 'target');

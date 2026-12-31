@@ -77,7 +77,7 @@ class DatabaseCharsetRequirementsTest extends KernelTestBase {
    * A table converted to utf8mb3 is reported by name.
    */
   public function testWarningNamesUtf8mb3Table(): void {
-    \Drupal::database()->query("CREATE TABLE {mukurtu_charset_test} ([value] VARCHAR(255) NOT NULL) CHARACTER SET 'utf8' COLLATE 'utf8_general_ci'");
+    \Drupal::database()->query("CREATE TABLE {mukurtu_charset_test} ([value] VARCHAR(255) NOT NULL) CHARACTER SET 'utf8mb3' COLLATE 'utf8mb3_general_ci'");
 
     $requirement = $this->requirements()[static::KEY];
 
@@ -94,7 +94,7 @@ class DatabaseCharsetRequirementsTest extends KernelTestBase {
   public function testS3fsTablesAreNotReported(): void {
     $database = \Drupal::database();
     foreach (['s3fs_file', 's3fs_file_temp'] as $table) {
-      $database->query("CREATE TABLE {{$table}} ([uri] VARCHAR(255) NOT NULL, PRIMARY KEY ([uri])) CHARACTER SET 'utf8' COLLATE 'utf8_bin'");
+      $database->query("CREATE TABLE {{$table}} ([uri] VARCHAR(255) NOT NULL, PRIMARY KEY ([uri])) CHARACTER SET 'utf8mb3' COLLATE 'utf8mb3_bin'");
     }
 
     $requirement = $this->requirements()[static::KEY];
@@ -110,7 +110,7 @@ class DatabaseCharsetRequirementsTest extends KernelTestBase {
    */
   public function testWarningForSingleColumnInUtf8mb4Table(): void {
     $database = \Drupal::database();
-    $database->query("CREATE TABLE {mukurtu_charset_column_test} ([item_id] VARCHAR(150) CHARACTER SET 'utf8' COLLATE 'utf8_general_ci' NOT NULL, [word] VARCHAR(50) NOT NULL) CHARACTER SET 'utf8mb4' COLLATE 'utf8mb4_bin'");
+    $database->query("CREATE TABLE {mukurtu_charset_column_test} ([item_id] VARCHAR(150) CHARACTER SET 'utf8mb3' COLLATE 'utf8mb3_general_ci' NOT NULL, [word] VARCHAR(50) NOT NULL) CHARACTER SET 'utf8mb4' COLLATE 'utf8mb4_bin'");
     $table = $this->fullTableName('mukurtu_charset_column_test');
 
     $collation = (string) $database->query('SELECT TABLE_COLLATION FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :table', [
@@ -129,7 +129,7 @@ class DatabaseCharsetRequirementsTest extends KernelTestBase {
    */
   public function testWarningCountsEachTable(): void {
     $database = \Drupal::database();
-    $database->query("CREATE TABLE {mukurtu_charset_test_a} ([value] VARCHAR(255) NOT NULL) CHARACTER SET 'utf8' COLLATE 'utf8_general_ci'");
+    $database->query("CREATE TABLE {mukurtu_charset_test_a} ([value] VARCHAR(255) NOT NULL) CHARACTER SET 'utf8mb3' COLLATE 'utf8mb3_general_ci'");
     $database->query("CREATE TABLE {mukurtu_charset_test_b} ([value] VARCHAR(255) NOT NULL) CHARACTER SET 'latin1'");
 
     $requirement = $this->requirements()[static::KEY];
@@ -147,7 +147,7 @@ class DatabaseCharsetRequirementsTest extends KernelTestBase {
   public function testLongListIsSummarized(): void {
     $database = \Drupal::database();
     for ($i = 1; $i <= 12; $i++) {
-      $database->query(sprintf("CREATE TABLE {mukurtu_charset_test_%02d} ([value] VARCHAR(255) NOT NULL) CHARACTER SET 'utf8' COLLATE 'utf8_general_ci'", $i));
+      $database->query(sprintf("CREATE TABLE {mukurtu_charset_test_%02d} ([value] VARCHAR(255) NOT NULL) CHARACTER SET 'utf8mb3' COLLATE 'utf8mb3_general_ci'", $i));
     }
 
     $requirement = $this->requirements()[static::KEY];

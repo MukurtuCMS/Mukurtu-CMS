@@ -50,7 +50,6 @@ class MukurtuMigrateImportBatchOnMapSaveTest extends KernelTestBase {
   protected function getCounterProperty(string $property): \ReflectionProperty {
     $reflection = new \ReflectionClass(MukurtuMigrateImportBatch::class);
     $prop = $reflection->getProperty($property);
-    $prop->setAccessible(TRUE);
     return $prop;
   }
 

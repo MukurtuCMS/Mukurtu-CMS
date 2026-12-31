@@ -55,7 +55,6 @@ class ContentTranslationDependencyUpdateTest extends MukurtuImportTestBase {
    */
   private function isTranslationImport(MukurtuImportStrategy $strategy): bool {
     $method = new \ReflectionMethod($strategy, 'isTranslationImport');
-    $method->setAccessible(TRUE);
     return $method->invoke($strategy, NULL);
   }
 

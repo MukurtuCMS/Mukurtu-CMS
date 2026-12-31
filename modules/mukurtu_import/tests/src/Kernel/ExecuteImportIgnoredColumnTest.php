@@ -42,7 +42,6 @@ class ExecuteImportIgnoredColumnTest extends MukurtuImportTestBase {
     $form = ExecuteImportForm::create($this->container);
     $reflection = new \ReflectionClass($form);
     $method = $reflection->getMethod('detectUpstreamDependencies');
-    $method->setAccessible(TRUE);
 
     $entity_type_index = ['user' => [1 => $strategy]];
     $files_by_fid = [];
@@ -54,7 +53,6 @@ class ExecuteImportIgnoredColumnTest extends MukurtuImportTestBase {
     $this->assertTrue(TRUE);
 
     $sortMethod = $reflection->getMethod('sortByDependencies');
-    $sortMethod->setAccessible(TRUE);
     $result = $sortMethod->invoke($form, [1], [1 => $strategy], $entity_type_index);
     $this->assertEquals([1], $result);
   }

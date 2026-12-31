@@ -53,23 +53,46 @@ jobs:
           MUKURTU_LINT_STRICT: '1'
 
   testing:
-    name: ${{ matrix.suite-label }} tests (PHP ${{ matrix.php-versions }})
+    # The PHP 8.4 / MariaDB 10.6 legs keep their original names. Every other
+    # leg names its database when it isn't 10.6, and says when it's experimental.
+    name: >-
+      ${{ matrix.suite-label }} tests (PHP ${{ matrix.php-versions }}${{
+      matrix.db != '10.6' && format(', MariaDB {0}', matrix.db) || '' }}${{
+      matrix.experimental && ', experimental' || '' }})
     runs-on: ubuntu-latest
+    # An experimental leg can fail without failing the run, and without
+    # opening the nightly failure issue.
+    continue-on-error: ${{ matrix.experimental }}
     strategy:
       fail-fast: false
+      # Each leg changes one thing from the PHP 8.4 / MariaDB 10.6 baseline, so
+      # a failure points at its cause (#3010, #3011).
+      # - MariaDB 10.6 is Drupal 11's minimum and stays the floor.
+      # - PHP 8.5 and MariaDB 12.3 LTS are supported by Drupal 11.4 and are
+      #   required.
+      # - PHP 8.6 and the MariaDB 13 rolling releases are experimental until
+      #   Drupal core supports them.
+      # Unit tests don't use the database, so the database legs skip them.
+      # Tags name a version, not lts or latest, so no leg moves to a new major
+      # release on its own. The 13 tag follows the 13.x rolling releases.
       matrix:
-        php-versions: ['8.4']
-        test-suite: ["kernel", "unit", "functional"]
         include:
-          - test-suite: kernel
-            suite-label: Kernel
-          - test-suite: unit
-            suite-label: Unit
-          - test-suite: functional
-            suite-label: Functional
+          - { php-versions: '8.4', db: '10.6', test-suite: kernel, suite-label: Kernel, experimental: false }
+          - { php-versions: '8.4', db: '10.6', test-suite: unit, suite-label: Unit, experimental: false }
+          - { php-versions: '8.4', db: '10.6', test-suite: functional, suite-label: Functional, experimental: false }
+          - { php-versions: '8.5', db: '10.6', test-suite: kernel, suite-label: Kernel, experimental: false }
+          - { php-versions: '8.5', db: '10.6', test-suite: unit, suite-label: Unit, experimental: false }
+          - { php-versions: '8.5', db: '10.6', test-suite: functional, suite-label: Functional, experimental: false }
+          - { php-versions: '8.6', db: '10.6', test-suite: kernel, suite-label: Kernel, experimental: true }
+          - { php-versions: '8.6', db: '10.6', test-suite: unit, suite-label: Unit, experimental: true }
+          - { php-versions: '8.6', db: '10.6', test-suite: functional, suite-label: Functional, experimental: true }
+          - { php-versions: '8.4', db: '12.3', test-suite: kernel, suite-label: Kernel, experimental: false }
+          - { php-versions: '8.4', db: '12.3', test-suite: functional, suite-label: Functional, experimental: false }
+          - { php-versions: '8.4', db: '13', test-suite: kernel, suite-label: Kernel, experimental: true }
+          - { php-versions: '8.4', db: '13', test-suite: functional, suite-label: Functional, experimental: true }
     services:
       mariadb:
-        image: mariadb:10.6
+        image: mariadb:${{ matrix.db }}
         env:
           MYSQL_USER: db
           MYSQL_PASSWORD: db

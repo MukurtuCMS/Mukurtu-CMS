@@ -501,7 +501,7 @@ class ImportBatchExecutable extends MigrateBatchExecutable {
     $outcomes = [];
     foreach ($results as $data) {
       foreach ((is_array($data) ? $data['row_details'] ?? [] : []) as $detail) {
-        $outcome = $detail['outcome'] ?? NULL;
+        $outcome = $detail['outcome'] ?? '';
         if (!isset($rank[$outcome], $detail['entity_type_id'], $detail['entity_id'])) {
           continue;
         }

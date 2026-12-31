@@ -40,7 +40,6 @@ class TaxonomyRecordViewControllerTest extends UnitTestCase {
    */
   protected function callGetLabel(TaxonomyRecordViewController $controller, string $vocab): string {
     $method = new \ReflectionMethod($controller, 'getSingularVocabularyLabel');
-    $method->setAccessible(TRUE);
     return $method->invoke($controller, $vocab);
   }
 
@@ -69,7 +68,6 @@ class TaxonomyRecordViewControllerTest extends UnitTestCase {
     $config->method('get')->willReturnCallback(fn(string $key) => $settings[$key] ?? NULL);
 
     $configProperty = new \ReflectionProperty($controller, 'mukurtuTaxonomySettings');
-    $configProperty->setAccessible(TRUE);
     $configProperty->setValue($controller, $config);
 
     $storage = $this->createMock(EntityStorageInterface::class);
@@ -103,7 +101,6 @@ class TaxonomyRecordViewControllerTest extends UnitTestCase {
    */
   protected function callGetSingleRecord(TaxonomyRecordViewController $controller, TermInterface $term, string $bundle, string $field, string $vocabularySetting): ?NodeInterface {
     $method = new \ReflectionMethod($controller, 'getSingleRecord');
-    $method->setAccessible(TRUE);
     return $method->invoke($controller, $term, $bundle, $field, $vocabularySetting);
   }
 

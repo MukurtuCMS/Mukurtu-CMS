@@ -305,7 +305,7 @@ function mukurtu_media_3d_model_conversion_note_process(array &$element, FormSta
     ModelConversionException::UNSUPPORTED => t("This 3D model couldn't be converted for faster viewing. Gaussian splat files aren't supported."),
     ModelConversionException::TIME => t("This 3D model couldn't be converted for faster viewing. Converting it took too long. Each visitor's browser converts it instead, which can be slow for large files."),
   ];
-  if (isset($notes[$reason])) {
+  if (isset($reason, $notes[$reason])) {
     $element['conversion_note'] = [
       '#type' => 'html_tag',
       '#tag' => 'p',

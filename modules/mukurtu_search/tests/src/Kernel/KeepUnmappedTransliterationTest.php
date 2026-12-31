@@ -212,9 +212,9 @@ class KeepUnmappedTransliterationTest extends KernelTestBase {
     // must be empty first, since utf8mb3 cannot hold the Osage text.
     Index::load('test_index')->clear();
     foreach ([$index_table, $string_table] as $table) {
-      $database->query("ALTER TABLE {{$table}} CONVERT TO CHARACTER SET 'utf8' COLLATE 'utf8_general_ci'");
+      $database->query("ALTER TABLE {{$table}} CONVERT TO CHARACTER SET 'utf8mb3' COLLATE 'utf8mb3_general_ci'");
     }
-    $database->query("ALTER TABLE {{$text_table}} MODIFY [item_id] VARCHAR(150) CHARACTER SET 'utf8' COLLATE 'utf8_general_ci'");
+    $database->query("ALTER TABLE {{$text_table}} MODIFY [item_id] VARCHAR(150) CHARACTER SET 'utf8mb3' COLLATE 'utf8mb3_general_ci'");
 
     // With utf8mb3 tables, the Osage item drops out of the index.
     $index = Index::load('test_index');
@@ -251,7 +251,7 @@ class KeepUnmappedTransliterationTest extends KernelTestBase {
     // An old row format limits keys to 767 bytes: 255 characters fit in
     // utf8mb3 (765 bytes) but not in utf8mb4 (1020 bytes).
     $legacy_table = 'search_api_db_test_index_legacy';
-    $database->query("CREATE TABLE {{$legacy_table}} ([item_id] VARCHAR(150) NOT NULL, [value] VARCHAR(255) NOT NULL, PRIMARY KEY ([value])) ROW_FORMAT=COMPACT CHARACTER SET 'utf8' COLLATE 'utf8_general_ci'");
+    $database->query("CREATE TABLE {{$legacy_table}} ([item_id] VARCHAR(150) NOT NULL, [value] VARCHAR(255) NOT NULL, PRIMARY KEY ([value])) ROW_FORMAT=COMPACT CHARACTER SET 'utf8mb3' COLLATE 'utf8mb3_general_ci'");
     $key_value = \Drupal::keyValue('search_api_db.indexes');
     $db_info = $key_value->get('test_index');
     $db_info['field_tables']['legacy'] = [
