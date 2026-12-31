@@ -35,6 +35,10 @@ assert_eq "4.0.5-r1" "$(tags 4.0.5-r1 4.0.5 4.0.5-r1 4.0.6)" "a revision of an o
 assert_eq "4.0.4-r1" "$(tags 4.0.4-r1 4.0.4 4.0.5 4.0.4-r1)" "backport: 4.0, 4 and latest stay on 4.0.5"
 assert_eq "3.9.9-r1 3.9 3" "$(tags 3.9.9-r1 3.9.9 4.0.5 3.9.9-r1)" "older line: its own 3.9 and 3 move, latest does not"
 assert_eq "4.1.0 4.1 4 latest" "$(tags 4.1.0 4.0.5 4.1.0)" "a new minor moves 4 and latest and starts 4.1"
+# A patch release from a release branch (docs/releasing.md, "Security and emergency releases").
+assert_eq "4.0.14 4.0 4 latest" "$(tags 4.0.14 4.0.13 4.0.13-r2 4.0.14)" "patch release of the newest line moves every moving tag"
+assert_eq "4.0.15 4.0" "$(tags 4.0.15 4.0.14 4.1.0 4.0.15)" "patch release of an older line moves only its own 4.0"
+assert_eq "4.1.1 4.1 4 latest" "$(tags 4.1.1 4.0.15 4.1.0 4.1.1)" "patch release after a minor moves 4.1, 4 and latest"
 assert_eq "4.0.5 4.0 4 latest" "$(tags 4.0.5 4.0.5 4.2.0-rc 4.x-dev v9.9.9 junk)" "pre-releases and junk tags are ignored"
 assert_eq "4.0.5" "$(tags 4.0.5 4.0.5 4.0.5-r1)" "the plain tag is not re-pushed once a revision exists"
 # Kinds.

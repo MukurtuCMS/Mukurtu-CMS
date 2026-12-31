@@ -74,6 +74,25 @@ Check the file's existing maximum before picking a number, rather than assuming
 the version tells you. The lint will catch a number that is too low, but it
 cannot tell you which one you meant.
 
+## Release branches use post-update hooks
+
+A release branch (`4.1.x`) carries security and emergency fixes while `main`
+keeps adding its own update hooks. Don't add `hook_update_N()` on a release
+branch. Drupal runs only hooks numbered above a site's installed schema version,
+so a number the branch takes either collides with an unreleased hook on `main`,
+or sits above it and `main`'s hook never runs on sites that installed the patch
+release.
+
+Use `hook_post_update_NAME()` in the module's `.post_update.php` file instead.
+Drupal records each post-update hook by name and runs it once, whatever order a
+site updates in. Give it the same name on the release branch and on `main`, so a
+site that updates from 4.1.1 to 4.2.0 doesn't run it twice. If a fix needs a
+change that a post-update hook can't make, discuss it before writing it.
+
+`scripts/lint/update-hook-numbering.sh` enforces this in CI. On a pull request to
+a release branch, or a push to one, it fails if the branch has a
+`hook_update_N()` that its newest release tag doesn't.
+
 ## Removing update hooks
 
 Hooks accumulate. A release may clear them out by deleting every

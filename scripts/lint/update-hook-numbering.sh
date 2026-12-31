@@ -13,6 +13,10 @@
 #      schema version, and a fresh install is seeded at last_removed. A hook
 #      numbered too low is dead code that looks live.
 #
+# A third checks the last_removed baselines themselves, and a fourth, on a
+# release branch (4.0.x) only, refuses any hook_update_N() added since the
+# branch's newest release tag. Each is explained where it runs below.
+#
 # See docs/update-hooks.md for the numbering scheme.
 #
 # Controlled by MUKURTU_LINT_STRICT: unset/0 = report only (exit 0),
@@ -142,6 +146,48 @@ while IFS= read -r file; do
   BASELINE_COUNT=$((BASELINE_COUNT + 1))
 done < <(install_files)
 
+# Rule 4: a release branch (4.0.x, 4.1.x, ...) adds no hook_update_N().
+#
+# Release branches carry security and emergency fixes for the newest release,
+# while main goes on numbering its own hooks. A number chosen on the branch can
+# collide with, or sit above, hooks main has not released yet, and Drupal only
+# runs hooks numbered above a site's schema version, so main's would never run.
+# Post-update hooks are tracked by name and have no such problem. See
+# docs/update-hooks.md.
+#
+# MUKURTU_RELEASE_BRANCH names the branch being checked: in CI, the pull
+# request's base or the pushed branch. Unset or not a release branch: skipped.
+RELEASE_BRANCH_PATTERN='^[0-9]+\.[0-9]+\.x$'
+RELEASE_TAG_GLOB='[0-9]*.[0-9]*.[0-9]*'
+self_test "$RELEASE_BRANCH_PATTERN" "4.0.x" "release branch name"
+
+RELEASE_BRANCH="${MUKURTU_RELEASE_BRANCH:-}"
+RELEASE_VIOLATIONS=0
+if printf '%s' "$RELEASE_BRANCH" | grep -Eq -e "$RELEASE_BRANCH_PATTERN"; then
+  # The newest release tag this commit contains, ignoring image revisions and
+  # pre-releases.
+  release_tag=$(git describe --tags --abbrev=0 --match "$RELEASE_TAG_GLOB" --exclude '*-*' HEAD 2>/dev/null || true)
+  if [ -z "$release_tag" ]; then
+    report "NO RELEASE TAG: $RELEASE_BRANCH is a release branch, but no release tag is reachable from HEAD, so new update hooks can't be found. Fetch the history and tags (actions/checkout fetch-depth: 0)."
+    RELEASE_VIOLATIONS=$((RELEASE_VIOLATIONS + 1))
+  else
+    hook_names() {
+      grep -ohE "$HOOK_PATTERN" "$@" 2>/dev/null | grep -oE '[a-z_]+_update_[0-9]+' | sort -u || true
+    }
+    current=$(install_files | while IFS= read -r f; do hook_names "$f"; done | sort -u)
+    released=$(git ls-tree -r --name-only "$release_tag" \
+      | grep -E '\.install$' | grep -vE '^(web|vendor|node_modules)/|/tests/' \
+      | while IFS= read -r f; do git show "$release_tag:$f" | grep -oE "$HOOK_PATTERN" | grep -oE '[a-z_]+_update_[0-9]+' || true; done \
+      | sort -u)
+    added=$(comm -23 <(printf '%s\n' "$current" | sed '/^$/d') <(printf '%s\n' "$released" | sed '/^$/d'))
+    if [ -n "$added" ]; then
+      report "RELEASE BRANCH $RELEASE_BRANCH adds hook_update_N() since $release_tag (use hook_post_update_NAME() instead):"
+      printf '%s\n' "$added" | sed 's/^/    /'
+      RELEASE_VIOLATIONS=$((RELEASE_VIOLATIONS + 1))
+    fi
+  fi
+fi
+
 echo "Checked $CHECKED file(s) containing update hooks."
 echo "Checked $BASELINE_COUNT last_removed baseline(s)."
 if [ "$CHECKED" = "0" ] && [ "$BASELINE_COUNT" = "0" ]; then
@@ -153,6 +199,11 @@ fi
 if [ "$BASELINE_VIOLATIONS" = "0" ]; then
   echo "OK: no hook numbered at or below its module's last_removed."
 fi
+if [ -n "${release_tag:-}" ] && [ "$RELEASE_VIOLATIONS" = "0" ]; then
+  echo "OK: release branch $RELEASE_BRANCH adds no hook_update_N() since $release_tag."
+elif [ -z "$RELEASE_BRANCH" ] || ! printf '%s' "$RELEASE_BRANCH" | grep -Eq -e "$RELEASE_BRANCH_PATTERN"; then
+  echo "Skipped the release-branch check: not on a release branch (MUKURTU_RELEASE_BRANCH=${RELEASE_BRANCH:-unset})."
+fi
 
 if [ "$EXIT_CODE" != "0" ]; then
   echo >&2
@@ -160,6 +211,8 @@ if [ "$EXIT_CODE" != "0" ]; then
   echo "its file and higher than that module's hook_update_last_removed()." >&2
   echo "Each .install file declares last_removed at most once, returning the" >&2
   echo "highest update number the previous release shipped." >&2
+  echo "On a release branch (4.0.x), use hook_post_update_NAME() instead of" >&2
+  echo "hook_update_N(), with the same name on main." >&2
   echo "See docs/update-hooks.md." >&2
 fi
 

@@ -1,6 +1,7 @@
 name: Static Analysis
 
-# Pull requests, plus a nightly Composer audit on main. It does not run on
+# Pull requests, plus a nightly Composer audit on main and on the newest
+# release branch (4.0.x, 4.1.x, ...). It does not run on
 # pushes to main or develop. The nightly run finds a new advisory within a day,
 # not when it next fails an unrelated pull request. A failure opens or updates
 # one issue; see the report job.
@@ -41,6 +42,46 @@ jobs:
           coverage: none
 
       - name: Audit locked dependencies
+        run: composer audit --locked --no-interaction
+
+  # The nightly audit of the newest release branch, which holds the code that
+  # sites run between minor releases. A scheduled run only checks out the
+  # default branch, so the branch is looked up and checked out here.
+  # See docs/releasing.md, "Security and emergency releases".
+  composer-audit-release-branch:
+    name: Composer audit (release branch)
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Find the newest release branch
+        id: branch
+        env:
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          set -euo pipefail
+          branch="$(git ls-remote --heads "$REPO_URL" \
+            | sed -nE 's#^[0-9a-f]+[[:space:]]+refs/heads/([0-9]+\.[0-9]+\.x)$#\1#p' \
+            | sort -V | tail -1)"
+          if [[ -z "$branch" ]]; then
+            echo "::notice::No release branch exists, so there is nothing to audit."
+          fi
+          echo "name=$branch" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout
+        if: steps.branch.outputs.name != ''
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.branch.outputs.name }}
+
+      - name: Setup PHP
+        if: steps.branch.outputs.name != ''
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+
+      - name: Audit locked dependencies
+        if: steps.branch.outputs.name != ''
         run: composer audit --locked --no-interaction
 
   # Pull requests only: PHPCS checks the files a pull request changes, which
@@ -221,7 +262,7 @@ jobs:
   # scripts/ci/report-nightly-failure.sh.
   report:
     name: Report a failed nightly run
-    needs: [composer-audit]
+    needs: [composer-audit, composer-audit-release-branch]
     if: failure() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     permissions:
