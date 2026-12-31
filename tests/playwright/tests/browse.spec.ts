@@ -60,7 +60,8 @@ test('Browse tests - facet headers show a collapse indicator', async ({ page }) 
 
 /**
  * Regression test for issue #2522: an old link that filters by a category
- * name redirects to the category's term ID, and that redirect must only be
+ * name redirects to the category's term ID (in the readable form from #659,
+ * such as ?category=plants-68), and that redirect must only be
  * served for its own URL. It used to be cached for the whole page, so every
  * later filtered visit was sent to the same category, and the redirect's
  * own target looped.
@@ -73,11 +74,33 @@ test('Browse tests - old category name links redirect without breaking other fil
   const label = (await page.locator(`label[for="${await checkbox.getAttribute('id')}"]`).first().innerText()).replace(/\s*\(\d+\)\s*$/, '');
 
   await page.goto(`/digital-heritage?category[${encodeURIComponent(label)}]=${encodeURIComponent(label)}`);
-  expect(decodeURIComponent(new URL(page.url()).search)).toContain(`category[${tid}]=${tid}`);
+  // Readable form (#659): the category's name, then its term ID.
+  expect(new URL(page.url()).searchParams.get('category')).toMatch(new RegExp(`(^|-)${tid}$`));
 
   const response = await page.goto('/digital-heritage?search_api_fulltext=zzzz');
   expect(response?.status()).toBe(200);
   expect(new URL(page.url()).search).toBe('?search_api_fulltext=zzzz');
+});
+
+/**
+ * Issue #659: applying a facet leads to a readable URL, such as
+ * ?category=plants-68, and the facet stays ticked there.
+ */
+test('Browse tests - applied facets have readable URLs', async ({ page }) => {
+  await gotoReady(page, '/digital-heritage');
+  const checkbox = page.locator('form[id^="views-exposed-form-"] input[type="checkbox"][data-drupal-selector^="edit-category-"]').first();
+  test.skip(await checkbox.count() === 0, 'No category facet values in this content.');
+  const tid = await checkbox.getAttribute('value');
+
+  await checkbox.check();
+  await Promise.all([
+    page.waitForURL((url) => url.searchParams.has('category')),
+    page.locator('form[id^="views-exposed-form-"] input[type="submit"][value="Apply"]').first().click(),
+  ]);
+  const url = new URL(page.url());
+  expect(url.search).not.toContain('%5B');
+  expect(url.searchParams.get('category')).toMatch(new RegExp(`(^|-)${tid}$`));
+  await expect(page.locator(`form[id^="views-exposed-form-"] input[type="checkbox"][value="${tid}"][data-drupal-selector^="edit-category-"]`).first()).toBeChecked();
 });
 
 /**
@@ -89,11 +112,16 @@ test('Browse tests - old category name links redirect without breaking other fil
  */
 const FILTERS = 'form[id^="views-exposed-form-"]';
 
-/** Counts full page loads from here on. */
+/**
+ * Counts full page loads from here on.
+ *
+ * A redirect's next hop is part of the same load: Apply redirects to the
+ * readable URL (#659).
+ */
 function countLoads(page: Page): () => number {
   let loads = 0;
   page.on('request', (request) => {
-    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame() && !request.redirectedFrom()) {
       loads += 1;
     }
   });

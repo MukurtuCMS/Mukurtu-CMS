@@ -28,6 +28,7 @@ use Symfony\Component\HttpKernel\HttpKernelInterface;
  *
  * @see \Drupal\mukurtu_search\NestedTermFacets::updateShippedFacets()
  * @see \Drupal\mukurtu_browse\EventSubscriber\TermFacetNameRedirectSubscriber
+ * @see \Drupal\mukurtu_browse\Service\FacetUrlCodec
  */
 #[Group('mukurtu_browse')]
 class EntityIdFacetsTest extends KernelTestBase {
@@ -319,7 +320,8 @@ class EntityIdFacetsTest extends KernelTestBase {
   /**
    * Old links that filter by collection title redirect to its ID.
    *
-   * A title shared by two nodes is left alone.
+   * They land on the readable form (#659), with the title kept in Osage. A
+   * title shared by two nodes is left alone.
    */
   public function testOldTitleLinksRedirect(): void {
     $this->container->get('router.builder')->rebuild();
@@ -332,7 +334,10 @@ class EntityIdFacetsTest extends KernelTestBase {
     $this->assertSame(301, $event->getResponse()?->getStatusCode());
     parse_str((string) parse_url($event->getResponse()->getTargetUrl(), PHP_URL_QUERY), $query);
     $id = (string) $this->collections[self::OSAGE_A]->id();
-    $this->assertSame([$id => $id], $query['collections']);
+    $slug = $this->container->get('mukurtu_browse.facet_url_codec')->slug(self::OSAGE_A);
+    $this->assertNotSame('', $slug);
+    $this->assertSame("$slug-$id", $query['collection']);
+    $this->assertArrayNotHasKey('collections', $query);
     $cacheability = $event->getResponse()->getCacheableMetadata();
     $this->assertContains('url.query_args', $cacheability->getCacheContexts());
     $this->assertContains('node_list', $cacheability->getCacheTags());
@@ -367,8 +372,7 @@ class EntityIdFacetsTest extends KernelTestBase {
     ];
     $this->createView(['facets_collections' => $filter, 'facets_skipping' => $skipping]);
 
-    $subscriber = $this->container->get('mukurtu_browse.term_facet_name_redirect');
-    $facets = (new \ReflectionMethod($subscriber, 'getEntityFacets'))->invoke($subscriber, 'mukurtu_digital_heritage_browse');
+    $facets = $this->container->get('mukurtu_browse.facet_url_codec')->getEntityFacets('mukurtu_digital_heritage_browse');
     $this->assertTrue($facets['collections']['access_check']);
     $this->assertFalse($facets['skipping']['access_check']);
   }

@@ -168,7 +168,8 @@ class HeaderSuggestionBuilderTest extends DictionaryTestBase {
     parse_str((string) parse_url($words['more_url'], PHP_URL_QUERY), $query);
     $this->assertStringStartsWith('/browse?', $words['more_url']);
     $this->assertSame('quokka', $query['search_api_fulltext']);
-    $this->assertSame(['dictionary_word' => 'dictionary_word'], $query['type']);
+    // The readable form of the content type facet (#659).
+    $this->assertSame('dictionary_word', $query['type']);
     $this->assertNull($lists['more_url']);
 
     $this->assertNull($this->suggest($this->outsider, 'quokka', FALSE)[0]['more_url']);
