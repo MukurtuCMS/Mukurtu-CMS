@@ -26,12 +26,21 @@ class LocalContextsLabelFormatter extends FormatterBase {
    */
   public function viewElements(FieldItemListInterface $items, $langcode) {
     $grouped = [];
+    $cacheability = new CacheableMetadata();
 
     foreach ($items as $item) {
       [$project_id, , $third] = explode(':', $item->value);
+      // Tag every project, including one whose labels are skipped below, so
+      // the item is rendered again when that project's data changes.
+      $cacheability->addCacheTags(LocalContextsProject::getCacheTagsFor($project_id));
 
       if ($third === 'label') {
         $label = new LocalContextsLabel($item->value);
+        // A label with no record on this site would render as an empty
+        // button with no name, so leave it out.
+        if (!$label->isValid()) {
+          continue;
+        }
         $grouped[$project_id][] = [
           '#theme' => 'local_contexts_label',
           '#name' => $label->name,
@@ -48,6 +57,9 @@ class LocalContextsLabelFormatter extends FormatterBase {
       }
       elseif ($third === 'notice') {
         $notice = new LocalContextsNotice($item->value);
+        if (!$notice->isValid()) {
+          continue;
+        }
         $grouped[$project_id][] = [
           '#theme' => 'local_contexts_notice',
           '#name' => $notice->name,
@@ -63,7 +75,6 @@ class LocalContextsLabelFormatter extends FormatterBase {
     }
 
     $element = [];
-    $cacheability = new CacheableMetadata();
     $delta = 0;
     foreach ($grouped as $project_id => $group_items) {
       $project = new LocalContextsProject($project_id);

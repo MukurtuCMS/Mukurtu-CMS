@@ -66,6 +66,60 @@ class LegacyTkDefaultLabels extends SqlBase
 
   /**
    * {@inheritdoc}
+   *
+   * Mukurtu 3 saves a mukurtu_custom_TK_* variable only when a site saves
+   * the label settings, so a site that kept the standard labels may have
+   * none, while its items still use the labels. So a label is migrated when
+   * its variable exists or when any Mukurtu 3 item uses it.
+   */
+  protected function initializeIterator()
+  {
+    $names = $this->query()->execute()->fetchCol();
+    $used = $this->usedLabelInitials();
+    foreach (array_keys($this->labelTextMapping) as $name) {
+      $initials = $this->getLabelInitials(str_replace('_', ' ', $name));
+      if (in_array($initials, $used, TRUE) && !in_array($name, $names, TRUE)) {
+        $names[] = $name;
+      }
+    }
+    return new \ArrayIterator(array_map(fn($name) => ['name' => $name], $names));
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function doCount()
+  {
+    return iterator_count($this->initializeIterator());
+  }
+
+  /**
+   * Gets the initials of the TK labels Mukurtu 3 items use.
+   *
+   * @return string[]
+   *   Lower-case label initials, such as "v" for TK Verified.
+   */
+  protected function usedLabelInitials(): array
+  {
+    if (!$this->getDatabase()->schema()->tableExists('field_data_field_licence_trad')) {
+      return [];
+    }
+    $values = $this->select('field_data_field_licence_trad', 'f')
+      ->fields('f', ['field_licence_trad_value'])
+      ->distinct()
+      ->execute()
+      ->fetchCol();
+    // Values are label URIs, such as http://localcontexts.org/tk/v/1.0, read
+    // the same way as TransformTkLabel does.
+    $initials = [];
+    foreach ($values as $value) {
+      $initials[] = explode('/', str_replace('http://localcontexts.org/tk/', '', (string) $value))[0];
+    }
+    return array_values(array_unique($initials));
+  }
+
+  /**
+   * {@inheritdoc}
    */
   public function prepareRow(Row $row)
   {

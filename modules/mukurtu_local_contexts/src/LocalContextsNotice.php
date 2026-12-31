@@ -34,6 +34,7 @@ class LocalContextsNotice extends LocalContextsHubBase
     $result = $query->execute();
 
     $notice = $result->fetchAssoc();
+    $this->valid = $notice !== FALSE;
     $this->name = $notice['name'] ?? '';
     $this->img_url = $notice['img_url'] ?? NULL;
     $this->svg_url = $notice['svg_url'] ?? NULL;
@@ -49,4 +50,15 @@ class LocalContextsNotice extends LocalContextsHubBase
 
     $this->translations = $this->indexTranslations($tResult->fetchAll(\PDO::FETCH_ASSOC));
   }
+
+  /**
+   * Whether the notice exists on this site.
+   *
+   * @return bool
+   *   TRUE when its record was found.
+   */
+  public function isValid(): bool {
+    return (bool) $this->valid;
+  }
+
 }
