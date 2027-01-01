@@ -11,6 +11,7 @@ use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\media\Entity\Media;
+use Drupal\mukurtu_core\Plugin\Field\FieldType\EntityReferenceRoleItem;
 use Drupal\mukurtu_protocol\Entity\Community;
 use Drupal\mukurtu_protocol\Entity\Protocol;
 use Drupal\mukurtu_taxonomy\Controller\TaxonomyRecordViewController;
@@ -354,6 +355,148 @@ class TermVisibilityTest extends KernelTestBase {
     $this->assertFalse($this->canSee($sensitive, $this->visitor));
     $this->assertTrue($this->canSee($sensitive, $this->member));
     $this->assertFalse($this->canSee($this->termNamed('Unpublished person'), $anonymous));
+  }
+
+  /**
+   * A role term on a person field shows to people who can see the content.
+   *
+   * taxonomy_index never records role_target_id, so this only passes if
+   * TermVisibility reads the role column itself (#3012).
+   */
+  public function testRoleTermOnContent(): void {
+    Vocabulary::create(['vid' => 'people', 'name' => 'People'])->save();
+    Vocabulary::create(['vid' => 'role', 'name' => 'Role'])->save();
+    FieldStorageConfig::create([
+      'field_name' => 'field_people_with_roles',
+      'entity_type' => 'node',
+      'type' => 'mukurtu_entity_reference_role',
+      'cardinality' => -1,
+      'settings' => ['target_type' => 'taxonomy_term'],
+    ])->save();
+    FieldConfig::create([
+      'field_name' => 'field_people_with_roles',
+      'entity_type' => 'node',
+      'bundle' => 'thing',
+      'label' => 'People with roles',
+      'settings' => [
+        'handler' => 'default:taxonomy_term',
+        'handler_settings' => ['target_bundles' => ['people' => 'people']],
+        'role_target_bundles' => ['role' => 'role'],
+      ],
+    ])->save();
+
+    $person = Term::create(['vid' => 'people', 'name' => 'A person']);
+    $person->save();
+    $public_role = Term::create(['vid' => 'role', 'name' => 'Weaver']);
+    $public_role->save();
+    $sensitive_role = Term::create(['vid' => 'role', 'name' => 'Restricted role']);
+    $sensitive_role->save();
+    $unused_role = Term::create(['vid' => 'role', 'name' => 'Unused role']);
+    $unused_role->save();
+
+    foreach ([[$public_role, $this->open], [$sensitive_role, $this->strict]] as [$role, $protocol]) {
+      $node = Node::create([
+        'type' => 'thing',
+        'title' => $role->label(),
+        'status' => 1,
+        'field_people_with_roles' => [
+          ['target_id' => $person->id(), 'role_target_id' => $role->id()],
+        ],
+      ]);
+      $node->setProtocols([$protocol->id()]);
+      $node->setSharingSetting('any');
+      $node->save();
+    }
+
+    $anonymous = User::getAnonymousUser();
+    $this->assertTrue($this->canSee($public_role, $anonymous));
+    $this->assertFalse($this->canSee($sensitive_role, $anonymous));
+    $this->assertFalse($this->canSee($sensitive_role, $this->visitor));
+    $this->assertTrue($this->canSee($sensitive_role, $this->member));
+    $this->assertFalse($this->canSee($unused_role, $anonymous));
+  }
+
+  /**
+   * A stored but hidden role is not an unused term.
+   *
+   * Roles are kept when they are turned off for a shipped person field,
+   * and a role can be stored on a bundle that doesn't allow its
+   * vocabulary. Neither may turn into a public term through the
+   * show-unused-terms setting, even when the only use is on restricted
+   * content.
+   */
+  public function testHiddenRoleTermIsNotUnused(): void {
+    Vocabulary::create(['vid' => 'people', 'name' => 'People'])->save();
+    Vocabulary::create(['vid' => 'role', 'name' => 'Role'])
+      ->setThirdPartySetting('mukurtu_taxonomy', 'show_unused_terms', TRUE)
+      ->save();
+    NodeType::create(['type' => 'other', 'name' => 'Other'])->save();
+    FieldStorageConfig::create([
+      'field_name' => 'field_people',
+      'entity_type' => 'node',
+      'type' => 'mukurtu_entity_reference_role',
+      'cardinality' => -1,
+      'settings' => ['target_type' => 'taxonomy_term'],
+    ])->save();
+    foreach (['thing' => ['role' => 'role'], 'other' => ['people' => 'people']] as $bundle => $role_bundles) {
+      FieldConfig::create([
+        'field_name' => 'field_people',
+        'entity_type' => 'node',
+        'bundle' => $bundle,
+        'label' => 'People',
+        'settings' => [
+          'handler' => 'default:taxonomy_term',
+          'handler_settings' => ['target_bundles' => ['people' => 'people']],
+          'role_target_bundles' => $role_bundles,
+        ],
+      ])->save();
+    }
+    // Roles start turned off for the shipped field_people.
+    $this->config(EntityReferenceRoleItem::SETTINGS)->set('enabled_fields', [])->save();
+
+    $person = Term::create(['vid' => 'people', 'name' => 'A person']);
+    $person->save();
+    $roles = [];
+    foreach (['Open role', 'Restricted role', 'Other bundle role', 'Unused role'] as $name) {
+      $roles[$name] = Term::create(['vid' => 'role', 'name' => $name]);
+      $roles[$name]->save();
+    }
+    foreach ([
+      ['thing', 'Open role', $this->open],
+      ['thing', 'Restricted role', $this->strict],
+      ['other', 'Other bundle role', $this->open],
+    ] as [$bundle, $name, $protocol]) {
+      $node = Node::create([
+        'type' => $bundle,
+        'title' => $name,
+        'status' => 1,
+        'field_people' => [
+          ['target_id' => $person->id(), 'role_target_id' => $roles[$name]->id()],
+        ],
+      ]);
+      $node->setProtocols([$protocol->id()]);
+      $node->setSharingSetting('any');
+      $node->save();
+    }
+
+    // With roles off, every stored role stays hidden, restricted or not,
+    // while a genuinely unused role shows through the setting.
+    $anonymous = User::getAnonymousUser();
+    $this->assertFalse($this->canSee($roles['Open role'], $anonymous));
+    $this->assertFalse($this->canSee($roles['Restricted role'], $anonymous));
+    $this->assertFalse($this->canSee($roles['Restricted role'], $this->member));
+    $this->assertFalse($this->canSee($roles['Other bundle role'], $anonymous));
+    $this->assertTrue($this->canSee($roles['Unused role'], $anonymous));
+
+    // Turning roles on shows them where the bundle allows the vocabulary,
+    // following the content's protocol. The other bundle's stored role
+    // still doesn't show, and still isn't unused.
+    $this->config(EntityReferenceRoleItem::SETTINGS)->set('enabled_fields', ['field_people'])->save();
+    $this->assertTrue($this->canSee($roles['Open role'], $anonymous));
+    $this->assertFalse($this->canSee($roles['Restricted role'], $anonymous));
+    $this->assertTrue($this->canSee($roles['Restricted role'], $this->member));
+    $this->assertFalse($this->canSee($roles['Other bundle role'], $anonymous));
+    $this->assertTrue($this->canSee($roles['Unused role'], $anonymous));
   }
 
   /**
