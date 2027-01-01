@@ -137,7 +137,15 @@ class TermVisibility {
 
     $vocabulary = $this->entityTypeManager->getStorage('taxonomy_vocabulary')->load($vid);
     if ($vocabulary?->getThirdPartySetting('mukurtu_taxonomy', 'show_unused_terms')) {
-      $used = $this->withAncestors($this->getUsedTermIds($vid), $parents);
+      // A role stored on a field whose roles are turned off, or on a bundle
+      // that doesn't allow this vocabulary for roles, is hidden rather than
+      // unused. Counting it as unused would make a role used only on
+      // restricted content public, so every stored role counts here even
+      // though only enabled, permitted role use counts as visible above.
+      $used = $this->withAncestors(array_merge(
+        $this->getUsedTermIds($vid),
+        $this->getStoredRoleTermIds($vid),
+      ), $parents);
       $visible = array_merge($visible, array_diff(array_keys($parents), $used));
     }
 
@@ -207,22 +215,61 @@ class TermVisibility {
     // taxonomy_index only records a person field's target_id, never the
     // role term in its role_target_id column (#3012), so role fields on
     // content items are read from their own tables, as media fields are.
-    foreach ($this->getTermFields('node', $vid) as [$table, $column, , $is_role]) {
+    // Only bundles that allow this vocabulary for roles count, and only
+    // the default translation's rows, matching the taxonomy_index path: a
+    // role kept on another bundle or only in a translation isn't shown.
+    foreach ($this->getTermFields('node', $vid) as [$table, $column, $bundles, $is_role]) {
       if (!$is_role) {
         continue;
       }
       $query = $this->database->select($table, 'f');
       $query->join('taxonomy_term_data', 'td', "td.tid = f.$column");
+      $query->join('node_field_data', 'nfd', 'nfd.nid = f.entity_id AND nfd.default_langcode = 1 AND nfd.langcode = f.langcode');
       $query->condition('td.vid', $vid);
       $query->condition('f.deleted', 0);
+      $query->condition('f.bundle', $bundles, 'IN');
       $query->addField('f', $column, 'tid');
       $query->distinct();
       if ($account) {
-        $query->join('node_field_data', 'nfd', 'nfd.nid = f.entity_id AND nfd.default_langcode = 1');
         $query->condition('nfd.status', 1);
         $this->addNodeAccess($query, $account);
       }
       $tids = array_merge($tids, $query->execute()->fetchCol());
+    }
+    return array_map('intval', $tids);
+  }
+
+  /**
+   * Gets every role term stored in a vocabulary, shown or not.
+   *
+   * Roles are kept when they are turned off for a field, and a stored role
+   * can sit on a bundle that no longer allows its vocabulary, on a draft,
+   * or only in a translation. None of that makes the term unused, so this
+   * reads the role columns directly with no bundle, language or status
+   * filter. It is only for deciding which terms are genuinely unused;
+   * visible use is getUsedTermIds().
+   *
+   * @return int[]
+   *   Term IDs.
+   */
+  protected function getStoredRoleTermIds(string $vid): array {
+    $tids = [];
+    foreach (['node', 'media', 'paragraph'] as $entity_type_id) {
+      if (!$this->entityTypeManager->hasDefinition($entity_type_id)) {
+        continue;
+      }
+      foreach ($this->getTermFields($entity_type_id, $vid, TRUE) as [$table, $column, , $is_role]) {
+        if (!$is_role) {
+          continue;
+        }
+        $query = $this->database->select($table, 'f');
+        $query->join('taxonomy_term_data', 'td', "td.tid = f.$column");
+        $query->condition('td.vid', $vid);
+        $query->condition('f.deleted', 0);
+        $query->addField('f', $column, 'tid');
+        $query->distinct();
+        $tids = array_merge($tids, $query->execute()->fetchCol());
+      }
     }
     return array_map('intval', $tids);
   }
@@ -241,12 +288,19 @@ class TermVisibility {
       return [];
     }
     $tids = [];
-    foreach ($this->getTermFields('media', $vid) as [$table, $column]) {
+    foreach ($this->getTermFields('media', $vid) as [$table, $column, $bundles, $is_role]) {
       $query = $this->database->select($table, 'f');
       $query->join('taxonomy_term_data', 'td', "td.tid = f.$column");
-      $query->join('media_field_data', 'mfd', 'mfd.mid = f.entity_id AND mfd.default_langcode = 1');
+      // A role counts only on bundles that allow its vocabulary and only
+      // in the default translation, as on content items.
+      $join = 'mfd.mid = f.entity_id AND mfd.default_langcode = 1'
+        . ($is_role ? ' AND mfd.langcode = f.langcode' : '');
+      $query->join('media_field_data', 'mfd', $join);
       $query->condition('td.vid', $vid);
       $query->condition('f.deleted', 0);
+      if ($is_role) {
+        $query->condition('f.bundle', $bundles, 'IN');
+      }
       $query->condition('mfd.status', 1);
       $query->addField('f', $column, 'tid');
       $query->distinct();
@@ -277,12 +331,19 @@ class TermVisibility {
 
     // Term IDs keyed by paragraph ID.
     $terms = [];
-    foreach ($this->getTermFields('paragraph', $vid) as [$table, $column]) {
+    foreach ($this->getTermFields('paragraph', $vid) as [$table, $column, $bundles, $is_role]) {
       $query = $this->database->select($table, 'f');
       $query->join('taxonomy_term_data', 'td', "td.tid = f.$column");
-      $query->join('paragraphs_item_field_data', 'p', 'p.id = f.entity_id AND p.default_langcode = 1');
+      // A role counts only on bundles that allow its vocabulary and only
+      // in the default translation, as on content items.
+      $join = 'p.id = f.entity_id AND p.default_langcode = 1'
+        . ($is_role ? ' AND p.langcode = f.langcode' : '');
+      $query->join('paragraphs_item_field_data', 'p', $join);
       $query->condition('td.vid', $vid);
       $query->condition('f.deleted', 0);
+      if ($is_role) {
+        $query->condition('f.bundle', $bundles, 'IN');
+      }
       $query->condition('p.status', 1);
       $query->addField('f', 'entity_id', 'pid');
       $query->addField('f', $column, 'tid');
@@ -469,15 +530,23 @@ class TermVisibility {
   /**
    * Gets the fields on an entity type that can reference a vocabulary.
    *
+   * @param bool $include_hidden_roles
+   *   Include every person field's role column, even where roles are
+   *   turned off for the field or the bundle doesn't allow this vocabulary
+   *   for roles. Only for counting stored roles; visible use and who can
+   *   tag must use the default, which counts a role only where it is
+   *   actually shown.
+   *
    * @return array
    *   [table name, term ID column, bundles, is role column] for each field
    *   column that can hold a term from the vocabulary. A person field can
    *   appear twice: once for its target_id and once for its role_target_id.
    *   Only fields stored in their own table are included.
    */
-  protected function getTermFields(string $entity_type_id, string $vid): array {
-    if (isset($this->termFields[$entity_type_id][$vid])) {
-      return $this->termFields[$entity_type_id][$vid];
+  protected function getTermFields(string $entity_type_id, string $vid, bool $include_hidden_roles = FALSE): array {
+    $cache_key = $vid . ($include_hidden_roles ? ':stored' : '');
+    if (isset($this->termFields[$entity_type_id][$cache_key])) {
+      return $this->termFields[$entity_type_id][$cache_key];
     }
     $fields = [];
     $map = $this->entityFieldManager->getFieldMap()[$entity_type_id] ?? [];
@@ -509,12 +578,18 @@ class TermVisibility {
           }
           // A person field's role terms come from its own vocabularies,
           // not the ones its target_id can reference (#3012). Roles that
-          // are turned off for the field are hidden, so they don't count.
-          if ($info['type'] === 'mukurtu_entity_reference_role'
-            && EntityReferenceRoleItem::rolesEnabled($field_name)) {
-            $role_targets = $definition->getSetting('role_target_bundles') ?: [];
-            if (isset($role_targets[$vid])) {
+          // are turned off for the field are hidden, so they don't count
+          // as visible use, but they are still stored and must not make
+          // the term count as unused.
+          if ($info['type'] === 'mukurtu_entity_reference_role') {
+            if ($include_hidden_roles) {
               $role_bundles[] = $bundle;
+            }
+            elseif (EntityReferenceRoleItem::rolesEnabled($field_name)) {
+              $role_targets = $definition->getSetting('role_target_bundles') ?: [];
+              if (isset($role_targets[$vid])) {
+                $role_bundles[] = $bundle;
+              }
             }
           }
         }
@@ -536,7 +611,7 @@ class TermVisibility {
         }
       }
     }
-    return $this->termFields[$entity_type_id][$vid] = $fields;
+    return $this->termFields[$entity_type_id][$cache_key] = $fields;
   }
 
   /**
