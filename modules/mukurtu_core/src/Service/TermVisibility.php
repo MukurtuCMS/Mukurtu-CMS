@@ -15,6 +15,7 @@ use Drupal\Core\Field\FieldTypePluginManagerInterface;
 use Drupal\Core\Field\Plugin\Field\FieldType\EntityReferenceItem;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Session\AccountProxyInterface;
+use Drupal\mukurtu_core\Plugin\Field\FieldType\EntityReferenceRoleItem;
 use Drupal\mukurtu_protocol\CulturalProtocols;
 use Drupal\og\Og;
 use Drupal\taxonomy\TermInterface;
@@ -161,6 +162,7 @@ class TermVisibility {
         'paragraph_list',
         "taxonomy_term_list:$vid",
         "config:taxonomy.vocabulary.$vid",
+        'config:' . EntityReferenceRoleItem::SETTINGS,
       ]);
   }
 
@@ -200,7 +202,29 @@ class TermVisibility {
       $query->condition('nfd.status', 1);
       $this->addNodeAccess($query, $account);
     }
-    return array_map('intval', $query->execute()->fetchCol());
+    $tids = $query->execute()->fetchCol();
+
+    // taxonomy_index only records a person field's target_id, never the
+    // role term in its role_target_id column (#3012), so role fields on
+    // content items are read from their own tables, as media fields are.
+    foreach ($this->getTermFields('node', $vid) as [$table, $column, , $is_role]) {
+      if (!$is_role) {
+        continue;
+      }
+      $query = $this->database->select($table, 'f');
+      $query->join('taxonomy_term_data', 'td', "td.tid = f.$column");
+      $query->condition('td.vid', $vid);
+      $query->condition('f.deleted', 0);
+      $query->addField('f', $column, 'tid');
+      $query->distinct();
+      if ($account) {
+        $query->join('node_field_data', 'nfd', 'nfd.nid = f.entity_id AND nfd.default_langcode = 1');
+        $query->condition('nfd.status', 1);
+        $this->addNodeAccess($query, $account);
+      }
+      $tids = array_merge($tids, $query->execute()->fetchCol());
+    }
+    return array_map('intval', $tids);
   }
 
   /**
@@ -446,8 +470,10 @@ class TermVisibility {
    * Gets the fields on an entity type that can reference a vocabulary.
    *
    * @return array
-   *   [table name, target ID column, bundles] for each field, keyed by field
-   *   name. Only fields stored in their own table are included.
+   *   [table name, term ID column, bundles, is role column] for each field
+   *   column that can hold a term from the vocabulary. A person field can
+   *   appear twice: once for its target_id and once for its role_target_id.
+   *   Only fields stored in their own table are included.
    */
   protected function getTermFields(string $entity_type_id, string $vid): array {
     if (isset($this->termFields[$entity_type_id][$vid])) {
@@ -471,11 +497,25 @@ class TermVisibility {
           continue;
         }
         $bundles = [];
+        $role_bundles = [];
         foreach ($info['bundles'] as $bundle) {
           $definition = $this->entityFieldManager->getFieldDefinitions($entity_type_id, $bundle)[$field_name] ?? NULL;
-          $targets = $definition?->getSetting('handler_settings')['target_bundles'] ?? NULL;
-          if ($definition && (empty($targets) || isset($targets[$vid]))) {
+          if (!$definition) {
+            continue;
+          }
+          $targets = $definition->getSetting('handler_settings')['target_bundles'] ?? NULL;
+          if (empty($targets) || isset($targets[$vid])) {
             $bundles[] = $bundle;
+          }
+          // A person field's role terms come from its own vocabularies,
+          // not the ones its target_id can reference (#3012). Roles that
+          // are turned off for the field are hidden, so they don't count.
+          if ($info['type'] === 'mukurtu_entity_reference_role'
+            && EntityReferenceRoleItem::rolesEnabled($field_name)) {
+            $role_targets = $definition->getSetting('role_target_bundles') ?: [];
+            if (isset($role_targets[$vid])) {
+              $role_bundles[] = $bundle;
+            }
           }
         }
         if ($bundles) {
@@ -483,6 +523,15 @@ class TermVisibility {
             $table_mapping->getDedicatedDataTableName($storage_definition),
             $table_mapping->getFieldColumnName($storage_definition, 'target_id'),
             $bundles,
+            FALSE,
+          ];
+        }
+        if ($role_bundles) {
+          $fields[$field_name . ':role'] = [
+            $table_mapping->getDedicatedDataTableName($storage_definition),
+            $table_mapping->getFieldColumnName($storage_definition, 'role_target_id'),
+            $role_bundles,
+            TRUE,
           ];
         }
       }

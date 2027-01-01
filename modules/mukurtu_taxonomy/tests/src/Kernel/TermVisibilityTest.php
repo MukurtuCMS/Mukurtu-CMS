@@ -357,6 +357,65 @@ class TermVisibilityTest extends KernelTestBase {
   }
 
   /**
+   * A role term on a person field shows to people who can see the content.
+   *
+   * taxonomy_index never records role_target_id, so this only passes if
+   * TermVisibility reads the role column itself (#3012).
+   */
+  public function testRoleTermOnContent(): void {
+    Vocabulary::create(['vid' => 'people', 'name' => 'People'])->save();
+    Vocabulary::create(['vid' => 'role', 'name' => 'Role'])->save();
+    FieldStorageConfig::create([
+      'field_name' => 'field_people_with_roles',
+      'entity_type' => 'node',
+      'type' => 'mukurtu_entity_reference_role',
+      'cardinality' => -1,
+      'settings' => ['target_type' => 'taxonomy_term'],
+    ])->save();
+    FieldConfig::create([
+      'field_name' => 'field_people_with_roles',
+      'entity_type' => 'node',
+      'bundle' => 'thing',
+      'label' => 'People with roles',
+      'settings' => [
+        'handler' => 'default:taxonomy_term',
+        'handler_settings' => ['target_bundles' => ['people' => 'people']],
+        'role_target_bundles' => ['role' => 'role'],
+      ],
+    ])->save();
+
+    $person = Term::create(['vid' => 'people', 'name' => 'A person']);
+    $person->save();
+    $public_role = Term::create(['vid' => 'role', 'name' => 'Weaver']);
+    $public_role->save();
+    $sensitive_role = Term::create(['vid' => 'role', 'name' => 'Restricted role']);
+    $sensitive_role->save();
+    $unused_role = Term::create(['vid' => 'role', 'name' => 'Unused role']);
+    $unused_role->save();
+
+    foreach ([[$public_role, $this->open], [$sensitive_role, $this->strict]] as [$role, $protocol]) {
+      $node = Node::create([
+        'type' => 'thing',
+        'title' => $role->label(),
+        'status' => 1,
+        'field_people_with_roles' => [
+          ['target_id' => $person->id(), 'role_target_id' => $role->id()],
+        ],
+      ]);
+      $node->setProtocols([$protocol->id()]);
+      $node->setSharingSetting('any');
+      $node->save();
+    }
+
+    $anonymous = User::getAnonymousUser();
+    $this->assertTrue($this->canSee($public_role, $anonymous));
+    $this->assertFalse($this->canSee($sensitive_role, $anonymous));
+    $this->assertFalse($this->canSee($sensitive_role, $this->visitor));
+    $this->assertTrue($this->canSee($sensitive_role, $this->member));
+    $this->assertFalse($this->canSee($unused_role, $anonymous));
+  }
+
+  /**
    * A term on a paragraph follows the content item the paragraph is on.
    */
   public function testTermOnParagraph(): void {
